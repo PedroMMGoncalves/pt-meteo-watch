@@ -5,6 +5,8 @@ Portugal, Madeira and the Azores.
 
 **Status:** data archive first; the map dashboard is in development.
 
+Website: <https://pedrommgoncalves.github.io/pt-meteo-watch/>
+
 > Independent project, not affiliated with IPMA, EUMETSAT or any civil
 > protection authority. Do not use it for safety decisions. Official warnings:
 > <https://www.ipma.pt>.
