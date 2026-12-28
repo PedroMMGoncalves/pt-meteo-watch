@@ -29,7 +29,6 @@ const cursor = () => state.t ?? now();
 // ---------------------------------------------------------------------- maps
 
 const slots = []; // [main, inset, inset]: {map, image, areas, region}
-const dots = L.layerGroup();
 
 function createMaps() {
   const boxes = [$("map"), ...document.querySelectorAll(".insetmap")];
@@ -44,7 +43,7 @@ function createMaps() {
     const areas = L.geoJSON(state.areas, {
       onEachFeature: (f, layer) => layer.on("click", () => select({ area: f.properties.code })),
     });
-    slots.push({ map, areas, image: null, region: null, el });
+    slots.push({ map, areas, dots: L.layerGroup().addTo(map), image: null, region: null, el });
     new ResizeObserver(() => { map.invalidateSize({ animate: false }); fit(slots[i]); }).observe(el);
   });
   assignRegions();
@@ -141,7 +140,7 @@ function drawAreas() {
     slot.areas.eachLayer((l) => chosen.includes(l.feature.properties.code) && l.bringToFront());
     slot.el.classList.toggle("future", t > now() + 60e3);
   }
-  dots.eachLayer((d) => d.bringToFront());
+  for (const slot of slots) slot.dots.eachLayer((d) => d.bringToFront());
 
   const region = (r) => {
     const s = m.summary((state.warnings ?? []).filter((w) => m.regionOf(w.area) === r), t);
@@ -286,14 +285,18 @@ async function loadChanges() {
 // ------------------------------------------------------------------- stations
 
 function drawDots() {
-  dots.clearLayers();
-  if (!$("dots").checked) { dots.remove(); return; }
-  dots.addTo(slots[0].map);
-  for (const s of state.stations.values()) {
-    const sel = s.id === state.station;
-    L.circleMarker([s.lat, s.lon], { radius: sel ? 8 : small() ? 6 : 5, color: "#0B1216", weight: 1.5, fillColor: sel ? "#fff" : "#8FD3E8", fillOpacity: 1, bubblingMouseEvents: false })
-      .bindTooltip(`${esc(s.name)}: ${fmt(s.temp)} °C`)
-      .on("click", () => openStation(s.id)).addTo(dots);
+  for (const slot of slots) {
+    slot.dots.clearLayers();
+    if (!$("dots").checked) continue;
+    const inset = slot !== slots[0], extent = L.latLngBounds(sat.bounds(slot.region));
+    for (const s of state.stations.values()) {
+      if (!extent.contains([s.lat, s.lon])) continue;
+      const sel = s.id === state.station;
+      const radius = (inset ? 3 : small() ? 6 : 5) + (sel ? 3 : 0);
+      L.circleMarker([s.lat, s.lon], { radius, color: "#0B1216", weight: inset ? 1 : 1.5, fillColor: sel ? "#fff" : "#8FD3E8", fillOpacity: 1, bubblingMouseEvents: false })
+        .bindTooltip(`${esc(s.name)}: ${fmt(s.temp)} °C`)
+        .on("click", () => openStation(s.id)).addTo(slot.dots);
+    }
   }
 }
 
