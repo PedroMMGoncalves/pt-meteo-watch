@@ -38,9 +38,15 @@
       <select id="layer" aria-label="Tipo de imagem"></select>
       <button type="button" id="about" aria-expanded="false" aria-controls="info">Sobre a imagem</button>
       <button type="button" id="play" aria-pressed="false">Animar 3 h</button>
-      <label><input type="checkbox" id="dots"> Estações</label>
+      <select id="dots" aria-label="Valores das estações">
+        <option value="off">Sem estações</option>
+        <option value="temp">Estações: temperatura</option>
+        <option value="rain">Estações: chuva</option>
+        <option value="wind">Estações: vento</option>
+      </select>
     </div>
     <div id="info" hidden></div>
+    <div id="scale" hidden></div>
     <p id="imagetime"></p>
   </section>
 

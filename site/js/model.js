@@ -212,10 +212,17 @@ export function changes(snapshots, from) {
   return out.reverse();
 }
 
-/** Time of the last successful warnings run in a data/runs CSV, or null. */
-export function lastRun(csv) {
-  const line = csv.trim().split("\n").reverse().find((l) => /^[^,]+,warnings,ok,/.test(l));
-  return line ? Date.parse(line.split(",")[0]) : null;
+/** Times of the successful warnings runs in a data/runs CSV. */
+export const okRuns = (csv) => csv.split("\n").filter((l) => /^[^,]+,warnings,ok,/.test(l))
+  .map((l) => Date.parse(l.split(",")[0]));
+
+/** Warnings known to the archive at time t, with the time of the check behind them.
+ *  Null when no check was made in the 3 h before t: silence is not calm weather. */
+export function archivedAt(snapshots, runs, t) {
+  const checked = runs.findLast((r) => r <= t);
+  const snapshot = snapshots.findLast((s) => s.t <= t);
+  if (!snapshot || checked === undefined || t - checked > 3 * HOUR) return null;
+  return { warnings: snapshot.warnings, checked };
 }
 
 // ------------------------------------------------------------------ stations
@@ -224,7 +231,7 @@ const num = (v) => (typeof v === "number" && v > -99 ? v : null);
 const values = (v) => ({ temp: num(v.temperatura), hum: num(v.humidade), wind: num(v.intensidadeVentoKM),
   dir: v.idDireccVento, rain: num(v.precAcumulada), press: num(v.pressao) });
 
-/** Latest record of each station in obs-surface.geojson. */
+/** Latest record of each station in obs-surface.geojson, with the last hours in `history`. */
 export function parseStations(geojson) {
   if (!geojson?.features?.length) throw new Error("Sem estações");
   const out = new Map();
@@ -232,10 +239,27 @@ export function parseStations(geojson) {
     const s = { id: String(p.idEstacao), name: p.localEstacao, t: utc(p.time),
       lon: geometry.coordinates[0], lat: geometry.coordinates[1], ...values(p) };
     if (s.temp === null && s.hum === null && s.wind === null && s.rain === null) continue;
-    if (!(out.get(s.id)?.t >= s.t)) out.set(s.id, s);
+    const history = [...(out.get(s.id)?.history ?? []), s].sort((a, b) => a.t - b.t);
+    out.set(s.id, { ...history.at(-1), history });
   }
   return out;
 }
+
+/** Record of a station at time t: the last one until then, at most 2 h old. The
+ *  present accepts older ones, because IPMA publishes with delay. */
+export const recordAt = (station, t) => station.history.findLast((r) => r.t <= t && t - r.t < 2 * HOUR) ?? null;
+
+/** Colour classes of the stations: fixed limits, so a colour always means the same.
+ *  The yellow, orange and red of the warnings are left out on purpose. */
+export const SCALES = {
+  temp: { name: "Temperatura", unit: "°C", from: [0, 5, 10, 15, 20, 25, 30, 35],
+    colors: ["#3B5BDB", "#4C8DF0", "#6FC3F0", "#B5E6F2", "#F4F1F7", "#F0B8DC", "#E078C0", "#B83FA0", "#7D1F6B"] },
+  rain: { name: "Chuva na hora", unit: "mm", from: [0.1, 1, 5, 10, 20],
+    colors: ["#5E7078", "#C9E6FF", "#7BB8FF", "#3F86F5", "#8A5CF0", "#E05AE0"] },
+  wind: { name: "Vento médio", unit: "km/h", from: [10, 20, 35, 50, 65],
+    colors: ["#5E7078", "#BDEBDD", "#6FD3B5", "#22B08D", "#8A5CF0", "#E05AE0"] },
+};
+export const colorOf = ({ from, colors }, v) => (v === null ? null : colors[from.filter((f) => v >= f).length]);
 
 /** Hourly series of one station; hours without a report stay as gaps. */
 export function series(observations, id) {

@@ -51,15 +51,18 @@ aside{grid-area:side;padding:0 20px 0 18px;overflow:auto;height:0;min-height:100
 #region button[aria-pressed=true]{background:var(--sel);font-weight:600}
 .whole #insets{display:none}
 .whole #region{left:12px}
-#controls{position:absolute;right:12px;top:12px;z-index:600;width:180px;display:flex;flex-direction:column;gap:6px}
+#controls{position:absolute;right:12px;top:12px;z-index:600;width:204px;display:flex;flex-direction:column;gap:6px}
 #controls>*{height:44px;width:100%;padding:0 12px;border:0;border-radius:6px;background:var(--panel)}
 #controls button{color:var(--link)}
-#controls label{display:flex;align-items:center;gap:8px;cursor:pointer}
-#controls input{width:18px;height:18px;accent-color:var(--link)}
 option{background:var(--bg)}
-#info{position:absolute;right:204px;top:12px;z-index:700;width:300px;max-height:calc(100% - 24px);overflow:auto;padding:12px 14px;border-radius:6px;background:#0B1216F7;font-size:14px}
+#info{position:absolute;right:228px;top:12px;z-index:700;width:300px;max-height:calc(100% - 24px);overflow:auto;padding:12px 14px;border-radius:6px;background:#0B1216F7;font-size:14px}
 #info p+p{margin-top:8px}
 #imagetime{position:absolute;right:12px;bottom:12px;z-index:500;padding:5px 10px;border-radius:6px;background:var(--panel);font-size:13px}
+
+#scale{position:absolute;right:12px;bottom:48px;z-index:500;padding:6px 10px;border-radius:6px;background:var(--panel);font-size:13px}
+#scale div{display:flex;margin-top:4px}
+#scale span{width:25px;font-size:12px;color:var(--muted)}
+#scale span::before{content:"";display:block;height:9px;margin-bottom:1px;background:var(--c)}
 
 /* side panel */
 aside section{margin-bottom:14px}
@@ -159,6 +162,8 @@ footer p+p{margin-top:4px}
   #controls{position:static;width:auto;padding:8px 14px 0;display:grid;grid-template-columns:1fr 1fr}
   #controls>*{background:var(--raised)}
   #info{position:static;width:auto;margin:8px 14px 0;max-height:none}
+  #scale{position:static;margin:8px 14px 0;background:var(--raised)}
+  #scale span{flex:1}
   #imagetime{right:auto;left:8px;top:304px;bottom:auto}
   .hint{display:none}
   .lanes i{font-size:0;height:18px}

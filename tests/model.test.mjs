@@ -73,8 +73,28 @@ test("changes between snapshots", () => {
 
 test("run log gives the last successful warnings check", () => {
   const csv = "fetched_at,dataset,status\n2026-12-28T10:17:00Z,warnings,ok,\"a, b\"\n2026-12-28T11:17:00Z,warnings,error,\n2026-12-28T11:43:00Z,stations,ok,\n";
-  assert.equal(m.lastRun(csv), Date.parse("2026-12-28T10:17:00Z"));
-  assert.equal(m.lastRun("fetched_at,dataset\n"), null);
+  assert.deepEqual(m.okRuns(csv), [Date.parse("2026-12-28T10:17:00Z")]);
+  assert.deepEqual(m.okRuns("fetched_at,dataset\n"), []);
+});
+
+test("past warnings come from the archive, and only when it was checked", () => {
+  const h = (n) => T + n * m.HOUR;
+  const snaps = [{ t: h(0), warnings: ["a"] }, { t: h(2), warnings: [] }];
+  const runs = [h(0), h(1), h(2), h(8)];
+  assert.deepEqual(m.archivedAt(snaps, runs, h(1.5)), { warnings: ["a"], checked: h(1) });
+  assert.deepEqual(m.archivedAt(snaps, runs, h(2.5)), { warnings: [], checked: h(2) });
+  assert.equal(m.archivedAt(snaps, runs, h(-1)), null); // before the archive
+  assert.equal(m.archivedAt(snaps, runs, h(6)), null); // no check for 4 h
+});
+
+test("station colours use fixed classes and no data has no colour", () => {
+  for (const s of Object.values(m.SCALES)) assert.equal(s.colors.length, s.from.length + 1);
+  const { temp, rain } = m.SCALES;
+  assert.equal(m.colorOf(temp, -3), temp.colors[0]);
+  assert.equal(m.colorOf(temp, 0), temp.colors[1]);
+  assert.equal(m.colorOf(temp, 41), temp.colors.at(-1));
+  assert.equal(m.colorOf(rain, 0), rain.colors[0]);
+  assert.equal(m.colorOf(rain, null), null);
 });
 
 test("stations: latest record, no-data value and gaps", () => {
@@ -82,6 +102,8 @@ test("stations: latest record, no-data value and gaps", () => {
     time, temperatura: temp, humidade: 80, intensidadeVentoKM: 5, idDireccVento: 9, precAcumulada: 0, pressao: -99 } });
   const s = m.parseStations({ features: [f("2026-12-28T12:00:00", 12), f("2026-12-28T11:00:00", 9)] }).get("1");
   assert.deepEqual([s.temp, s.press, m.windDir(s.dir)], [12, null, "N"]);
+  const at = (time) => m.recordAt(s, Date.parse(`2026-12-28T${time}Z`))?.temp;
+  assert.deepEqual([at("11:30:00"), at("12:30:00"), at("10:30:00"), at("15:00:00")], [9, 12, undefined, undefined]);
   assert.deepEqual(m.series({ "2026-12-28T12:00": { 1: null }, "2026-12-28T11:00": { 1: { temperatura: 9 } } }, "1").map((x) => x.temp), [9, null]);
 });
 

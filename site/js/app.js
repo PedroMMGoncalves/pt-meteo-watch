@@ -22,11 +22,19 @@ const state = {
   main: "c", // region on the main map; "p" is the whole country
   product: "geocolour", latest: null, imageError: false,
   warnings: null, readAt: null, warningsError: false,
+  snapshots: [], runs: [], // from the archive
   stations: new Map(), stationsError: false, station: null, observations: null, observationsError: false, areaStations: new Map(), chart: "temp",
   areas: null, playing: false,
 };
 const now = () => Date.now();
 const cursor = () => state.t ?? now();
+const isPast = () => state.t !== null && state.t < now() - 60e3;
+
+/** What the archive knew at the cursor, or null outside the past or without a record. */
+const archived = () => (isPast() && state.runs.length && state.t < state.runs.at(-1) + 60e3
+  ? m.archivedAt(state.snapshots, state.runs, state.t) : null);
+/** Warnings to show: today's list, or the archived one when the cursor is in the past. */
+const shown = () => archived()?.warnings ?? state.warnings;
 
 // ---------------------------------------------------------------------- maps
 
@@ -89,7 +97,7 @@ function fit(slot) {
   slot.map.fitBounds(FIT[slot.region], {
     animate: false,
     paddingTopLeft: inset ? [4, small() ? 30 : 38] : [box + 20, 10],
-    paddingBottomRight: inset ? [4, 4] : small() ? [8, 10] : [slot.region === "p" ? 200 : Math.min(190, slot.el.clientWidth * 0.18), 10],
+    paddingBottomRight: inset ? [4, 4] : small() ? [8, 10] : [slot.region === "p" ? 220 : Math.min(210, slot.el.clientWidth * 0.2), 10],
   });
   if (!inset) {
     slot.map.setMinZoom(slot.map.getZoom());
@@ -128,13 +136,13 @@ function selectedAreas() {
   if (s.area) return [s.area];
   return groups().find((g) => g.id === s.group)?.areas ?? [];
 }
-const groups = () => m.groupWarnings(state.warnings ?? [], cursor());
+const groups = () => m.groupWarnings(shown() ?? [], cursor());
 
 function drawAreas() {
-  const t = cursor();
-  const lists = m.byArea(state.warnings ?? []);
+  const t = cursor(), warnings = shown();
+  const lists = m.byArea(warnings ?? []);
   const chosen = selectedAreas();
-  const calm = state.warnings && !state.warnings.length;
+  const calm = warnings && !warnings.length;
   for (const slot of slots) {
     const inset = slot !== slots[0];
     slot.areas.eachLayer((layer) => {
@@ -162,8 +170,8 @@ function drawAreas() {
   for (const slot of slots) slot.dots.eachLayer((d) => d.bringToFront());
 
   const region = (r) => {
-    if (!state.warnings) return { level: "", state: "", text: "sem dados" };
-    const s = m.summary(state.warnings.filter((w) => r === "p" || m.regionOf(w.area) === r), t);
+    if (!warnings) return { level: "", state: "", text: "sem dados" };
+    const s = m.summary(warnings.filter((w) => r === "p" || m.regionOf(w.area) === r), t);
     return { ...s, text: s.state === "on" ? m.LEVEL_NAME[s.level] : s.state === "future" ? "mais tarde" : "sem avisos" };
   };
   document.querySelectorAll(".inset>button").forEach((b, i) => {
@@ -209,14 +217,17 @@ function drawInfo() {
 // ------------------------------------------------------------------- warnings
 
 function drawHeadline() {
-  const t = cursor();
-  if (!state.warnings) {
+  const t = cursor(), warnings = shown();
+  if (!warnings) {
     $("title").textContent = state.warningsError ? "Não foi possível ler os avisos" : "A ler os avisos…";
     $("when").innerHTML = state.warningsError ? 'Consulte os <a href="https://www.ipma.pt/pt/otempo/prev-sam/">avisos oficiais do IPMA</a>.' : "";
   } else {
-    const h = m.headline(state.warnings, t);
+    const record = archived();
+    const note = !isPast() ? "" : record ? `Avisos registados às ${m.clock(record.checked)}`
+      : "Sem registo do arquivo para esta hora: os avisos são os atuais";
+    const h = m.headline(warnings, t);
     $("title").textContent = h.title;
-    $("when").textContent = [`${state.t === null ? "Agora, " : ""}${m.fullClock(t)}`, h.later].filter(Boolean).join(". ");
+    $("when").textContent = [`${state.t === null ? "Agora, " : ""}${m.fullClock(t)}`, h.later, note].filter(Boolean).join(". ");
   }
   $("read").textContent = state.readAt ? `Avisos lidos às ${m.clock(state.readAt)}` : "";
   const problems = [];
@@ -227,9 +238,10 @@ function drawHeadline() {
 }
 
 /** Warnings that have started and that stations can say something about. */
-const canCompare = (w) => measured.comparable(w.type) && w.start <= now();
+const measuredTo = () => (isPast() ? state.t : now());
+const canCompare = (w) => measured.comparable(w.type) && w.start <= measuredTo();
 const compare = (g) => g.areas.map((area) =>
-  measured.measure(g, area, state.areaStations.get(area) ?? [], state.observations, now()));
+  measured.measure(g, area, state.areaStations.get(area) ?? [], state.observations, measuredTo()));
 
 /** One line for the table: the most extreme value over all areas of the warning. */
 function measuredShort(g) {
@@ -264,14 +276,14 @@ function measuredDetail(g) {
 const STATE_NAME = { on: "Em vigor", future: "Por começar", past: "Terminado" };
 
 function drawWarnings() {
-  const chosen = state.selected;
+  const chosen = state.selected, warnings = shown();
   const area = chosen?.area;
-  const has = area && (state.warnings ?? []).some((w) => w.area === area);
-  $("selection").hidden = !chosen || !state.warnings;
+  const has = area && (warnings ?? []).some((w) => w.area === area);
+  $("selection").hidden = !chosen || !warnings;
   $("selection").innerHTML = chosen ? `<span>${area ? `<strong>${esc(m.areaName(area))}</strong>${has ? "" : ": sem avisos em vigor nem previstos"}` : "Aviso selecionado"}</span><button type="button" data-clear>Limpar</button>` : "";
-  if (!state.warnings) { $("warnings").innerHTML = ""; return; }
-  if (!state.warnings.length) {
-    $("warnings").innerHTML = `<p class="calm"><strong>Sem avisos nos próximos 3 dias.</strong><br>O IPMA não tem avisos amarelos, laranja ou vermelhos em nenhuma das 25 áreas.</p>`;
+  if (!warnings) { $("warnings").innerHTML = ""; return; }
+  if (!warnings.length) {
+    $("warnings").innerHTML = `<p class="calm"><strong>${archived() ? "Sem avisos nessa hora, em vigor ou previstos." : "Sem avisos nos próximos 3 dias."}</strong><br>${archived() ? "Segundo o arquivo, nenhuma das 25 áreas tinha avisos." : "O IPMA não tem avisos amarelos, laranja ou vermelhos em nenhuma das 25 áreas."}</p>`;
     return;
   }
   $("warnings").innerHTML = `<table><thead><tr><th scope="col">Nível</th><th scope="col">Aviso</th><th scope="col">Áreas</th><th scope="col">De</th><th scope="col">Até</th></tr></thead><tbody>${groups().map((g) => {
@@ -297,7 +309,7 @@ function drawTimeline() {
     return p < (small() ? 24 : 17.5) || p > 97 ? "" : `<span style="left:${p}%">${m.typeName(l.week)}<span class="d" style="position:static;padding:0"> ${l.day}</span></span>`;
   }).join("")}`;
   const lane = small() ? 26 : 20, chosen = selectedAreas();
-  const rows = m.areaRows(state.warnings ?? []).map((r) => {
+  const rows = m.areaRows(shown() ?? []).map((r) => {
     const bars = r.warnings.map((w, i) => {
       const a = m.toPos(w.start, t0), b = m.toPos(w.end, t0);
       const label = `${m.typeShort(w.type)}, ${m.LEVEL_NAME[w.level]}`;
@@ -308,7 +320,7 @@ function drawTimeline() {
     return `<button type="button" class="row" data-area="${esc(r.area)}" aria-pressed="${chosen.includes(r.area)}" aria-label="${esc(`${m.areaName(r.area)}: ${spoken}`)}" style="height:${r.warnings.length * lane}px"><span>${esc(m.areaName(r.area))}</span><span class="lanes">${bars}</span></button>`;
   }).join("");
   const guides = nights.map((n) => `<u style="left:${m.toPos(n, t0)}%"></u>`).join("");
-  const empty = state.warnings ? "Nenhuma área com avisos nos próximos 3 dias." : state.warningsError ? "Avisos indisponíveis." : "";
+  const empty = shown() ? "Nenhuma área com avisos nos próximos 3 dias." : state.warningsError ? "Avisos indisponíveis." : "";
   $("rows").innerHTML = rows ? `<div class="rowsin"><div class="guides">${guides}<u class="cur" style="left:${pos}%"></u></div>${rows}</div>` : `<p class="muted legend">${empty}</p>`;
 }
 
@@ -332,12 +344,17 @@ async function loadChanges() {
     const thisMonth = month(now());
     let snaps = await file(thisMonth);
     // The first change of a month has to be compared with the previous month.
-    if (!snaps.length || m.local(snaps[0].t).date === today) {
+    if (!snaps.length || m.local(snaps[0].t).date === today || snaps[0].t > now() - 4 * m.HOUR) {
       snaps = [...await file(month(Date.parse(`${thisMonth}-01T00:00Z`) - m.HOUR)), ...snaps];
     }
     const from = snaps.find((s) => m.local(s.t).date === today)?.t ?? Infinity;
     const list = m.changes(snaps, from);
-    const run = await sat.get(`${ARCHIVE}runs/${thisMonth}.csv`).then((r) => r.text()).then(m.lastRun).catch(() => null);
+    const months = [...new Set([month(now() - 4 * m.HOUR), thisMonth])];
+    const logs = await Promise.all(months.map((ym) => sat.get(`${ARCHIVE}runs/${ym}.csv`).then((r) => r.text()).catch(() => "")));
+    state.runs = logs.flatMap(m.okRuns);
+    state.snapshots = snaps;
+    if (isPast()) render();
+    const run = state.runs.at(-1);
     el.innerHTML = (list.length
       ? list.map((c) => `<div class="change"><span class="muted">${m.clock(c.t)}</span><span>${esc(m.typeName(c.type))}, ${esc(c.areas.length > 6 && c.areas.length < 18 ? `${c.areas.length} áreas` : m.areaList(c.areas))}: ${esc(c.what)}</span></div>`).join("")
       : "<p>Sem alterações registadas hoje.</p>")
@@ -351,19 +368,33 @@ async function loadChanges() {
 // ------------------------------------------------------------------- stations
 
 function drawDots() {
+  const field = $("dots").value, scale = m.SCALES[field];
+  const past = isPast(), hours = [];
   for (const slot of slots) {
     slot.dots.clearLayers();
-    if (!$("dots").checked) continue;
+    if (!scale) continue;
     const inset = slot !== slots[0], extent = L.latLngBounds(sat.bounds(slot.region));
     for (const s of state.stations.values()) {
       if (!extent.contains([s.lat, s.lon])) continue;
-      const sel = s.id === state.station;
-      const radius = (inset || slot.region === "p" ? 3 : small() ? 6 : 5) + (sel ? 3 : 0);
-      L.circleMarker([s.lat, s.lon], { radius, color: "#0B1216", weight: inset ? 1 : 1.5, fillColor: sel ? "#fff" : "#8FD3E8", fillOpacity: 1, bubblingMouseEvents: false })
-        .bindTooltip(`${esc(s.name)}: ${fmt(s.temp)} °C`)
+      const r = past ? m.recordAt(s, state.t) : s;
+      const value = r?.[field] ?? null, sel = s.id === state.station;
+      if (r) hours.push(r.t);
+      const radius = (inset || slot.region === "p" ? 3.5 : small() ? 6 : 5) + (sel ? 3 : 0);
+      L.circleMarker([s.lat, s.lon], { radius: value === null && !sel ? radius - 1.5 : radius,
+        color: sel ? "#fff" : value === null ? "#8FA3AB" : "#0B1216", weight: sel ? 2.5 : inset ? 1 : 1.5,
+        fillColor: m.colorOf(scale, value) ?? "#0B1216", fillOpacity: value === null ? 0.4 : 1, bubblingMouseEvents: false })
+        .bindTooltip(`${esc(s.name)}: ${value === null ? "sem dados" : `${fmt(value)} ${scale.unit}, ${m.clock(r.t)}`}`)
         .on("click", () => openStation(s.id)).addTo(slot.dots);
     }
   }
+  $("scale").hidden = !scale;
+  if (!scale) return;
+  // Stations report with different delays: name the hour that most of them show.
+  const count = new Map();
+  for (const h of hours) count.set(h, (count.get(h) ?? 0) + 1);
+  const hour = [...count].sort((x, y) => y[1] - x[1])[0]?.[0];
+  $("scale").innerHTML = `<p>${scale.name}, ${scale.unit}${hour ? ` (${m.clock(hour)})` : ": sem observações nessa hora"}</p>
+    <div>${scale.colors.map((c, i) => `<span style="--c:${c}">${i ? fmt(scale.from[i - 1]) : `&lt;${fmt(scale.from[0])}`}</span>`).join("")}</div>`;
 }
 
 async function openStation(id) {
@@ -471,6 +502,7 @@ function render() {
 function setTime(t) {
   state.t = t;
   drawImages();
+  drawDots();
   render();
 }
 
@@ -547,10 +579,10 @@ async function refresh() {
 
 function listen() {
   $("layer").innerHTML = Object.entries(sat.PRODUCTS).map(([k, p]) => `<option value="${k}">${p.name}</option>`).join("");
-  $("layer").onchange = (e) => { stop(); state.t = null; state.product = e.target.value; state.latest = null; state.imageError = false; drawInfo(); render(); loadImage(); };
+  $("layer").onchange = (e) => { stop(); state.t = null; state.product = e.target.value; state.latest = null; state.imageError = false; drawInfo(); drawDots(); render(); loadImage(); };
   $("about").onclick = () => { $("info").hidden = !$("info").hidden; $("about").setAttribute("aria-expanded", String(!$("info").hidden)); };
   $("play").onclick = play;
-  $("dots").checked = !small();
+  $("dots").value = small() ? "off" : "temp";
   $("dots").onchange = drawDots;
   $("now").onclick = () => { stop(); setTime(null); };
   $("slider").oninput = (e) => {

@@ -54,6 +54,9 @@ comes from `data/warnings`.
   uses 1 h and 6 h totals, temperature uses hourly means, and wind can only be
   compared in the Azores, where a criterion for mean wind exists. Snow, sea state,
   thunderstorms and fog are not measured by these stations.
+- Moving the time cursor to the past shows the warnings that the archive had recorded
+  at that time, and the station values of that hour. Without an archive check in the
+  previous 3 h, the page says so and shows the current warnings.
 - Satellite: EUMETSAT EUMETView. High clouds appear displaced from their true
   position, and the resolution over Portugal is lower than nominal.
 - Libraries stored in `site/vendor`: Leaflet 1.9.4 (BSD-2) and Barlow (OFL).
