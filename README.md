@@ -49,6 +49,11 @@ comes from `data/warnings`.
 - Warning areas: CAOP 2025 (Direção-Geral do Território), simplified by
   `scripts/build_areas.py`. IPMA does not publish the limits of its three Madeira
   areas, so that division is approximate.
+- Warned against measured: for a warning that has started, the most extreme value at
+  the stations of its area is compared with IPMA's published issue criteria. Rain
+  uses 1 h and 6 h totals, temperature uses hourly means, and wind can only be
+  compared in the Azores, where a criterion for mean wind exists. Snow, sea state,
+  thunderstorms and fog are not measured by these stations.
 - Satellite: EUMETSAT EUMETView. High clouds appear displaced from their true
   position, and the resolution over Portugal is lower than nominal.
 - Libraries stored in `site/vendor`: Leaflet 1.9.4 (BSD-2) and Barlow (OFL).
@@ -75,7 +80,7 @@ Python 3.11 or later, no packages needed.
 python scripts/archive.py warnings
 python scripts/archive.py stations
 python -m unittest discover -s tests
-node --test tests/model.test.mjs
+node --test tests/model.test.mjs tests/measured.test.mjs
 python -m http.server -d site   # dashboard at http://localhost:8000
 ```
 

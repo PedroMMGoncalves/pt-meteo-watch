@@ -16,4 +16,4 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: python3 -m unittest discover -s tests
-      - run: node --test tests/model.test.mjs
+      - run: node --test tests/model.test.mjs tests/measured.test.mjs

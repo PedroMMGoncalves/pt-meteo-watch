@@ -1,6 +1,7 @@
 import * as L from "../vendor/leaflet/leaflet.js";
 import * as m from "./model.js";
 import * as sat from "./satellite.js";
+import * as measured from "./measured.js";
 
 const IPMA = "https://api.ipma.pt/open-data/";
 const STATIONS = `${IPMA}observation/meteorology/stations/`;
@@ -21,7 +22,7 @@ const state = {
   main: "c", // region on the main map; "p" is the whole country
   product: "geocolour", latest: null, imageError: false,
   warnings: null, readAt: null, warningsError: false,
-  stations: new Map(), stationsError: false, station: null, observations: null, chart: "temp",
+  stations: new Map(), stationsError: false, station: null, observations: null, observationsError: false, areaStations: new Map(), chart: "temp",
   areas: null, playing: false,
 };
 const now = () => Date.now();
@@ -225,6 +226,41 @@ function drawHeadline() {
   $("problem").hidden = !problems.length;
 }
 
+/** Warnings that have started and that stations can say something about. */
+const canCompare = (w) => measured.comparable(w.type) && w.start <= now();
+const compare = (g) => g.areas.map((area) =>
+  measured.measure(g, area, state.areaStations.get(area) ?? [], state.observations, now()));
+
+/** One line for the table: the most extreme value over all areas of the warning. */
+function measuredShort(g) {
+  if (!canCompare(g) || !state.observations) return "";
+  const all = compare(g).map((list) => list[0]).filter((x) => x.best);
+  if (!all.length) return "";
+  const top = all.reduce((a, b) => ((a.cold ? b.best.value < a.best.value : b.best.value > a.best.value) ? b : a));
+  return `<small>Medido: ${fmt(top.best.value)} ${top.unit} ${top.label}</small>`;
+}
+
+function measuredDetail(g) {
+  const title = "<strong>Medido nas estações</strong>";
+  if (!measured.comparable(g.type)) return `<p class="muted">${title}<br>As estações não medem este fenómeno.</p>`;
+  if (!canCompare(g)) return `<p class="muted">${title}<br>Disponível quando o aviso começar.</p>`;
+  if (!state.observations) return `<p class="muted">${title}<br>${state.observationsError ? "Não foi possível ler as observações." : "A ler as observações…"}</p>`;
+  const gusts = g.type.toLowerCase() === "vento" && g.areas.some((a) => m.regionOf(a) !== "a");
+  const rows = compare(g).map((list) => {
+    const parts = list.map((x) => {
+      if (!x.best) return `${x.label}: sem dados suficientes`;
+      const verdict = !x.limits ? "" : x.level ? `, <span class="mark ${x.level}">critério ${m.LEVEL_NAME[x.level]}</span>`
+        : `, ${x.cold ? "acima" : "abaixo"} do critério amarelo (${fmt(x.limits[0])} ${x.unit})`;
+      return `<strong>${fmt(x.best.value)} ${x.unit}</strong> ${x.label}${verdict}<br><span class="muted">${esc(x.best.station)}, ${m.dayClock(x.best.t)}; ${x.count} ${x.count === 1 ? "estação" : "estações"}</span>`;
+    });
+    return `<dt>${esc(m.areaName(list[0].area))}</dt>${parts.map((p) => `<dd>${p}</dd>`).join("")}`;
+  }).join("");
+  const from = now() - g.start > 24 * m.HOUR ? "nas últimas 24 h" : `desde ${m.dayClock(g.start)}`;
+  const temp = /^tempo /i.test(g.type);
+  return `<p>${title}, ${from}</p><dl class="measured">${rows}</dl>
+    <p class="muted">${gusts ? "O critério de vento do IPMA usa rajadas, que as estações não publicam: aqui só há a média horária. " : ""}${temp ? "São médias horárias, por isso os extremos reais são mais acentuados, e o critério exige 48 h de duração. " : ""}As estações podem não apanhar o pior da área. <a href="${measured.CRITERIA_URL}">Critérios do IPMA</a></p>`;
+}
+
 const STATE_NAME = { on: "Em vigor", future: "Por começar", past: "Terminado" };
 
 function drawWarnings() {
@@ -241,11 +277,11 @@ function drawWarnings() {
   $("warnings").innerHTML = `<table><thead><tr><th scope="col">Nível</th><th scope="col">Aviso</th><th scope="col">Áreas</th><th scope="col">De</th><th scope="col">Até</th></tr></thead><tbody>${groups().map((g) => {
     const open = chosen?.group === g.id;
     const sel = open || g.areas.includes(area);
-    const cls = `${sel ? "sel" : ""} ${g.state === "past" ? "past" : ""} ${open && g.text ? "open" : ""}`;
+    const cls = `${sel ? "sel" : ""} ${g.state === "past" ? "past" : ""} ${open ? "open" : ""}`;
     return `<tr class="${cls}"><td><span class="chip ${g.level} ${g.state}">${m.typeName(m.LEVEL_NAME[g.level])}</span></td>
-      <th scope="row"><button type="button" data-group="${esc(g.id)}" aria-expanded="${open}">${esc(m.typeName(g.type))}</button><small>${STATE_NAME[g.state]}</small></th>
+      <th scope="row"><button type="button" data-group="${esc(g.id)}" aria-expanded="${open}">${esc(m.typeName(g.type))}</button><small>${STATE_NAME[g.state]}</small>${measuredShort(g)}</th>
       <td>${esc(m.areaList(g.areas))}</td>${[g.start, g.end].map((t) => `<td class="when">${m.dayClock(t).replace(" ", "<br>")}</td>`).join("")}</tr>${
-      open && g.text ? `<tr class="sel"><td colspan="5" class="detail">${esc(g.text)}</td></tr>` : ""}`;
+      open ? `<tr class="sel"><td colspan="5" class="detail">${g.text ? `<p>${esc(g.text)}</p>` : ""}${measuredDetail(g)}</td></tr>` : ""}`;
   }).join("")}</tbody></table>`;
 }
 
@@ -339,10 +375,12 @@ async function openStation(id) {
 }
 
 async function loadObservations() {
-  try { state.observations = await (await sat.get(`${STATIONS}observations.json`)).json(); }
-  catch { state.observations = "error"; }
+  try {
+    state.observations = await (await sat.get(`${STATIONS}observations.json`, { cache: "no-cache" })).json();
+    state.observationsError = false;
+  } catch (e) { console.error(e); state.observationsError = true; }
   drawStation();
-  if (state.observations === "error") state.observations = null; // try again on the next click
+  render();
 }
 
 const CHARTS = {
@@ -395,7 +433,7 @@ function drawStation() {
     ? active.map((w) => `<span class="chip on ${w.level}">${esc(m.typeName(w.type))}, ${m.LEVEL_NAME[w.level]}</span>`).join(" ")
     : "sem avisos em vigor agora";
   const o = state.observations;
-  const rows = o && o !== "error" ? m.series(o, s.id) : null;
+  const rows = o ? m.series(o, s.id) : null;
   el.innerHTML = `<header><h2>${esc(s.name)}</h2><button type="button" class="link" data-close>Fechar</button></header>
     <p class="muted">Observação: ${m.fullClock(s.t)}</p>
     <dl><div><dt>Temperatura</dt><dd>${fmt(s.temp)} °C</dd></div><div><dt>Humidade</dt><dd>${fmt(s.hum, 0)} %</dd></div>
@@ -403,7 +441,7 @@ function drawStation() {
     ${s.press === null ? "" : `<p class="muted">Pressão: ${fmt(s.press)} hPa</p>`}
     <p>${esc(m.areaName(area))}${approx}: ${warned}</p>
     <div class="tabs" role="group" aria-label="Gráfico das últimas 24 h">${Object.entries(CHARTS).map(([k, c]) => `<button type="button" data-chart="${k}" aria-pressed="${k === state.chart}">${c.name}</button>`).join("")}</div>
-    ${rows ? chart(rows) : `<p class="muted">${o === "error" ? "Não foi possível ler as últimas 24 h." : "A ler as últimas 24 h…"}</p>`}`;
+    ${rows ? chart(rows) : `<p class="muted">${state.observationsError ? "Não foi possível ler as últimas 24 h." : "A ler as últimas 24 h…"}</p>`}`;
   const svg = el.querySelector("svg");
   if (!svg) return;
   const out = el.querySelector(".readout"), hair = svg.querySelector("#hair");
@@ -478,9 +516,13 @@ async function loadStations() {
   try {
     state.stations = m.parseStations(await (await sat.get(`${STATIONS}obs-surface.geojson`, { cache: "no-cache" })).json());
     state.stationsError = false;
+    state.areaStations = new Map();
+    for (const s of state.stations.values()) {
+      const area = m.areaAt([s.lon, s.lat], state.areas.features);
+      state.areaStations.set(area, [...(state.areaStations.get(area) ?? []), s]);
+    }
   } catch (e) { console.error(e); state.stationsError = true; }
   drawDots(); drawHeadline(); drawStation();
-  if (state.station && state.observations) loadObservations();
 }
 async function loadImage() {
   const product = state.product;
@@ -494,9 +536,13 @@ async function loadImage() {
   drawImageTime();
 }
 let last = 0;
-function refresh() {
+async function refresh() {
   last = now();
-  return Promise.all([loadWarnings(), loadStations(), loadImage(), loadChanges()]);
+  loadImage();
+  loadChanges();
+  await Promise.all([loadWarnings(), loadStations()]);
+  // The last 24 h are a larger file, read only when something on the page uses it.
+  if (state.station || state.warnings?.some(canCompare)) loadObservations();
 }
 
 function listen() {

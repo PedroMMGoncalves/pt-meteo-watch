@@ -75,6 +75,12 @@ tbody th small{display:block;color:var(--muted);font-size:13px}
 .when{white-space:nowrap}
 td.detail{padding-top:0}
 tr.open>*{border-bottom:0}
+.detail p{margin-bottom:6px}
+.measured{margin:0 0 6px}
+.measured dt{font-weight:600;margin-top:6px}
+.measured dd{margin:2px 0 0}
+.mark{padding:0 5px;border-radius:3px;background:var(--c);color:#1A1200;font-weight:600}
+.mark.red{background:#C81E26;color:#fff}
 .chip{display:inline-block;padding:2px 7px;border:1px solid var(--c);border-radius:4px;font-size:13px;font-weight:600;color:var(--c)}
 .chip.on{background:var(--c);color:#1A1200}
 .yellow{--c:var(--yellow)}.orange{--c:var(--orange)}.red{--c:var(--red)}.green{--c:var(--green)}
