@@ -1,0 +1,46 @@
+name: Archive
+
+on:
+  schedule:
+    - cron: "17 * * * *"         # warnings, hourly
+    - cron: "43 0,6,12,18 * * *" # stations (and warnings), every 6 h
+  workflow_dispatch:             # both datasets
+
+permissions:
+  contents: write
+
+# One run at a time: every run appends to the same files.
+concurrency:
+  group: archive
+  cancel-in-progress: false
+
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }} # newest commit, even if this run waited in the queue
+
+      - name: Warnings
+        run: python3 scripts/archive.py warnings
+
+      - name: Stations
+        if: ${{ !cancelled() && github.event.schedule != '17 * * * *' }}
+        run: python3 scripts/archive.py stations
+
+      # Also after a failure: the log of failed runs is part of the archive.
+      - name: Commit data
+        if: ${{ !cancelled() }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          git diff --cached --quiet && exit 0
+          git commit -q -m "Archive IPMA data retrieved at $(date -u +%Y-%m-%dT%H:%MZ)"
+          for i in 1 2 3; do
+            git pull -q --rebase && git push -q && exit 0
+            sleep 5
+          done
+          exit 1
