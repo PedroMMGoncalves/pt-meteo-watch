@@ -28,6 +28,7 @@ import argparse
 import csv
 import datetime as dt
 import gzip
+import http.client
 import io
 import json
 import sys
@@ -58,6 +59,14 @@ class SourceError(RuntimeError):
     """The source could not be read or does not have the expected structure."""
 
 
+class PartialError(RuntimeError):
+    """The main data were saved and logged, but a secondary step failed."""
+
+
+# What a failed download or an unexpected structure can raise
+ERRORS = (SourceError, KeyError, TypeError, ValueError, AttributeError, OSError)
+
+
 # --------------------------------------------------------------------- helpers
 
 def iso(t: dt.datetime) -> str:
@@ -71,8 +80,8 @@ def fetch(url: str) -> tuple[object, str]:
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
             return json.load(r), r.headers.get("Last-Modified", "")
-    except (OSError, ValueError) as e:
-        raise SourceError(f"{url}: {e}") from e
+    except (OSError, ValueError, http.client.HTTPException) as e:
+        raise SourceError(f"{url}: {type(e).__name__}: {e}") from e
 
 
 def write_atomic(path: Path, content: bytes) -> None:
@@ -109,6 +118,11 @@ def append_csv(path: Path, header: tuple, rows: list) -> None:
         if new:
             w.writerow(header)
         w.writerows(rows)
+
+
+def describe(e: Exception) -> str:
+    """One-line description of an error for the log."""
+    return f"{type(e).__name__}: {e}".replace("\n", " ")[:300]
 
 
 def log_run(data: Path, now: dt.datetime, dataset: str, status: str, modified="",
@@ -258,11 +272,12 @@ def close_days(data: Path, now: dt.datetime) -> list[str]:
 
 
 def run_stations(data: Path, now: dt.datetime, get=fetch) -> None:
-    """Merge the last 24 h into the open days, then close the finished ones."""
+    """Merge the last 24 h into the open days, then close the finished ones.
+
+    The station list comes last: if it fails, the observations are already saved.
+    """
     payload, modified = get(URLS["observations"])
     rows = flatten(payload)
-    station_payload, _ = get(URLS["stations"])
-    update_station_list(data, f"{now:%Y-%m-%d}", station_payload)
     days: dict[str, list[tuple]] = {}
     for r in rows:
         days.setdefault(r[0][:10], []).append(r)
@@ -272,8 +287,17 @@ def run_stations(data: Path, now: dt.datetime, get=fetch) -> None:
             continue  # already final
         added += merge_open_day(data / "stations" / "open" / f"{day}.csv", rs, iso(now))
     closed = close_days(data, now)
-    log_run(data, now, "stations", "ok", modified, len(rows), added, int(added > 0),
-            f"closed {' '.join(closed)}" if closed else "")
+    notes = [f"closed {' '.join(closed)}"] if closed else []
+    failure = None
+    try:
+        update_station_list(data, f"{now:%Y-%m-%d}", get(URLS["stations"])[0])
+    except ERRORS as e:
+        failure = f"station list not updated: {describe(e)}"
+        notes.append(failure)
+    log_run(data, now, "stations", "partial" if failure else "ok", modified, len(rows), added,
+            int(added > 0), "; ".join(notes))
+    if failure:
+        raise PartialError(failure)
 
 
 # ------------------------------------------------------------------------ main
@@ -287,8 +311,11 @@ def main(argv=None, now=None, get=fetch) -> int:
     now = now or dt.datetime.now(dt.timezone.utc)
     try:
         (run_warnings if a.dataset == "warnings" else run_stations)(a.data, now, get)
-    except (SourceError, KeyError, TypeError, ValueError, AttributeError, OSError) as e:
-        message = f"{type(e).__name__}: {e}".replace("\n", " ")[:300]
+    except PartialError as e:  # already logged
+        print(f"PARTIAL {a.dataset}: {e}", file=sys.stderr)
+        return 1
+    except ERRORS as e:
+        message = describe(e)
         log_run(a.data, now, a.dataset, "error", message=message)
         print(f"FAILED {a.dataset}: {message}", file=sys.stderr)
         return 1

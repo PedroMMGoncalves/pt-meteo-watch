@@ -5,11 +5,13 @@ Run: python -m unittest discover -s tests
 import csv
 import datetime as dt
 import gzip
+import http.client
 import json
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import archive as a  # noqa: E402
@@ -91,6 +93,14 @@ class Warnings(Base):
         self.assertEqual((self.d / "warnings/latest.json").read_bytes(), before)
         self.assertEqual([r["status"] for r in self.runs()], ["ok"] + ["error"] * 5)
 
+    def test_connection_cut_during_download_is_logged(self):
+        response = mock.MagicMock()
+        response.__enter__.return_value.read.side_effect = http.client.IncompleteRead(b"[")
+        with mock.patch("urllib.request.urlopen", return_value=response):
+            self.assertEqual(a.main(["warnings", "--data", str(self.d)], now=T0), 1)
+        self.assertEqual([r["status"] for r in self.runs()], ["error"])
+        self.assertIn("IncompleteRead", self.runs()[0]["message"])
+
 
 class Stations(Base):
     def go(self, end, **kw):
@@ -113,6 +123,16 @@ class Stations(Base):
         t = dt.datetime(2026, 12, 30, 1)
         self.go(t); self.go(t + dt.timedelta(hours=18))
         self.assertEqual(len(a.read_csv(self.d / "stations/open/2026-12-30.csv")), 2 * 20)
+
+    def test_observations_are_saved_when_the_station_list_fails(self):
+        end = dt.datetime(2026, 12, 30, 23)
+        for bad in (a.SourceError("HTTP 503"), [], [{"type": "Feature"}]):
+            self.assertEqual(self.run_it("stations", observations=window(end), stations=bad), 1)
+        self.assertEqual(len(a.read_csv(self.d / "stations/open/2026-12-30.csv")), 48)
+        self.assertEqual([(r["status"], r["n_kept"]) for r in self.runs()],
+                         [("partial", "48"), ("partial", "0"), ("partial", "0")])
+        self.assertIn("HTTP 503", self.runs()[0]["message"])
+        self.assertFalse((self.d / "stations/stations.csv").exists())
 
     def test_revision_is_kept_and_summary_uses_it(self):
         t = dt.datetime(2026, 12, 30, 23)

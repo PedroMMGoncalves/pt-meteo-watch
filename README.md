@@ -32,6 +32,7 @@ what was warned can be compared with what was measured.
 **Reading the warnings.** A snapshot holds until the next one. An empty list
 means that no warning was in force. Check `data/runs` before reading a gap as
 calm weather: no successful run means no information.
+Status `partial` means that the observations were saved but the station list was not updated.
 
 **Reading the observations.** Units as published by IPMA: temperature °C, humidity %,
 wind m/s (direction as a class: 1 or 9 = N, 2 = NE ... 8 = NW, 0 = none), hourly precipitation mm, pressure hPa, radiation kJ/m². A blank is a missing
