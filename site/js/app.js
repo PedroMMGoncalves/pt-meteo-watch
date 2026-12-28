@@ -6,8 +6,8 @@ const IPMA = "https://api.ipma.pt/open-data/";
 const STATIONS = `${IPMA}observation/meteorology/stations/`;
 const ARCHIVE = "https://raw.githubusercontent.com/PedroMMGoncalves/pt-meteo-watch/main/data/";
 const REFRESH = 5 * 60e3;
-const REGION = { c: "Continente", a: "Açores", m: "Madeira" };
-const FIT = { c: [[36.85, -9.6], [42.25, -6.1]], a: [[36.8, -31.5], [39.9, -24.8]], m: [[32.35, -17.35], [33.2, -16.2]] };
+const REGION = { p: "Tudo", c: "Continente", a: "Açores", m: "Madeira" };
+const FIT = { p: [[32.3, -31.4], [42.3, -6.1]], c: [[36.85, -9.6], [42.25, -6.1]], a: [[36.8, -31.5], [39.9, -24.8]], m: [[32.35, -17.35], [33.2, -16.2]] };
 const COLOR = { green: "#7FB58F", yellow: "#F6D72E", orange: "#F28C1E", red: "#E5383B" };
 
 const $ = (id) => document.getElementById(id);
@@ -18,7 +18,8 @@ const small = () => matchMedia("(max-width:700px)").matches;
 const state = {
   t: null, // null follows the clock
   selected: null, // {area} or {group}
-  main: "c", product: "geocolour", latest: null, imageError: false,
+  main: "c", // region on the main map; "p" is the whole country
+  product: "geocolour", latest: null, imageError: false,
   warnings: null, readAt: null, warningsError: false,
   stations: new Map(), stationsError: false, station: null, observations: null, chart: "temp",
   areas: null, playing: false,
@@ -44,14 +45,30 @@ function createMaps() {
       onEachFeature: (f, layer) => layer.on("click", () => select({ area: f.properties.code })),
     });
     slots.push({ map, areas, dots: L.layerGroup().addTo(map), image: null, region: null, el });
-    new ResizeObserver(() => { map.invalidateSize({ animate: false }); fit(slots[i]); }).observe(el);
+    new ResizeObserver(() => { if (!el.clientWidth) return; map.invalidateSize({ animate: false }); fit(slots[i]); }).observe(el);
   });
+  // At the widest zoom of a region, "−" goes on to the whole country.
+  slots[0].map.on("zoomend zoomlevelschange", () => {
+    const out = $("map").querySelector(".leaflet-control-zoom-out");
+    if (slots[0].region === "p") return;
+    out.classList.remove("leaflet-disabled");
+    out.setAttribute("aria-disabled", "false");
+  });
+  $("map").addEventListener("click", (e) => {
+    const { map, region } = slots[0];
+    if (e.target.closest(".leaflet-control-zoom-out") && region !== "p" && map.getZoom() <= map.getMinZoom() + 0.01) {
+      e.preventDefault();
+      showRegion("p");
+    }
+  }, true);
   assignRegions();
 }
 
-/** The chosen region takes the main map; the other two always stay visible. */
+/** The chosen region takes the main map and the other two stay in the insets. The
+ *  view of the whole country has everything, so it hides the insets. */
 function assignRegions() {
-  const others = ["a", "m", "c"].filter((r) => r !== state.main);
+  $("mapbox").classList.toggle("whole", state.main === "p");
+  const others = ["a", "m", "c"].filter((r) => r !== state.main).slice(0, 2);
   [state.main, ...others].forEach((region, i) => {
     const s = slots[i];
     s.region = region;
@@ -66,16 +83,16 @@ function assignRegions() {
 function fit(slot) {
   if (!slot.region || !slot.el.clientWidth) return;
   const inset = slot !== slots[0];
-  const box = document.querySelector(".inset").offsetWidth;
+  const box = slot.region === "p" ? (small() ? -10 : $("region").offsetWidth + 4) : document.querySelector(".inset").offsetWidth;
   slot.map.setMinZoom(0);
   slot.map.fitBounds(FIT[slot.region], {
     animate: false,
     paddingTopLeft: inset ? [4, small() ? 30 : 38] : [box + 20, 10],
-    paddingBottomRight: inset ? [4, 4] : small() ? [8, 10] : [Math.min(190, slot.el.clientWidth * 0.18), 10],
+    paddingBottomRight: inset ? [4, 4] : small() ? [8, 10] : [slot.region === "p" ? 200 : Math.min(190, slot.el.clientWidth * 0.18), 10],
   });
   if (!inset) {
     slot.map.setMinZoom(slot.map.getZoom());
-    slot.map.setMaxZoom(slot.map.getZoom() + 4);
+    slot.map.setMaxZoom(slot.map.getZoom() + (slot.region === "p" ? 6 : 4));
     slot.map.setMaxBounds(sat.bounds(slot.region));
   }
 }
@@ -84,6 +101,7 @@ function drawImages() {
   if (state.latest === null) return;
   const t = sat.frameAt(state.product, Math.min(cursor(), now()), state.latest);
   for (const s of slots) {
+    if (!s.el.clientWidth) continue; // hidden inset
     const url = sat.frameUrl(state.product, s.region, t);
     if (!s.image) {
       s.image = L.imageOverlay(url, sat.bounds(s.region), { className: "sat", alt: "" }).addTo(s.map);
@@ -132,7 +150,7 @@ function drawAreas() {
         fillOpacity: on ? (s.level === "yellow" ? 0.3 : 0.42) : sel ? 0.14 : 0,
       });
       if (!none) layer.bringToFront();
-      const label = sel && !inset && m.regionOf(code) === slot.region && chosen.length <= 6;
+      const label = sel && !inset && [m.regionOf(code), "p"].includes(slot.region) && chosen.length <= 6;
       if (label && !layer.getTooltip()) {
         layer.bindTooltip(m.areaName(code).replace(/^(Açores|Madeira), /, ""), { permanent: true, direction: "center", className: "name" });
       } else if (!label && layer.getTooltip()) layer.unbindTooltip();
@@ -143,17 +161,29 @@ function drawAreas() {
   for (const slot of slots) slot.dots.eachLayer((d) => d.bringToFront());
 
   const region = (r) => {
-    const s = m.summary((state.warnings ?? []).filter((w) => m.regionOf(w.area) === r), t);
-    if (!state.warnings) return { s, text: "sem dados" };
-    return { s, text: s.state === "on" ? m.LEVEL_NAME[s.level] : s.state === "future" ? "mais tarde" : "sem avisos" };
+    if (!state.warnings) return { level: "", state: "", text: "sem dados" };
+    const s = m.summary(state.warnings.filter((w) => r === "p" || m.regionOf(w.area) === r), t);
+    return { ...s, text: s.state === "on" ? m.LEVEL_NAME[s.level] : s.state === "future" ? "mais tarde" : "sem avisos" };
   };
   document.querySelectorAll(".inset>button").forEach((b, i) => {
-    const r = slots[i + 1].region, { s, text } = region(r);
-    b.innerHTML = `<span class="dot ${state.warnings ? s.level : ""} ${s.state}"></span><strong>${REGION[r]}</strong><span>${text}</span><em>Ampliar</em>`;
-    b.setAttribute("aria-label", `Ampliar ${REGION[r]}, ${text}`);
-    b.onclick = () => { state.main = r; assignRegions(); drawImages(); drawDots(); drawAreas(); };
+    const r = slots[i + 1].region, s = region(r);
+    b.innerHTML = `<span class="dot ${s.level} ${s.state}"></span><strong>${REGION[r]}</strong><span>${s.text}</span><em>Ampliar</em>`;
+    b.setAttribute("aria-label", `Ampliar ${REGION[r]}, ${s.text}`);
+    b.dataset.region = r;
   });
-  $("region").innerHTML = `<strong>${REGION[state.main]}</strong>${region(state.main).text}`;
+  $("region").innerHTML = Object.entries(REGION).map(([r, name]) => {
+    const s = region(r);
+    return `<button type="button" data-region="${r}" aria-pressed="${r === state.main}" aria-label="${name}, ${s.text}"><span class="dot ${s.level} ${s.state}"></span>${name}</button>`;
+  }).join("");
+}
+
+/** Show a region, or the whole country ("p"), on the main map. */
+function showRegion(r) {
+  if (r === state.main) return;
+  stop();
+  state.main = r;
+  state.t = state.t !== null && state.t < now() ? null : state.t;
+  assignRegions(); drawImages(); drawDots(); render();
 }
 
 function drawImageTime() {
@@ -292,7 +322,7 @@ function drawDots() {
     for (const s of state.stations.values()) {
       if (!extent.contains([s.lat, s.lon])) continue;
       const sel = s.id === state.station;
-      const radius = (inset ? 3 : small() ? 6 : 5) + (sel ? 3 : 0);
+      const radius = (inset || slot.region === "p" ? 3 : small() ? 6 : 5) + (sel ? 3 : 0);
       L.circleMarker([s.lat, s.lon], { radius, color: "#0B1216", weight: inset ? 1 : 1.5, fillColor: sel ? "#fff" : "#8FD3E8", fillOpacity: 1, bubblingMouseEvents: false })
         .bindTooltip(`${esc(s.name)}: ${fmt(s.temp)} °C`)
         .on("click", () => openStation(s.id)).addTo(slot.dots);
@@ -393,7 +423,7 @@ function drawStation() {
 function render() {
   // Lists are rebuilt, so keyboard focus and scroll position are put back.
   const f = document.activeElement, data = f?.dataset ?? {};
-  const key = ["area", "group", "chart"].find((k) => data[k]);
+  const key = ["area", "group", "chart", "region"].find((k) => data[k]);
   const value = key && data[key], scroll = $("rows").scrollTop;
   drawHeadline(); drawAreas(); drawImageTime(); drawWarnings(); drawTimeline();
   $("rows").scrollTop = scroll;
@@ -485,6 +515,7 @@ function listen() {
   document.addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (!b) return;
+    if (b.dataset.region) showRegion(b.dataset.region);
     if (b.dataset.area) select({ area: b.dataset.area });
     if (b.dataset.group) select({ group: b.dataset.group });
     if ("clear" in b.dataset) { state.selected = null; render(); }

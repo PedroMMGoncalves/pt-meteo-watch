@@ -28,7 +28,7 @@ export const PRODUCTS = {
 };
 
 /** Image extent of each region: west, south, east, north in degrees. */
-const EXTENT = { c: [-18, 35, 2, 44], a: [-38, 32.5, -18, 43.5], m: [-20.5, 30.5, -13.5, 35] };
+const EXTENT = { p: [-46, 20, 8, 51], c: [-18, 35, 2, 44], a: [-38, 32.5, -18, 43.5], m: [-20.5, 30.5, -13.5, 35] };
 export const bounds = (r) => { const [w, s, e, n] = EXTENT[r]; return [[s, w], [n, e]]; };
 
 const R = 6378137;
@@ -40,10 +40,11 @@ export function frameUrl(product, region, t) {
   const p = PRODUCTS[product];
   const [w, s, e, n] = EXTENT[region];
   const box = [mx(w), my(s), mx(e), my(n)].map(Math.round);
+  const width = region === "p" ? 1600 : WIDTH; // the wide view needs more pixels
   return `${HOST}wms?${new URLSearchParams({
     service: "WMS", version: "1.3.0", request: "GetMap", layers: p.layers.join(","),
-    styles: p.layers.map(() => "").join(","), crs: "EPSG:3857", bbox: box.join(","), width: WIDTH,
-    height: Math.round((WIDTH * (box[3] - box[1])) / (box[2] - box[0])),
+    styles: p.layers.map(() => "").join(","), crs: "EPSG:3857", bbox: box.join(","), width,
+    height: Math.round((width * (box[3] - box[1])) / (box[2] - box[0])),
     format: "image/jpeg", time: new Date(t).toISOString().slice(0, 19) + "Z" })}`;
 }
 
