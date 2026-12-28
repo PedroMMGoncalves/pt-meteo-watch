@@ -3,7 +3,7 @@
 Weather warnings, station observations and satellite imagery for mainland
 Portugal, Madeira and the Azores.
 
-**Status:** data archive first; the map dashboard is in development.
+**Status:** data archive and first version of the map dashboard.
 
 Website: <https://pedrommgoncalves.github.io/pt-meteo-watch/>
 
@@ -39,6 +39,19 @@ value. If a record was revised at the source it appears twice; use the row with
 the latest `fetched_at`. In the daily summary, `n_*` is the number of hours
 available: a total over few hours is not a daily total.
 
+## Dashboard
+
+`site/` is a static page without a build step, published by the `Pages` workflow.
+The browser reads IPMA and EUMETSAT directly every 5 min; "what changed today"
+comes from `data/warnings`.
+
+- Warning areas: CAOP 2025 (Direção-Geral do Território), simplified by
+  `scripts/build_areas.py`. IPMA does not publish the limits of its three Madeira
+  areas, so that division is approximate.
+- Satellite: EUMETSAT EUMETView. High clouds appear displaced from their true
+  position, and the resolution over Portugal is lower than nominal.
+- Libraries stored in `site/vendor`: Leaflet 1.9.4 (BSD-2) and Barlow (OFL).
+
 ## Limits
 
 - Warnings are issued by district or island group. They record what was
@@ -61,6 +74,8 @@ Python 3.11 or later, no packages needed.
 python scripts/archive.py warnings
 python scripts/archive.py stations
 python -m unittest discover -s tests
+node --test tests/model.test.mjs
+python -m http.server -d site   # dashboard at http://localhost:8000
 ```
 
 ## Sources and licence

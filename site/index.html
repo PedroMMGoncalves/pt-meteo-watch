@@ -3,24 +3,83 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>pt-meteo-watch</title>
-<meta name="description" content="Arquivo aberto de avisos meteorológicos e observações de estações em Portugal. Página não oficial.">
-<style>
-body{margin:0;background:#0B1216;color:#EDF3F5;font:17px/1.55 system-ui,sans-serif}
-main{max-width:38rem;margin:0 auto;padding:3rem 1.25rem}
-h1{font-size:1.7rem;line-height:1.2;margin:0 0 1rem}
-a{color:#BFE0EA}
-.nota{border-left:3px solid #F6D72E;padding-left:1rem}
-footer{margin-top:2.5rem;color:#C3D0D5;font-size:.9rem}
-</style>
+<title>Avisos e satélite, Portugal</title>
+<meta name="description" content="Avisos meteorológicos do IPMA, imagens de satélite e observações das estações em Portugal continental, Madeira e Açores. Página não oficial.">
+<meta name="theme-color" content="#0B1216">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="js/app.js"></script>
 </head>
 <body>
+<header>
+  <h1>Avisos e satélite, Portugal</h1>
+  <span class="tag">Página não oficial</span>
+  <span id="read" class="muted"></span>
+  <a href="https://www.ipma.pt/pt/otempo/prev-sam/">Ver avisos oficiais</a>
+</header>
+<p id="problem" role="status" hidden></p>
+<noscript><p class="noscript">Esta página precisa de JavaScript. Consulte os <a href="https://www.ipma.pt/pt/otempo/prev-sam/">avisos oficiais do IPMA</a>.</p></noscript>
+
 <main>
-<h1>Avisos meteorológicos em Portugal</h1>
-<p>Este projeto arquiva os avisos meteorológicos e as observações horárias das estações do IPMA no continente, na Madeira e nos Açores, para comparar o que foi avisado com o que foi medido.</p>
-<p>O mapa está em desenvolvimento. Os dados já recolhidos estão no <a href="https://github.com/PedroMMGoncalves/pt-meteo-watch">repositório do projeto</a>.</p>
-<p class="nota">Página independente e não oficial. Não a use para decisões de segurança. Consulte os <a href="https://www.ipma.pt/">avisos oficiais do IPMA</a>.</p>
-<footer>Fonte dos dados: Instituto Português do Mar e da Atmosfera (IPMA).</footer>
+  <section id="headline" aria-label="Resumo">
+    <h2 id="title">A ler os avisos…</h2>
+    <p id="when" class="muted"></p>
+  </section>
+
+  <section id="mapbox" aria-label="Mapa">
+    <div id="map" role="application" aria-label="Mapa dos avisos. A lista de áreas abaixo tem a mesma informação."></div>
+    <div id="insets">
+      <div class="inset"><div class="insetmap"></div><button type="button"></button></div>
+      <div class="inset"><div class="insetmap"></div><button type="button"></button></div>
+    </div>
+    <p id="region"></p>
+    <div id="controls">
+      <select id="layer" aria-label="Tipo de imagem"></select>
+      <button type="button" id="about" aria-expanded="false" aria-controls="info">Sobre a imagem</button>
+      <button type="button" id="play" aria-pressed="false">Animar 3 h</button>
+      <label><input type="checkbox" id="dots"> Estações</label>
+    </div>
+    <div id="info" hidden></div>
+    <p id="imagetime"></p>
+  </section>
+
+  <aside>
+    <section id="station" aria-label="Estação" hidden></section>
+    <section aria-labelledby="h-warnings">
+      <h2 id="h-warnings">Avisos</h2>
+      <p id="selection" hidden></p>
+      <div id="warnings"></div>
+    </section>
+    <section aria-labelledby="h-changes">
+      <h2 id="h-changes">O que mudou hoje</h2>
+      <div id="changes"><p class="muted">A ler o arquivo…</p></div>
+    </section>
+  </aside>
+
+  <section id="timeline" aria-label="Áreas afetadas ao longo do tempo">
+    <div class="bar">
+      <strong id="cursor"></strong>
+      <span class="muted hint">Arraste para ver outro momento: 3 h de satélite, 3 dias de avisos</span>
+      <button type="button" id="now" hidden>Voltar a agora</button>
+    </div>
+    <div class="axis">
+      <span class="muted">Áreas afetadas</span>
+      <div class="scale"><div id="ticks" aria-hidden="true"></div>
+        <input id="slider" type="range" min="0" max="100" step="0.25" value="15" aria-label="Momento a mostrar no mapa"></div>
+    </div>
+    <div id="rows"></div>
+    <p class="muted legend">Contorno cheio: em vigor. Contorno tracejado: por começar. Horas de Portugal continental (nos Açores, menos 1 h).</p>
+  </section>
 </main>
+
+<footer>
+  <a class="logo" href="https://www.ipma.pt/"><img src="img/ipma.svg" alt="IPMA" width="116" height="26"></a>
+  <div>
+    <p><strong>Página independente e não oficial.</strong> Não a use para decisões de segurança. Em emergência, siga a Proteção Civil e ligue 112.</p>
+    <p>Avisos e observações: Instituto Português do Mar e da Atmosfera (IPMA). Imagens: <span lang="en">Contains modified EUMETSAT Meteosat data <span id="year">2026</span></span>. Limites: CAOP 2025, Direção-Geral do Território; na Madeira, a divisão entre costas e montanhas é aproximada.</p>
+    <p>As observações não têm controlo de qualidade documentado. O vento é a média horária, sem rajadas. <a href="https://github.com/PedroMMGoncalves/pt-meteo-watch">Código e arquivo de dados</a></p>
+  </div>
+</footer>
 </body>
 </html>

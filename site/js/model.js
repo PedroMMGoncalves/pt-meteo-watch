@@ -1,0 +1,272 @@
+// Pure functions: reading the sources, time and warning logic. No DOM, tested in tests/.
+
+export const AREAS = {
+  VCT: "Viana do Castelo", BRG: "Braga", PTO: "Porto", VRL: "Vila Real", BGC: "Bragança",
+  AVR: "Aveiro", VIS: "Viseu", GDA: "Guarda", CBR: "Coimbra", CBO: "Castelo Branco",
+  LRA: "Leiria", LSB: "Lisboa", STM: "Santarém", STB: "Setúbal", PTG: "Portalegre",
+  EVR: "Évora", BJA: "Beja", FAR: "Faro",
+  MCN: "Madeira, Costa Norte", MCS: "Madeira, Costa Sul", MRM: "Madeira, Montanhas",
+  MPS: "Porto Santo",
+  AOC: "Açores, Ocidental", ACE: "Açores, Central", AOR: "Açores, Oriental",
+};
+const ORDER = Object.keys(AREAS);
+export const areaName = (code) => AREAS[code] ?? code;
+export const regionOf = (code) =>
+  ["MCN", "MCS", "MRM", "MPS"].includes(code) ? "m" : ["AOC", "ACE", "AOR"].includes(code) ? "a" : "c";
+
+const MAINLAND = ORDER.filter((c) => regionOf(c) === "c");
+/** Names of a list of areas; the 18 mainland districts become one entry. */
+export function areaList(codes) {
+  const all = MAINLAND.every((c) => codes.includes(c));
+  const rest = all ? codes.filter((c) => !MAINLAND.includes(c)) : codes;
+  return [...(all ? ["Todo o continente (18 distritos)"] : []), ...rest.map(areaName)].join("; ");
+}
+
+export const LEVELS = { green: 0, yellow: 1, orange: 2, red: 3 };
+export const LEVEL_NAME = { green: "verde", yellow: "amarelo", orange: "laranja", red: "vermelho" };
+const SHORT = {
+  "agitação marítima": "Mar", "precipitação": "Chuva", "trovoada": "Trovoada", "vento": "Vento",
+  "neve": "Neve", "tempo frio": "Frio", "tempo quente": "Calor", "nevoeiro": "Nevoeiro",
+};
+export const typeName = (t) => t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
+export const typeShort = (t) => SHORT[t.toLowerCase()] ?? typeName(t);
+
+export const HOUR = 3600e3;
+/** IPMA publishes times without a zone; they are read as UTC. */
+export function utc(text) {
+  const t = Date.parse(`${text}Z`);
+  if (Number.isNaN(t)) throw new Error(`Data inválida: ${text}`);
+  return t;
+}
+
+// ------------------------------------------------------------------ warnings
+
+function toWarning(w) {
+  if (!(w.awarenessLevelID in LEVELS)) throw new Error(`Nível desconhecido: ${w.awarenessLevelID}`);
+  if (!w.idAreaAviso || !w.awarenessTypeName) throw new Error("Aviso incompleto");
+  return { area: w.idAreaAviso, type: w.awarenessTypeName, level: w.awarenessLevelID,
+    start: utc(w.startTime), end: utc(w.endTime), text: w.text ?? "" };
+}
+
+/** Yellow, orange and red warnings. Throws if the format changed: an unreadable
+ *  source must never look like a day without warnings. */
+export function parseWarnings(payload) {
+  if (!Array.isArray(payload) || !payload.length) throw new Error("Lista de avisos vazia");
+  return payload.map(toWarning).filter((w) => w.level !== "green");
+}
+
+export const stateAt = (w, t) => (t >= w.end ? "past" : t >= w.start ? "on" : "future");
+
+/** Level to draw for a set of warnings: those in force first, otherwise those to come. */
+export function summary(warnings, t) {
+  for (const state of ["on", "future"]) {
+    const levels = warnings.filter((w) => stateAt(w, t) === state).map((w) => w.level);
+    if (levels.length) return { state, level: levels.reduce((a, b) => (LEVELS[b] > LEVELS[a] ? b : a)) };
+  }
+  return { state: "none", level: "green" };
+}
+
+export function byArea(warnings) {
+  const out = new Map();
+  for (const w of warnings) out.set(w.area, [...(out.get(w.area) ?? []), w]);
+  return out;
+}
+
+const RANK = { on: 0, future: 1, past: 2 };
+const areaOrder = (a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99);
+
+/** Merge equal warnings of several areas into one table row, most urgent first. */
+export function groupWarnings(warnings, t) {
+  const groups = new Map();
+  for (const w of warnings) {
+    const id = [w.type, w.level, w.start, w.end, w.text].join("|");
+    if (!groups.has(id)) groups.set(id, { ...w, id, areas: [] });
+    const g = groups.get(id);
+    if (!g.areas.includes(w.area)) g.areas.push(w.area);
+  }
+  return [...groups.values()]
+    .map((g) => ({ ...g, state: stateAt(g, t), areas: g.areas.sort(areaOrder) }))
+    .sort((a, b) => RANK[a.state] - RANK[b.state] || LEVELS[b.level] - LEVELS[a.level] || a.start - b.start);
+}
+
+/** Affected areas, one entry each: highest level first, then earliest start. The
+ *  order does not depend on the time cursor, so lines do not jump while it moves. */
+export function areaRows(warnings) {
+  return [...byArea(warnings)].map(([area, list]) => ({
+    area,
+    warnings: list.sort((a, b) => a.start - b.start || LEVELS[b.level] - LEVELS[a.level]),
+    top: Math.max(...list.map((w) => LEVELS[w.level])),
+  })).sort((a, b) => b.top - a.top || a.warnings[0].start - b.warnings[0].start || areaOrder(a.area, b.area));
+}
+
+const plural = (n) => `${n} ${n === 1 ? "área" : "áreas"}`;
+export function headline(warnings, t) {
+  const count = { red: 0, orange: 0, yellow: 0 };
+  let later = 0;
+  for (const list of byArea(warnings).values()) {
+    const s = summary(list, t);
+    if (s.state === "on") count[s.level]++;
+    if (s.state === "future") later++;
+  }
+  const parts = Object.entries(count).filter(([, n]) => n)
+    .map(([l, n], i) => `${LEVEL_NAME[l]} em ${i ? n : plural(n)}`);
+  const title = parts.length ? parts.join(", ") : later ? "Sem avisos em vigor" : "Sem avisos em vigor nem previstos";
+  return {
+    title: title.charAt(0).toUpperCase() + title.slice(1),
+    later: later ? `${plural(later)} com aviso mais tarde` : "",
+    calm: !parts.length && !later,
+  };
+}
+
+// ------------------------------------------------------------------ time axis
+
+/** Two scales on one axis: the past 3 h fill 15 %, the next 72 h fill 85 %. */
+export const NOW_POS = 15;
+export const PAST_H = 3;
+export const FUTURE_H = 72;
+export function toPos(t, now) {
+  const h = (t - now) / HOUR;
+  const p = h < 0 ? NOW_POS + (h * NOW_POS) / PAST_H : NOW_POS + (h * (100 - NOW_POS)) / FUTURE_H;
+  return Math.min(100, Math.max(0, p));
+}
+export function toTime(p, now) {
+  const h = p < NOW_POS ? ((p - NOW_POS) * PAST_H) / NOW_POS : ((p - NOW_POS) * FUTURE_H) / (100 - NOW_POS);
+  return now + h * HOUR;
+}
+
+const lisbon = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Europe/Lisbon", hourCycle: "h23",
+  year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+});
+const DAYS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+/** Date parts in the time of mainland Portugal. */
+export function local(t) {
+  const p = Object.fromEntries(lisbon.formatToParts(t).map((x) => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, day: +p.day, time: `${p.hour}:${p.minute}`,
+    week: DAYS[new Date(`${p.year}-${p.month}-${p.day}T12:00Z`).getUTCDay()] };
+}
+export const clock = (t) => local(t).time;
+export const dayClock = (t) => { const l = local(t); return `${l.week} ${l.time}`; };
+export const fullClock = (t) => { const l = local(t); return `${l.week} ${l.day}, ${l.time}`; };
+
+/** Midnights (mainland time) shown on the axis. */
+export function midnights(now) {
+  const out = [];
+  for (let t = Math.ceil(now / HOUR) * HOUR; t < now + FUTURE_H * HOUR; t += HOUR) {
+    if (clock(t) === "00:00") out.push(t);
+  }
+  return out;
+}
+
+// ------------------------------------------------------------ what changed today
+
+export function parseSnapshots(jsonl) {
+  return jsonl.split("\n").filter(Boolean).map((line) => {
+    const s = JSON.parse(line);
+    return { t: Date.parse(s.fetched_at), warnings: s.warnings.map(toWarning) };
+  });
+}
+
+function episodes(warnings) {
+  const out = new Map();
+  for (const w of warnings) {
+    const key = `${w.area}|${w.type}`;
+    const e = out.get(key);
+    if (!e) out.set(key, { area: w.area, type: w.type, level: w.level, start: w.start, end: w.end });
+    else {
+      if (LEVELS[w.level] > LEVELS[e.level]) e.level = w.level;
+      e.start = Math.min(e.start, w.start);
+      e.end = Math.max(e.end, w.end);
+    }
+  }
+  return out;
+}
+
+/** Differences between consecutive snapshots since `from`, newest first. */
+export function changes(snapshots, from) {
+  const out = [];
+  for (let i = 1; i < snapshots.length; i++) {
+    const { t } = snapshots[i];
+    if (t < from) continue;
+    const before = episodes(snapshots[i - 1].warnings);
+    const after = episodes(snapshots[i].warnings);
+    const found = new Map();
+    const add = (e, what) => {
+      const key = `${e.type}|${what}`;
+      if (!found.has(key)) found.set(key, { t, type: e.type, what, areas: [] });
+      found.get(key).areas.push(e.area);
+    };
+    for (const [key, e] of after) {
+      const b = before.get(key);
+      const name = LEVEL_NAME[e.level];
+      if (!b) add(e, `novo aviso ${name}`);
+      else if (LEVELS[e.level] > LEVELS[b.level]) add(e, `subiu de ${LEVEL_NAME[b.level]} a ${name}`);
+      else if (LEVELS[e.level] < LEVELS[b.level]) add(e, `desceu de ${LEVEL_NAME[b.level]} a ${name}`);
+      // The start of a warning already in force is not news.
+      else if (e.end !== b.end || (e.start !== b.start && b.start > t)) add(e, "período alterado");
+    }
+    for (const [key, b] of before) if (!after.has(key)) add(b, b.end <= t ? "terminou" : "retirado antes do fim");
+    out.push(...found.values());
+  }
+  for (const c of out) c.areas.sort(areaOrder);
+  return out.reverse();
+}
+
+/** Time of the last successful warnings run in a data/runs CSV, or null. */
+export function lastRun(csv) {
+  const line = csv.trim().split("\n").reverse().find((l) => /^[^,]+,warnings,ok,/.test(l));
+  return line ? Date.parse(line.split(",")[0]) : null;
+}
+
+// ------------------------------------------------------------------ stations
+
+const num = (v) => (typeof v === "number" && v > -99 ? v : null);
+const values = (v) => ({ temp: num(v.temperatura), hum: num(v.humidade), wind: num(v.intensidadeVentoKM),
+  dir: v.idDireccVento, rain: num(v.precAcumulada), press: num(v.pressao) });
+
+/** Latest record of each station in obs-surface.geojson. */
+export function parseStations(geojson) {
+  if (!geojson?.features?.length) throw new Error("Sem estações");
+  const out = new Map();
+  for (const { geometry, properties: p } of geojson.features) {
+    const s = { id: String(p.idEstacao), name: p.localEstacao, t: utc(p.time),
+      lon: geometry.coordinates[0], lat: geometry.coordinates[1], ...values(p) };
+    if (s.temp === null && s.hum === null && s.wind === null && s.rain === null) continue;
+    if (!(out.get(s.id)?.t >= s.t)) out.set(s.id, s);
+  }
+  return out;
+}
+
+/** Hourly series of one station; hours without a report stay as gaps. */
+export function series(observations, id) {
+  return Object.entries(observations).map(([time, all]) => ({ t: utc(time), ...values(all[id] ?? {}) }))
+    .sort((a, b) => a.t - b.t);
+}
+
+/** IPMA classes: 1 and 9 are north, clockwise in steps of 45 degrees, 0 is none. */
+export const windDir = (id) => ["", "N", "NE", "E", "SE", "S", "SO", "O", "NO", "N"][id] ?? "";
+
+const inRing = ([x, y], ring) => {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+};
+/** Warning area of a point. Coastal stations can fall just outside the simplified
+ *  outline, so the area with the nearest vertex is the fallback. */
+export function areaAt(point, features) {
+  const polygons = (g) => (g.type === "Polygon" ? [g.coordinates] : g.coordinates);
+  let best = null, dist = Infinity;
+  for (const f of features) {
+    for (const rings of polygons(f.geometry)) {
+      if (inRing(point, rings[0]) && !rings.slice(1).some((r) => inRing(point, r))) return f.properties.code;
+      for (const [x, y] of rings[0]) {
+        const d = ((x - point[0]) * 0.78) ** 2 + (y - point[1]) ** 2;
+        if (d < dist) [dist, best] = [d, f.properties.code];
+      }
+    }
+  }
+  return best;
+}

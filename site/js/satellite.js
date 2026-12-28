@@ -1,0 +1,101 @@
+// EUMETSAT WMS: available images, newest time and frame addresses.
+import { HOUR } from "./model.js";
+
+const HOST = "https://view.eumetsat.int/geoserver/";
+const MTG = "Meteosat (MTG), instrumento FCI";
+const MSG = "Meteosat Segunda Geração (MSG), instrumento SEVIRI";
+
+/** `layers` are drawn in order; `step` is the interval in minutes. */
+export const PRODUCTS = {
+  geocolour: { name: "GeoColour", layers: ["mtg_fd:rgb_geocolour"], step: 10, source: MTG,
+    read: "Cores próximas do natural durante o dia. À noite passa a usar infravermelho." },
+  ir: { name: "Infravermelho", layers: ["mtg_fd:ir105_hrfi"], step: 10, source: `${MTG}, 10,5 µm, 1 km nominal`,
+    read: "Mostra temperatura. Quanto mais claro, mais frio e, em geral, mais alto o topo da nuvem. Funciona de dia e de noite." },
+  lightning: { name: "Relâmpagos", layers: ["mtg_fd:ir105_hrfi", "mtg_fd:li_afa"], step: 10,
+    source: "Meteosat (MTG), instrumento LI sobre infravermelho FCI",
+    read: "A cor marca a área dos topos das nuvens iluminada por relâmpagos. Não indica onde o raio tocou o solo. Sem cor, não foi detetada atividade." },
+  rain: { name: "Precipitação estimada", layers: ["mtg_fd:ir105_hrfi", "mtg_fd:h40b"], step: 10,
+    source: "Produto H40B: FCI calibrado com satélites de órbita baixa",
+    read: "A cor marca chuva estimada por satélite, sobre a imagem de infravermelho. É uma estimativa: para valores medidos, veja as estações." },
+  fog: { name: "Nevoeiro e nuvens baixas", layers: ["mtg_fd:rgb_fog"], step: 10, source: MTG,
+    read: "Pensada para a noite: nevoeiro e nuvens baixas surgem em tons de verde-claro a azulado. De dia, a leitura não é fiável." },
+  dust: { name: "Poeiras", layers: ["mtg_fd:rgb_dust"], step: 10, source: MTG,
+    read: "Poeiras em suspensão surgem em magenta ou rosa. Nuvens altas e espessas surgem em vermelho-escuro, e as finas quase pretas." },
+  vapour: { name: "Vapor de água", layers: ["msg_fes:wv062"], step: 15, source: `${MSG}, 6,2 µm`,
+    read: "Mostra a humidade nas camadas médias e altas. Claro é húmido ou nublado, escuro é seco. Não mostra o que se passa junto ao solo." },
+  airmass: { name: "Massas de ar", layers: ["msg_fes:rgb_airmass"], step: 15, source: MSG,
+    read: "Verde é ar quente, azul é ar frio, e tons avermelhados indicam ar seco a descer de grande altitude. Nuvens altas surgem brancas." },
+};
+
+/** Image extent of each region: west, south, east, north in degrees. */
+const EXTENT = { c: [-18, 35, 2, 44], a: [-38, 32.5, -18, 43.5], m: [-20.5, 30.5, -13.5, 35] };
+export const bounds = (r) => { const [w, s, e, n] = EXTENT[r]; return [[s, w], [n, e]]; };
+
+const R = 6378137;
+const mx = (lon) => (R * lon * Math.PI) / 180;
+const my = (lat) => R * Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
+const WIDTH = Math.min(window.innerWidth * Math.min(devicePixelRatio, 2), 1280) < 900 ? 900 : 1280;
+
+export function frameUrl(product, region, t) {
+  const p = PRODUCTS[product];
+  const [w, s, e, n] = EXTENT[region];
+  const box = [mx(w), my(s), mx(e), my(n)].map(Math.round);
+  return `${HOST}wms?${new URLSearchParams({
+    service: "WMS", version: "1.3.0", request: "GetMap", layers: p.layers.join(","),
+    styles: p.layers.map(() => "").join(","), crs: "EPSG:3857", bbox: box.join(","), width: WIDTH,
+    height: Math.round((WIDTH * (box[3] - box[1])) / (box[2] - box[0])),
+    format: "image/jpeg", time: new Date(t).toISOString().slice(0, 19) + "Z" })}`;
+}
+
+/** Newest time that every layer of the product has. */
+export async function newest(product) {
+  const { layers, step } = PRODUCTS[product];
+  const times = await Promise.all(layers.map(async (layer) => {
+    const url = `${HOST}${layer.replace(":", "/")}/wms?service=WMS&version=1.3.0&request=GetCapabilities`;
+    const xml = await (await get(url)).text();
+    const t = Date.parse(xml.match(/<Dimension name="time" default="([^"]+)"/)?.[1]);
+    if (Number.isNaN(t)) throw new Error("Hora da imagem em falta");
+    return t;
+  }));
+  return Math.floor(Math.min(...times) / (step * 60e3)) * step * 60e3;
+}
+
+/** Frame to show at time t: the last one available at or before it. */
+export const frameAt = (product, t, latest) => {
+  const ms = PRODUCTS[product].step * 60e3;
+  return Math.min(latest, Math.floor(t / ms) * ms);
+};
+export function frames(product, now, latest) {
+  const ms = PRODUCTS[product].step * 60e3, out = [];
+  for (let t = Math.ceil((now - 3 * HOUR) / ms) * ms; t <= latest; t += ms) out.push(t);
+  return out;
+}
+
+/** GET with a time limit and one retry: the sources fail now and then. */
+export async function get(url, options) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const r = await fetch(url, { signal: AbortSignal.timeout(25e3), ...options });
+      if (!r.ok) throw Object.assign(new Error(`HTTP ${r.status}`), { status: r.status });
+      return r;
+    } catch (e) {
+      if (attempt || e.status === 404) throw e;
+      await new Promise((ok) => setTimeout(ok, 1500));
+    }
+  }
+}
+
+/** Load images, four at a time; resolves with the addresses that worked. */
+const loaded = new Set();
+export async function preload(urls) {
+  const queue = urls.filter((u) => !loaded.has(u));
+  const one = (u) => new Promise((ok) => {
+    const img = new Image();
+    img.onload = () => { loaded.add(u); ok(true); };
+    img.onerror = () => ok(false);
+    img.src = u;
+  });
+  const worker = async () => { for (let u; (u = queue.shift());) (await one(u)) || (await one(u)); };
+  await Promise.all([1, 2, 3, 4].map(worker));
+  return urls.filter((u) => loaded.has(u));
+}
