@@ -75,30 +75,6 @@ class Filling(Files):
         row = self.table("daily/2027/1.csv")[0]
         self.assertEqual((row["tmax"], row["n_temp"], row["filled_temp"]), ("10.0", "23", "1"))
 
-    @staticmethod
-    def weather(i, h):
-        return 12 + 5 * math.sin(h / 24 * 2 * math.pi) + 3 * math.sin(h / 60) + int(i)  # constant difference
-
-    def neighbours(self, days, noise=0.0):
-        gap = range(days * 24 - 40, days * 24 - 34)
-        self.write(days, lambda i, h: None if i == "1" and h in gap
-                   else (round(self.weather(i, h) + (noise * (-1) ** h if i == "1" else 0), 2), 0, 2), "1234")
-        s.update(self.d)
-        return [r for r in self.table("filled/2027-01.csv") if r["variable"] == "temp"]
-
-    def test_six_hours_come_from_neighbours_after_enough_days(self):
-        found = self.neighbours(14)
-        self.assertEqual({r["method"] for r in found}, {"neighbours"})
-        self.assertEqual(len(found), 6)
-        self.assertGreaterEqual(int(found[0]["hours_in_common"]), s.OVERLAP)
-        for r in found:
-            h = s.first_hour(r["time"][:10]) + int(r["time"][11:13]) - s.first_hour(START.isoformat())
-            self.assertAlmostEqual(float(r["value"]), self.weather("1", h), delta=0.1)
-
-    def test_neighbours_need_overlap_and_a_small_error(self):
-        self.assertEqual(self.neighbours(8), [])
-        self.assertEqual(self.neighbours(14, noise=3.0), [])
-
 
 class Periods(Files):
     def test_month_and_year_need_enough_days(self):

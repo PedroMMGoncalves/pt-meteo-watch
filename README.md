@@ -284,19 +284,16 @@ comes from `data/warnings`.
 ## Time series
 
 The panel of a station shows the last 24 h, 7 and 30 days, 12 months and, after the first
-complete calendar year, years. The page loads them only when a period is chosen (about
-40 to 60 kB before compression). Three kinds of value have different shapes:
+complete calendar year, years. The chart has only values of that station, never of a model
+or of another station:
 
-- **Measured**: filled circles and bars. A hollow circle includes estimated hours, and a
-  hatched bar is a lower limit of the rain, because hours are missing.
-- **Reanalysis** (squares, dotted outline): ERA5-Land temperature and ERA5 rain and wind,
-  read by the browser from Open-Meteo. It is a model for an area of 10 to 25 km, about 6 days late. It is
-  never written to the archive and never fills a gap.
-- **Usual value** (dashed line), 1991-2020: IPMA normals of temperature and rain for 24
-  stations, copied from its page by `scripts/build_normals.py`. For the others, and for
-  wind, the mean of the reanalysis is calculated on request: compare it with the
-  reanalysis, not with the station. IPMA's mean temperature is the middle of minimum and
-  maximum, which is not the mean of 24 hours (0.7 °C higher on 28 December 2026, 189 stations).
+- **Measured**: filled circles and bars. A hollow circle includes hours interpolated between
+  the hours of the same station, and a hatched bar is a lower limit of the rain, because
+  hours are missing.
+- **Usual value** (dashed line), 1991-2020: IPMA normals of temperature and rain, for the 24
+  stations that have them, copied from its page by `scripts/build_normals.py`. IPMA's mean
+  temperature is the middle of minimum and maximum, which is not the mean of 24 hours
+  (0.7 °C higher on 28 December 2026, 189 stations).
 
 `scripts/series.py` makes the derived files from `data/stations`, which it never changes:
 
@@ -305,7 +302,7 @@ complete calendar year, years. The page loads them only when a period is chosen 
 | `daily/YYYY/<station>.csv` | One row per finished day |
 | `open.csv` | The same for the days still receiving data, all stations |
 | `periods/<station>.csv` | Finished months (`2027-01`) and years (`2027`) |
-| `filled/YYYY-MM.csv` | Every estimated hour of finished days: value, `method`, and for `neighbours` the hours in common and the error |
+| `filled/YYYY-MM.csv` | Every interpolated hour of finished days |
 | `days.csv` | Days processed, hours without any data, stations with valid values, hours filled |
 
 `n_*` counts measured hours, `filled_*` estimated hours and `days_*` valid days. Units are
@@ -316,13 +313,8 @@ those of the observations (wind in m/s). Days are 00 to 23 h UTC.
 | | Temperature | Mean wind | Rain |
 |---|---|---|---|
 | 1 to 3 h missing | straight line between the hours around (`interpolated`) | the same | empty |
-| 4 to 12 h missing | neighbouring stations (`neighbours`), if the conditions below hold | empty | empty |
 | Longer, or without a value on both sides | empty | empty | empty |
 
-- `neighbours`: median of 3 to 5 stations within 50 km, each corrected by its mean
-  difference to the station at that time of the day, with at least 240 hours in common in
-  the 30 days before. It is used only if the same procedure has an error (RMSE) of at most
-  1.5 °C at the known hours. It therefore cannot act in the first 10 days of the archive.
 - Daily mean: 24 hours after filling, at least 18 of them measured. Minimum and maximum
   use measured hours only.
 - Monthly mean: at most 10 missing days and fewer than 5 in a row (WMO-No. 1203).
@@ -343,9 +335,7 @@ error. On 27 to 29 December 2026 (37 hours, 199 stations):
 | Daily mean, 3 h interpolated | 0.11 °C | 0.10 m/s |
 
 Two days of winter weather are too few to conclude: fronts and summer days will give
-other errors. Neighbours could not be tested under the rule. With only 18 hours in common
-their error was 1.8 °C, no better than a straight line over 6 h, which is why the rule
-asks for much more. Repeat the check after 30 days of archive, and each season.
+other errors. Repeat the check after 30 days of archive, and each season.
 
 ### Quality control
 
@@ -517,8 +507,7 @@ through Open-Meteo. Open occurrences: Autoridade Nacional de Emergência e Prote
 no licence stated. Administrative limits: CAOP 2025, Direção-Geral do Território.
 Other countries: Natural Earth (public domain). Plate boundaries: Bird (2003),
 doi:10.1029/2001GC000252, data by Hugo Ahlenius, Nordpil (ODC-BY 1.0). Forecast: Deutscher Wetterdienst
-and [Open-Meteo.com](https://open-meteo.com/), CC BY 4.0. Reanalysis: ERA5 and ERA5-Land,
-Copernicus Climate Change Service, through Open-Meteo. Climate normals: IPMA. Aerodrome
+and [Open-Meteo.com](https://open-meteo.com/), CC BY 4.0. Climate normals: IPMA. Aerodrome
 reports: NOAA Aviation Weather Center, and [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/)
 for old ones. Stations of Spain: EUMETNET, CC BY 4.0. Tide gauges: Flanders Marine Institute (VLIZ) and
 Intergovernmental Oceanographic Commission (IOC), Sea level station monitoring facility,

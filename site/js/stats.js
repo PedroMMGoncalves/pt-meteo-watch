@@ -56,7 +56,7 @@ export function steps(rows, period, days) {
     return { key: p, long: periodName(p), label: p.length === 10 ? String(+p.slice(8)) : MONTHS[p.slice(5) - 1].slice(0, 3), temp: v("temp"), tmin: v("tmin"), tmax: v("tmax"), rain: v("rain"), wind: v("wind") };
   });
 }
-export const slots = (list, column) => list.map((s) => ({ ...s, measured: s[column] === null ? null : { v: s[column], ...(column === "temp" ? { lo: s.tmin, hi: s.tmax } : {}), hours: column === "rain" ? 1 : undefined, n: 1 }, model: null, usual: null }));
+export const slots = (list, column) => list.map((s) => ({ ...s, measured: s[column] === null ? null : { v: s[column], ...(column === "temp" ? { lo: s.tmin, hi: s.tmax } : {}), hours: column === "rain" ? 1 : undefined, n: 1 }, usual: null }));
 
 // ------------------------------------------------------------- state of stations
 

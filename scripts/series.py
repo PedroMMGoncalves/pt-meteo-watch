@@ -7,13 +7,13 @@ files to data/series. All of them can be deleted and built again.
 Usage:
     python scripts/series.py update  [--data DIR]            # days closed since the last run
     python scripts/series.py rebuild [--data DIR]            # everything, after a change of the rules
-    python scripts/series.py check   [--data DIR] [--overlap H]  # hide known values, fill them, report the error
+    python scripts/series.py check   [--data DIR]            # hide known values, fill them, report the error
 
 Rules (README, "Time series", explains the choice)
 - Short gap: up to 3 missing hours of temperature or mean wind, with a value on both
   sides, are interpolated in a straight line ("interpolated").
-- Longer gap: 4 to 12 missing hours of temperature are taken from neighbouring stations
-  ("neighbours"), only with enough hours in common and a small error at known hours.
+- A longer gap stays empty: the series of a station has only values of that station, never
+  of another station or of a model.
 - Values that fail the tests of scripts/quality.py count as missing.
 - Everything else stays empty. Rain is never filled.
 - A daily mean needs 24 hours after filling, at least 18 of them measured.
@@ -44,12 +44,7 @@ FIELDS = {"temp": "temperatura", "wind": "intensidadeVento", "rain": "precAcumul
 PLAUSIBLE = {"temp": (-20, 50), "wind": (0, 200 / 3.6), "rain": (0, 150)}
 
 INTERPOLATE_MAX = 3      # hours
-NEIGHBOUR_MAX = 12       # hours: a gap across midnight can still leave 18 h in both days
-NEIGHBOUR_KM = 50
-NEIGHBOURS = (3, 5)      # fewest and most stations used
-OVERLAP = 240            # hours in common with each neighbour, 10 full days
-WINDOW = 30              # days before the gap in which hours in common are counted
-RMSE_MAX = 1.5           # °C at known hours: must be better than interpolating over 6 h
+NEIGHBOUR_KM = 50        # stations compared by scripts/quality.py
 MEASURED_MIN = 18        # measured hours in a daily mean
 MISSING_DAYS_MAX = 10    # in a monthly mean
 MISSING_RUN_MAX = 4
@@ -57,10 +52,10 @@ MISSING_RUN_MAX = 4
 DAILY = ("date", "temp", "tmin", "tmax", "n_temp", "filled_temp",
          "rain", "n_rain", "wind", "wind_max", "n_wind", "filled_wind")
 OPEN = ("idEstacao", *DAILY)
-FILLED = ("time", "idEstacao", "variable", "value", "method", "hours_in_common", "rmse")
+FILLED = ("time", "idEstacao", "variable", "value", "method")
 PERIOD = ("period", "temp", "tmin", "tmax", "days_temp", "filled_temp", "rain", "n_rain", "wind", "days_wind", "filled_wind")
 DAYS = ("date", "hours_without_data", "stations", "stations_temp", "stations_rain_complete", "stations_wind",
-        "filled_interpolated", "filled_neighbours")
+        "filled_interpolated")
 
 EPOCH = dt.date(1970, 1, 1)
 
@@ -189,63 +184,21 @@ def gap(series: dict, h: int, limit: int) -> tuple[int, int] | None:
     return a, b
 
 
-def neighbours(raw: Raw, sid: str, hours: list[int], overlap: int = OVERLAP):
-    """Temperature at the given hours from the stations around, or None.
-
-    Each neighbour is corrected by its mean difference to the station at the same time of
-    the day (1 h more or less) over the hours in common, and the median is used. Returns
-    ({hour: value}, hours in common, error of the same procedure at known hours).
-    """
-    values = raw.values["temp"]
-    own, skip = values.get(sid, {}), set(hours)
-    since, until = min(hours) - WINDOW * 24, max(hours) + 24
-    known = [h for h in own if since <= h <= until and h not in skip]
-    used = []  # (values, correction by hour of the day, hours in common)
-    for other in raw.near(sid):
-        theirs = values.get(other, {})
-        common = [h for h in known if h in theirs]
-        if len(common) < overlap:
-            continue
-        by_hour = {}
-        for h in common:
-            for k in (h - 1, h, h + 1):
-                by_hour.setdefault(k % 24, []).append(own[h] - theirs[h])
-        used.append((theirs, {k: statistics.fmean(v) for k, v in by_hour.items() if len(v) >= overlap / 12}, len(common)))
-        if len(used) == NEIGHBOURS[1]:
-            break
-
-    def estimate(h):
-        v = [s[h] + fix[h % 24] for s, fix, _ in used if h in s and h % 24 in fix]
-        return statistics.median(v) if len(v) >= NEIGHBOURS[0] else None
-
-    errors = [e - own[h] for h in known if (e := estimate(h)) is not None]
-    if len(errors) < overlap:
-        return None
-    out = {h: e for h in hours if (e := estimate(h)) is not None}
-    return out, min(n for *_, n in used), math.sqrt(statistics.fmean(x * x for x in errors))
-
-
 def fill(raw: Raw, field: str, sid: str, h0: int) -> dict[int, tuple]:
-    """Filled hours of the day that starts at h0: {hour: (value, method, hours in common, rmse)}."""
+    """Filled hours of the day that starts at h0: {hour: (value, method)}."""
     series, out = raw.values[field].get(sid, {}), {}
     if field == "rain" or not any(h in series for h in range(h0, h0 + 24)):
         return out
     for h in range(h0, h0 + 24):
         if h in series or h in out:
             continue
-        ends = gap(series, h, NEIGHBOUR_MAX if field == "temp" else INTERPOLATE_MAX)
+        ends = gap(series, h, INTERPOLATE_MAX)
         if not ends:
             continue
         a, b = ends
-        if b - a < INTERPOLATE_MAX:
-            v0, v1 = series[a - 1], series[b + 1]
-            for k in range(a, b + 1):
-                out[k] = (v0 + (v1 - v0) * (k - a + 1) / (b - a + 2), "interpolated", "", "")
-        else:
-            found = neighbours(raw, sid, list(range(a, b + 1)))
-            if found and found[2] <= RMSE_MAX:
-                for k, v in found[0].items():
-                    out[k] = (v, "neighbours", found[1], round(found[2], 2))
+        v0, v1 = series[a - 1], series[b + 1]
+        for k in range(a, b + 1):
+            out[k] = (v0 + (v1 - v0) * (k - a + 1) / (b - a + 2), "interpolated")
     return {h: v for h, v in out.items() if h0 <= h < h0 + 24}
 
 
@@ -338,7 +291,7 @@ def update(data: Path, everything: bool = False) -> list[str]:
     flagged: dict[str, list[tuple]] = {}
     log = []
     for day in todo:
-        raw.load(shift(day, -WINDOW - 1), shift(day, 1))
+        raw.load(shift(day, -1), shift(day, 1))
         rows, hours = daily(raw, day)
         for sid, row in rows.items():
             by_station.setdefault((day[:4], sid), []).append(row)
@@ -347,7 +300,7 @@ def update(data: Path, everything: bool = False) -> list[str]:
         h0, method = first_hour(day), [x[4] for x in hours]
         silent = sum(not any(h in s for f in FIELDS for s in raw.values[f].values()) for h in range(h0, h0 + 24))
         log.append((day, silent, len(rows), sum(r[1] != "" for r in rows.values()), sum(r[7] == 24 for r in rows.values()),
-                    sum(r[8] != "" for r in rows.values()), method.count("interpolated"), method.count("neighbours")))
+                    sum(r[8] != "" for r in rows.values()), method.count("interpolated")))
     new = set(todo)
     for (year, sid), rows in by_station.items():
         merge(out / "daily" / year / f"{sid}.csv", DAILY, rows, lambda r: r[0] in new)
@@ -362,7 +315,7 @@ def update(data: Path, everything: bool = False) -> list[str]:
 
     rows, flags = [], []
     for day in raw.open():
-        raw.load(shift(day, -WINDOW - 1), shift(day, 1))
+        raw.load(shift(day, -1), shift(day, 1))
         rows += [(sid, *r) for sid, r in daily(raw, day)[0].items()]
         flags += flag_rows(raw, day)
     save(out / "open.csv", OPEN, sorted(rows))
@@ -396,10 +349,10 @@ def score(errors: list[float], unit: str) -> str:
             f"RMSE {math.sqrt(statistics.fmean(e * e for e in errors)):.2f}  95 % under {size[int(0.95 * (len(size) - 1))]:.2f} {unit}")
 
 
-def check(data: Path, overlap: int = OVERLAP) -> dict[str, list[float]]:
+def check(data: Path) -> dict[str, list[float]]:
     """Hide blocks of known hours in the last 31 days, fill them and compare."""
     raw, out = Raw(data), {}
-    days = sorted({*raw.closed(), *raw.open()})[-WINDOW - 1:]
+    days = sorted({*raw.closed(), *raw.open()})[-31:]
     if not days:
         return out
     raw.load(days[0], days[-1])
@@ -425,22 +378,11 @@ def check(data: Path, overlap: int = OVERLAP) -> dict[str, list[float]]:
                             v0, v1 = day[a - 1], day[a + n]
                             new = [v0 + (v1 - v0) * k / (n + 1) for k in range(1, n + 1)] if how == "interpolated" else []
                             e.append(statistics.fmean(day[:a] + new + day[a + n:]) - statistics.fmean(day))
-    for n in (6, 12):
-        e = out[f"temp neighbours {n} h"] = []
-        for sid, s in raw.values["temp"].items():
-            for a in range(hi - n, lo, -n * 5 if len(days) > 10 else -n):  # a sample is enough with a long archive
-                hours = list(range(a, a + n))
-                if all(h in s for h in hours):
-                    found = neighbours(raw, sid, hours, overlap)
-                    if found and (found[2] <= RMSE_MAX or overlap < OVERLAP):
-                        e += [v - s[h] for h, v in found[0].items()]
     print(f"Known values hidden and filled, {days[0]} to {days[-1]} ({len(days)} days)")
     for name, e in out.items():
         print(f"  {name:36} {score(e, '°C' if name.startswith('temp') else 'm/s')}")
     if len(days) < 30:
         print("  Fewer than 30 days: this shows the size of the error in this weather, not in general.")
-    if overlap < OVERLAP:
-        print(f"  Neighbours tried with {overlap} h in common and no limit of error. The rule needs {OVERLAP} h.")
     return out
 
 
@@ -448,10 +390,9 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("action", choices=("update", "rebuild", "check"))
     ap.add_argument("--data", type=Path, default=Path("data"))
-    ap.add_argument("--overlap", type=int, default=OVERLAP, help="hours in common for the check of neighbours")
     a = ap.parse_args(argv)
     if a.action == "check":
-        check(a.data, a.overlap)
+        check(a.data)
     else:
         done = update(a.data, a.action == "rebuild")
         print(f"ok series: {len(done)} closed days" + (f", {done[0]} to {done[-1]}" if done else ""))
