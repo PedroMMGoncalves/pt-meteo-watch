@@ -1325,6 +1325,16 @@ function listen() {
   $("dots").value = Math.min(innerWidth, innerHeight) <= 700 && small() ? "off" : "temp";
   $("dots").onchange = drawDots;
   $("now").onclick = () => { stop(); setTime(null); };
+  // The arrow keys go hour by hour; the step of the slider itself is 13 minutes.
+  $("slider").onkeydown = (e) => {
+    const way = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+    if (!way || e.ctrlKey || e.altKey || e.metaKey) return;
+    e.preventDefault();
+    stop();
+    const t = cursor() / m.HOUR, next = (way > 0 ? Math.floor(t + 0.001) + 1 : Math.ceil(t - 0.001) - 1) * m.HOUR;
+    setTime(Math.min(now() + m.FUTURE_H * m.HOUR, Math.max(now() - m.PAST_H * m.HOUR, next)));
+    e.target.value = m.toPos(cursor(), now());
+  };
   $("slider").oninput = (e) => {
     stop();
     const p = +e.target.value;
