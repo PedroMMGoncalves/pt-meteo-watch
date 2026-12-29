@@ -5,7 +5,8 @@ globalThis.window = { innerWidth: 1440 };
 globalThis.devicePixelRatio = 1;
 const { centres, gridPoints, hourIndex, LAYERS, mapTime, parseGrid, parseTiff, pressureTime, rainUrl, sample, steps } = await import("../site/js/forecast.js");
 const { frameAt, frames, PRODUCTS } = await import("../site/js/satellite.js");
-const { analysisTime, COLD, covers, fits, frontAt, OCCLUDED, toChart, WARM } = await import("../site/js/fronts.js");
+const { contours, labels, refine } = await import("../site/js/isobars.js");
+const { analysisTime, COLD, covers, fits, forecastAt, frontAt, OCCLUDED, toChart, WARM } = await import("../site/js/fronts.js");
 const { nearCriteria } = await import("../site/js/measured.js");
 const { HOUR, fromLink, toLink } = await import("../site/js/model.js");
 
@@ -59,7 +60,7 @@ test("pressure centres: one high and one low, no letters on flat pressure", () =
   const xs = Array.from({ length: 60 }, (_, i) => -60 + i), ys = Array.from({ length: 40 }, (_, i) => 25 + i);
   const bump = (lon, lat, x, y, a) => a * Math.exp(-((x - lon) ** 2 + (y - lat) ** 2) / 60);
   const field = (a) => Float32Array.from(ys.flatMap((y) => xs.map((x) => 1015 + bump(-40, 50, x, y, -a) + bump(-20, 38, x, y, a))));
-  assert.deepEqual(centres({ xs, ys }, field(25)).map((c) => [c.high, c.lon, c.lat, c.value]), [[true, -20, 38, 1040], [false, -40, 50, 990]]);
+  assert.deepEqual(centres({ xs, ys }, field(25)).map((c) => [c.high, Math.round(c.lon), Math.round(c.lat), c.value]), [[true, -20, 38, 1040], [false, -40, 50, 990]]);
   assert.deepEqual(centres({ xs, ys }, field(1)), []);
   assert.deepEqual(centres({ xs, ys }, field(0)), []);
 });
@@ -117,4 +118,22 @@ test("a shared link keeps the forecast", () => {
   const view = { main: "n", product: "ir", dots: "off", forecast: "gusts", isobars: true, fronts: true, t: null };
   assert.deepEqual(fromLink(`#${toLink(view)}`, { ir: 1 }, T, LAYERS), { main: "n", product: "ir", dots: "off", forecast: "gusts", isobars: true, fronts: true });
   assert.deepEqual(fromLink("#previsao=constructor&isobaras=x", {}, T, LAYERS), {});
+});
+
+test("isobars: a round low gives closed circles, and the finer grid keeps the values", () => {
+  const xs = Array.from({ length: 41 }, (_, i) => i - 20), ys = xs, W = xs.length;
+  const values = Float32Array.from({ length: W * W }, (_, k) => 990 + Math.hypot(xs[k % W], ys[Math.floor(k / W)]));
+  const fine = refine({ xs, ys }, values, [[-15, -15], [15, 15]], 4);
+  const at = (x, y) => fine.values[fine.ys.indexOf(y) * fine.xs.length + fine.xs.indexOf(x)];
+  assert.ok(Math.abs(at(3, 4) - 995) < 1e-3 && Math.abs(at(3.5, 0) - 993.5) < 0.05);
+  const [ring] = contours(fine, 5).filter((c) => c.level === 1000);
+  assert.deepEqual(ring.line[0], ring.line.at(-1));
+  assert.ok(ring.line.every(([lat, lon]) => Math.abs(Math.hypot(lat, lon) - 10) < 0.05));
+  assert.ok(labels(contours(fine, 5), [[-15, -15], [15, 15]], 5).some((l) => l.level === 1000));
+});
+
+test("forecast fronts: the closest chart, and none when all are far", () => {
+  const charts = [{ valid: "2026-12-30T00:00Z" }, { valid: "2026-12-30T12:00Z" }], at = (t) => forecastAt(charts, Date.parse(t))?.valid;
+  assert.deepEqual([at("2026-12-29T18:00Z"), at("2026-12-30T07:00Z"), at("2026-12-31T01:00Z")], ["2026-12-30T00:00Z", "2026-12-30T12:00Z", undefined]);
+  assert.equal(forecastAt(null, 0), null);
 });

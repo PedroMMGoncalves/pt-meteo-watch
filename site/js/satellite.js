@@ -105,6 +105,23 @@ export async function get(url, options) {
   }
 }
 
+/** Images kept in memory. DWD does not let the browser keep them, and an animation that asked
+ *  for each one again would move on before they arrive. */
+const kept = new Map();
+export const local = (url) => kept.get(url) ?? url;
+export const has = (url) => kept.has(url);
+export async function keep(urls, done) {
+  const queue = [...new Set(urls)].filter((u) => !kept.has(u));
+  await Promise.all([1, 2, 3, 4, 5, 6].map(async () => {
+    for (let u; (u = queue.shift());) {
+      try { kept.set(u, URL.createObjectURL(await (await get(u)).blob())); } catch (e) { console.error(e); }
+      done?.();
+    }
+  }));
+  for (const [u, blob] of kept) { if (kept.size <= 200) break; if (!urls.includes(u)) { URL.revokeObjectURL(blob); kept.delete(u); } }
+  return urls.filter((u) => kept.has(u));
+}
+
 /** Load images, four at a time; resolves with the addresses that worked. */
 const loaded = new Set();
 export async function preload(urls) {

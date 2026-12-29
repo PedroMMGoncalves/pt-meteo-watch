@@ -5,6 +5,7 @@ import * as measured from "./measured.js";
 import { extremes, rainTotal } from "./extremes.js";
 import * as fc from "./forecast.js";
 import * as fr from "./fronts.js";
+import { contours, labels, refine } from "./isobars.js";
 import * as ex from "./extra.js";
 import * as tw from "./town.js";
 import { createParticles, paintField } from "./wind.js";
@@ -34,7 +35,7 @@ const state = {
   stations: new Map(), stationsError: false, station: null, observations: null, series: new Map(), top3: false, observationsError: false, areaStations: new Map(), chart: "temp",
   areas: null, playing: false, zone: "", nearAll: false,
   forecast: "", isobars: false, autoIsobars: false, fieldError: false,
-  fronts: false, autoFronts: false, frontChart: null, frontError: false, grid: null, forecastRun: null, forecastError: false,
+  fronts: false, autoFronts: false, frontChart: null, frontError: false, frontForecast: null, frontForecastError: false, pressureError: false, grid: null, forecastRun: null, forecastError: false,
   lines: null, minMag: 0,
   extra: "", extraError: false, fire: null, municipalities: null, quakes: null,
   towns: [], town: "", townData: null, townError: false,
@@ -258,8 +259,7 @@ function drawMapNow(warnings) {
   const t = cursor(), el = $("mapnow"), live = state.t === null;
   const active = warnings ? new Set(warnings.filter((w) => m.stateAt(w, t) === "on").map((w) => w.area)).size : 0;
   const next = warnings && m.nextStart(warnings, t);
-  const html = `<strong>${live ? "Agora" : m.fullClock(t)}</strong><span>${!warnings ? "avisos indisponíveis" : active ? `${active} ${active === 1 ? "área" : "áreas"} com aviso em vigor` : "nenhum aviso em vigor"}</span>`
-    + (live ? "" : '<button type="button" data-goto="now">Voltar a agora</button>')
+  const html = `<strong>${live ? "Agora" : m.fullClock(t)}</strong>${live ? "" : '<button type="button" data-goto="now">Voltar a agora</button>'}<span>${!warnings ? "avisos indisponíveis" : active ? `${active} ${active === 1 ? "área" : "áreas"} com aviso em vigor` : "nenhum aviso em vigor"}</span>`
     + (next ? `<button type="button" data-goto="${next}">${active || !live ? "Aviso seguinte" : "Próximo aviso"}: ${m.dayClock(next)}</button>` : "");
   if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }
 }
@@ -560,9 +560,9 @@ function dropLayer(slot, key) {
 function putMap(slot, key, url, className) {
   const old = slot.layers[key];
   if (old?.url === url && !old.failed) return;
-  if (old) { Object.assign(old, { url, failed: false, tries: 0 }); old.overlay.setUrl(url); return; }
+  if (old) { Object.assign(old, { url, failed: false, tries: 0 }); old.overlay.setUrl(sat.local(url)); return; }
   const entry = { url, failed: false, tries: 0,
-    overlay: L.imageOverlay(url, sat.bounds(slot.region), { className, alt: "", pane: key === "isobars" ? "isobars" : "field" }).addTo(slot.map) };
+    overlay: L.imageOverlay(sat.local(url), sat.bounds(slot.region), { className, alt: "", pane: "field" }).addTo(slot.map) };
   slot.layers[key] = entry;
   entry.overlay.on("load", () => { entry.failed = false; drawForecastScale(); });
   entry.overlay.on("error", () => {
@@ -577,10 +577,18 @@ const waiting = {};
  *  rests, and drawn when they arrive. */
 function dwdField(set, t) {
   const region = state.main, ready = fc.readyField(set, region, t);
-  if (ready) { if (set === "wind") state.fieldError = false; return ready; }
+  if (ready) { state.fieldError = false; return ready; }
   clearTimeout(waiting[set]);
   waiting[set] = setTimeout(() => fc.loadField(set, region, t).then(() => { if (region === state.main) drawForecast(); })
-    .catch((e) => { console.error(e); if (set === "wind") { state.fieldError = true; dropLayer(slots[0], "field"); particles.show(null); } drawForecastScale(); }), 120);
+    .catch((e) => { console.error(e); state.fieldError = true; dropLayer(slots[0], "field"); particles.show(null); drawForecastScale(); }), 120);
+  return null;
+}
+function pressureNow(t) {
+  const ready = fc.pressureAt(t);
+  if (ready) { state.pressureError = false; return ready; }
+  clearTimeout(waiting.pressure);
+  waiting.pressure = setTimeout(() => Promise.all(fc.around(t).map((x) => fc.loadField("pressure", "", x))).then(drawForecast)
+    .catch((e) => { console.error(e); state.pressureError = true; drawForecastScale(); }), 120);
   return null;
 }
 
@@ -588,13 +596,14 @@ function drawForecast() {
   const layer = fc.LAYERS[state.forecast], t = cursor(), [main] = slots;
   for (const s of slots) {
     if (!s.el.clientWidth) continue;
-    if (state.forecast === "rain") putMap(s, "rain", fc.rainUrl(s.region, t), "rainmap"); else dropLayer(s, "rain");
+    // During the animation the insets show only what has already arrived.
+    const url = state.forecast === "rain" && fc.rainUrl(s.region, t);
+    if (url && (s === main || !state.playing || sat.has(url))) putMap(s, "rain", url, "rainmap"); else dropLayer(s, "rain");
   }
   main.el.classList.toggle("busy", state.isobars); // no names of countries under the values of the isobars
-  if (state.isobars) putMap(main, "isobars", fc.pressureUrl(main.region, t), "isobarmap"); else dropLayer(main, "isobars");
   // Values are asked for the main map only, to stay within the limits of the sources.
   const wind = state.forecast === "wind" || state.forecast === "gusts" ? dwdField("wind", t) : null;
-  const grid = layer?.source === "dwd" ? wind : layer?.kind === "grid" ? state.grid : null;
+  const grid = layer?.source === "dwd" ? (layer.set === "wind" ? wind : dwdField(layer.set, t)) : layer?.kind === "grid" ? state.grid : null;
   const h = grid?.times ? fc.hourIndex(grid, t) : 0;
   const values = !grid || h < 0 ? null : grid.times ? grid[layer.field][h] : grid[layer.field];
   const old = main.layers.field;
@@ -612,45 +621,70 @@ function drawForecast() {
   }
   if (wind) particles.show({ grid: wind, u: wind.u, v: wind.v });
   else if (!main.layers.field) particles.show(null);
-  drawCentres();
+  drawIsobars();
   drawForecastScale();
 }
 
-/** Letters on the highs (A) and lows (B), for the same time as the isobars. */
-function drawCentres() {
-  const [main] = slots, found = state.isobars ? dwdField("centres", cursor()) : null;
-  main.centres ??= L.layerGroup().addTo(main.map);
-  const key = found ? `${main.region} ${found.t}` : "";
-  if (main.centresKey === key) return;
-  main.centresKey = key;
-  main.centres.clearLayers();
-  for (const c of found?.list ?? []) {
-    L.marker([c.lat, c.lon], { interactive: false, keyboard: false, icon: L.divIcon({ className: `centre ${c.high ? "high" : "low"}`, iconSize: [40 * unit(), 36 * unit()],
-      html: `${c.high ? "A" : "B"}<small>${c.value}</small>` }) }).addTo(main.centres);
+/** Isobars, with their values and the letters of the highs (A) and lows (B). They stay while
+ *  the values for another time are on their way. */
+function drawIsobars() {
+  const [main] = slots, p = state.isobars ? pressureNow(cursor()) : null, step = wide(main.region) ? 5 : 2;
+  const key = p ? `${main.region} ${Math.round(p.t / 6e5)}` : "";
+  if (main.isobarKey === key || (state.isobars && !p && main.isobarKey?.startsWith(`${main.region} `))) return;
+  main.isobarKey = key;
+  main.isobars ??= { back: L.polyline([], { pane: "isobars", interactive: false, color: "#0B1216", weight: 4, opacity: 0.45 }).addTo(main.map),
+    line: L.polyline([], { pane: "isobars", interactive: false, color: "#fff", weight: 1.75, opacity: 0.95 }).addTo(main.map), marks: L.layerGroup().addTo(main.map) };
+  // Values go where they can be seen: the part of the region that the window shows at first.
+  const seen = main.map.getBounds().pad(-0.08), box = sat.bounds(main.region), view = main.map.getZoom() > main.map.getMinZoom() + 0.1 ? box
+    : [[Math.max(box[0][0], seen.getSouth()), Math.max(box[0][1], seen.getWest())], [Math.min(box[1][0], seen.getNorth()), Math.min(box[1][1], seen.getEast())]];
+  const list = p ? contours(refine(p, p.values, box, wide(main.region) ? 2 : 6), step, wide(main.region) ? 3 : 1.5) : [];
+  main.isobars.back.setLatLngs(list.map((c) => c.line));
+  main.isobars.line.setLatLngs(list.map((c) => c.line));
+  main.isobars.marks.clearLayers();
+  const mark = (at, icon) => L.marker(at, { interactive: false, keyboard: false, icon: L.divIcon(icon) }).addTo(main.isobars.marks);
+  for (const { lat, lon, level } of labels(list, view, step)) mark([lat, lon], { className: "isobar", iconSize: [0, 0], html: `<span>${level}</span>` });
+  for (const c of p ? fc.centres(p, p.values) : []) {
+    mark([c.lat, c.lon], { className: `centre ${c.high ? "high" : "low"}`, iconSize: [40 * unit(), 36 * unit()], html: `${c.high ? "A" : "B"}<small>${c.value}</small>` });
   }
 }
 
+/** Up to now, the analysis of DWD. For the future, the forecast chart of NOAA closest in time. */
 function drawFronts() {
-  const [main] = slots, chart = state.frontChart, t = cursor();
-  const on = state.fronts && chart && fr.covers(chart.t, t, now());
-  if (!on) dropLayer(main, "fronts");
-  else if (main.layers.fronts?.chart !== chart) {
+  const [main] = slots, chart = state.frontChart, t = cursor(), future = t > now() + 60e3;
+  const on = state.fronts && !future && chart && fr.covers(chart.t, t, now());
+  const close = state.fronts && !on ? fr.forecastAt(state.frontForecast, t) : null, forecast = future || Math.abs(Date.parse(close?.valid) - t) <= 6 * m.HOUR ? close : null;
+  const shownChart = on ? chart : forecast;
+  if (!shownChart) dropLayer(main, "fronts");
+  else if (main.layers.fronts?.chart !== shownChart) {
     dropLayer(main, "fronts");
-    const canvas = document.createElement("canvas");
-    canvas.setAttribute("aria-hidden", "true");
-    fr.paintFronts(canvas, chart.mask, main.region);
-    main.layers.fronts = { chart, overlay: L.svgOverlay(canvas, sat.bounds(main.region), { className: "fronts", pane: "isobars" }).addTo(main.map) };
+    let overlay;
+    if (on) {
+      const canvas = document.createElement("canvas");
+      canvas.setAttribute("aria-hidden", "true");
+      fr.paintFronts(canvas, chart.mask, main.region);
+      overlay = L.svgOverlay(canvas, sat.bounds(main.region), { className: "fronts", pane: "isobars" });
+    } else {
+      overlay = L.layerGroup(Object.entries(forecast.fronts).filter(([, rings]) => rings.length).map(([kind, rings]) =>
+        L.polygon(rings.map((ring) => [ring]), { pane: "isobars", interactive: false, stroke: false, fillColor: fr.FRONTS[kind][1], fillOpacity: 1, smoothFactor: 0.5, className: "fronts" })));
+    }
+    main.layers.fronts = { chart: shownChart, overlay: overlay.addTo(main.map) };
   }
-  const text = on ? `Análise de ${m.dayClock(chart.t)}` : !chart ? (state.frontError ? "Carta indisponível, nova tentativa em breve" : "A carregar a carta…")
-    : t > now() + 60e3 ? "Só há análise, não previsão" : "Sem análise para esta hora";
-  setLegend("frontscale", state.fronts ? "Frentes" : "", `${on ? `<p class="kinds">${Object.values(fr.FRONTS).map(([name, c]) => `<span style="--c:${c}">${name}</span>`).join("")}</p>` : ""}<small>${text}</small>
-    <small>Com base na carta do <a href="https://www.dwd.de/">Deutscher Wetterdienst</a></small>`);
+  const text = on ? `Análise de ${m.dayClock(chart.t)}` : forecast ? `Previstas para ${m.fullClock(Date.parse(forecast.valid))}, a carta mais próxima`
+    : future ? (state.frontForecast ? "Sem carta prevista para esta hora" : state.frontForecastError ? "Carta indisponível, nova tentativa em breve" : "A carregar a carta…")
+      : !chart ? (state.frontError ? "Carta indisponível, nova tentativa em breve" : "A carregar a carta…") : "Sem análise para esta hora";
+  setLegend("frontscale", state.fronts ? "Frentes" : "", `${shownChart ? `<p class="kinds">${Object.values(fr.FRONTS).map(([name, c]) => `<span style="--c:${c}">${name}</span>`).join("")}</p>` : ""}<small>${text}</small>
+    <small>${on || !(forecast || future) ? 'Com base na carta do <a href="https://www.dwd.de/">Deutscher Wetterdienst</a>' : 'Com base na carta da <a href="https://ocean.weather.gov/Atl_tab.php">NOAA, Ocean Prediction Center</a>'}</small>`);
 }
 
 async function loadFronts() {
   $("fronts").setAttribute("aria-pressed", String(state.fronts));
   drawFronts();
   if (!state.fronts) return;
+  sat.get(`${ARCHIVE}fronts.json`, { cache: "no-cache" }).then((r) => r.json()).then((f) => {
+    // The same objects are kept while nothing changed, so that the map is not drawn again.
+    if (JSON.stringify(f.charts) !== JSON.stringify(state.frontForecast)) state.frontForecast = f.charts;
+    state.frontForecastError = false; drawFronts();
+  }).catch((e) => { console.error(e); state.frontForecastError = true; drawFronts(); });
   try { state.frontChart = await fr.loadFronts(); state.frontError = false; }
   catch (e) { console.error(e); state.frontError = true; }
   drawFronts();
@@ -660,11 +694,11 @@ function drawForecastScale() {
   const key = state.forecast || (state.isobars ? "pressure" : ""), layer = fc.LAYERS[state.forecast];
   if (!key) { setLegend("fscale", ""); return; }
   const t = cursor(), rain = key === "rain", end = fc.mapTime(t);
-  const time = rain ? `${m.dayClock(end - 3 * m.HOUR)} às ${m.clock(end)}` : key === "pressure" || key === "wind" ? m.dayClock(fc.pressureTime(t)) : m.dayClock(Math.round(t / m.HOUR) * m.HOUR);
-  const failed = state.forecastError || state.fieldError || Object.values(slots[0].layers).some((x) => x.failed);
-  const status = failed ? "Previsão em falta, nova tentativa em breve" : (layer?.source === "dwd" ? !fc.readyField("wind", state.main, t) : layer?.kind === "grid" && !state.grid) ? "A carregar a previsão…" : "";
+  const time = rain ? `${m.dayClock(end - 3 * m.HOUR)} às ${m.clock(end)}` : key === "pressure" ? m.dayClock(t) : layer.source === "dwd" ? m.dayClock(fc.pressureTime(t)) : m.dayClock(Math.round(t / m.HOUR) * m.HOUR);
+  const failed = state.forecastError || (layer && state.fieldError) || (state.isobars && state.pressureError) || Object.values(slots[0].layers).some((x) => x.failed);
+  const status = failed ? "Previsão em falta, nova tentativa em breve" : (!layer ? !fc.pressureAt(t) : layer.source === "dwd" ? !fc.readyField(layer.set, state.main, t) : layer.kind === "grid" && !state.grid) ? "A carregar a previsão…" : "";
   const run = state.forecastRun?.key === key ? `, cálculo de ${m.dayClock(state.forecastRun.t)}` : "";
-  const source = !layer || rain || key === "wind" ? '<a href="https://www.dwd.de/">Fonte: Deutscher Wetterdienst</a>' : '<a href="https://open-meteo.com/" lang="en">Weather data by Open-Meteo.com</a>';
+  const source = !layer || rain || layer.source === "dwd" ? '<a href="https://www.dwd.de/">Fonte: Deutscher Wetterdienst</a>' : '<a href="https://open-meteo.com/" lang="en">Weather data by Open-Meteo.com</a>';
   const colors = layer ? ramp(layer.colors.flatMap((c, i) => (c ? [[c, i ? fmt(layer.from[i - 1]) : `&lt;${fmt(layer.from[0])}`]] : []))) : "";
   const focus = document.activeElement?.id === "particles";
   setLegend("fscale", `Previsão: ${layer ? `${layer.name.toLowerCase()}, ${layer.unit}` : "pressão, hPa"}`, `${colors}
@@ -675,20 +709,22 @@ function drawForecastScale() {
 
 function forecastInfo() {
   const fronts = !state.fronts ? "" : `<p><strong>Frentes</strong></p><p>Uma frente separa massas de ar diferentes e costuma trazer nuvens e chuva. Os triângulos (fria) e semicírculos (quente) apontam para onde a frente avança; a oclusa tem os dois.</p>
-    <p class="muted">Traçadas por meteorologistas do DWD para as 00, 06, 12 e 18 UTC e publicadas 1 a 5 h depois. Como a imagem de satélite é mais recente, a frente pode já ter avançado. <a href="https://www.dwd.de/DWD/wetter/wv_spez/hobbymet/wetterkarten/bwk_bodendruck_na_ana.png">Carta original (5 MB)</a>, <a href="https://www.dwd.de/DWD/wetter/wv_spez/hobbymet/wetterkarten/ico_tkboden_na_v36.png">previsão a 36 h com frentes</a></p>`;
+    <p class="muted">Traçadas por meteorologistas do DWD para as 00, 06, 12 e 18 UTC e publicadas 1 a 5 h depois. Como a imagem de satélite é mais recente, a frente pode já ter avançado. <a href="https://www.dwd.de/DWD/wetter/wv_spez/hobbymet/wetterkarten/bwk_bodendruck_na_ana.png">Carta original (5 MB)</a></p>
+    <p class="muted">Para as horas futuras são as cartas previstas da NOAA, traçadas por meteorologistas a 24, 48, 72 e 96 h. Só existem para as 00 e as 12 UTC: aparece a mais próxima, e a posição das frentes entre cartas não é calculada. <a href="https://ocean.weather.gov/Atl_tab.php">Cartas originais</a></p>`;
   if (!state.forecast && !state.isobars) return fronts;
   const what = { rain: "Chuva acumulada em cada período de 3 h.", wind: "As cores e as partículas mostram o vento médio a 10 m. A velocidade das partículas é proporcional ao vento, mas não está à escala do mapa.",
+    temp: "Temperatura do ar a 2 m do solo, com as cores das estações para se poderem comparar. O modelo usa uma altitude média em cada célula: nas serras e nos vales a diferença pode ser de vários graus.",
     gusts: "As cores mostram as rajadas e as partículas seguem o vento médio.", waves: "Altura significativa: a média do terço mais alto das ondas. Junto à costa o valor é aproximado." }[state.forecast] ?? "";
   const grid = fc.LAYERS[state.forecast]?.kind === "grid";
-  return `${fronts}<p><strong>Previsão</strong></p><p>${what}${state.isobars ? " As isóbaras unem pontos com a mesma pressão ao nível do mar. A marca um centro de alta pressão (anticiclone) e B um de baixa pressão (depressão), com o valor em hPa. São calculados aqui a partir do modelo, e os centros pequenos podem faltar." : ""}</p>
-    <p class="muted">Resultado de um modelo, sem revisão de um meteorologista. Pode não coincidir com os avisos do IPMA, que são a informação oficial.${grid ? ` Os valores estão separados por cerca de ${state.forecast === "wind" ? "25 km (50 km nas vistas largas)" : "50 km no continente e na Madeira, e mais no mar e nos Açores"}: os extremos locais ficam suavizados.` : ""}</p>
+  return `${fronts}<p><strong>Previsão</strong></p><p>${what}${state.isobars ? " As isóbaras unem pontos com a mesma pressão ao nível do mar, de 5 em 5 hPa nas vistas largas e de 2 em 2 nas outras. São desenhadas aqui a partir do modelo, que tem valores de 3 em 3 horas, e entre eles o movimento é interpolado. A marca um centro de alta pressão (anticiclone) e B um de baixa pressão (depressão), com o valor em hPa. Os centros pequenos podem faltar." : ""}</p>
+    <p class="muted">Resultado de um modelo, sem revisão de um meteorologista. Pode não coincidir com os avisos do IPMA, que são a informação oficial.${grid ? ` Os valores estão separados por cerca de ${["wind", "temp"].includes(state.forecast) ? "25 km (50 km nas vistas largas)" : "50 km no continente e na Madeira, e mais no mar e nos Açores"}: os extremos locais ficam suavizados.` : ""}</p>
     `;
 }
 
 let asked = 0; // identifies the newest request; answers to older ones are ignored
 async function loadForecast() {
   const id = ++asked, key = state.forecast || (state.isobars ? "pressure" : ""), layer = fc.LAYERS[state.forecast];
-  state.forecastError = state.fieldError = false;
+  state.forecastError = state.fieldError = state.pressureError = false;
   if (state.gridKey !== `${state.main} ${layer?.set}`) state.grid = null;
   $("isobars").setAttribute("aria-pressed", String(state.isobars));
   $("forecast").value = state.forecast;
@@ -1043,7 +1079,7 @@ function setTime(t) {
   render();
 }
 
-const ahead = () => Boolean(state.forecast || state.isobars); // the animation shows the forecast
+const ahead = () => Boolean(state.forecast || state.isobars || state.fronts); // the animation shows the forecast
 function playLabel() {
   $("play").textContent = ahead() ? "Animar 72 h" : "Animar 3 h";
   $("play").disabled = !ahead() && Boolean(sat.PRODUCTS[state.product].daily);
@@ -1063,20 +1099,31 @@ async function play() {
   state.playing = true;
   $("play").setAttribute("aria-pressed", "true");
   $("play").textContent = "A carregar…";
-  const times = future ? fc.steps(now()) : sat.frames(state.product, now(), state.latest);
-  const urls = times.map((t) => (!future ? [sat.frameUrl(state.product, state.main, t)]
-    : [state.forecast === "rain" && fc.rainUrl(state.main, t), state.isobars && fc.pressureUrl(state.main, t)].filter(Boolean)));
-  const values = !future ? [] : times.flatMap((t) => [
-    (state.forecast === "wind" || state.forecast === "gusts") && ["wind", state.main, t], state.isobars && ["centres", state.main, t]].filter(Boolean));
-  const [list] = await Promise.all([sat.preload(urls.flat()), fc.preloadFields(values)]);
-  const ok = new Set(list);
+  const start = now(), steps = future ? fc.steps(start) : sat.frames(state.product, start, state.latest);
+  const rain = future && state.forecast === "rain", set = fc.LAYERS[state.forecast]?.source === "dwd" ? fc.LAYERS[state.forecast].set : state.forecast === "gusts" ? "wind" : "";
+  const jobs = !future ? [] : [...new Set(steps.flatMap(fc.around))].flatMap((t) => [set && [set, state.main, t], state.isobars && ["pressure", "", t]].filter(Boolean));
+  const urls = !future ? steps.map((t) => sat.frameUrl(state.product, state.main, t)) : rain ? steps.map((t) => fc.rainUrl(state.main, t)) : [];
+  let loaded = 0;
+  const progress = () => { loaded++; if (id === run && $("play").textContent !== "Parar") $("play").textContent = `A carregar, ${Math.round((loaded / (urls.length + jobs.length)) * 100)} %`; };
+  let ok = new Set(), finished = false;
+  const all = Promise.all([future ? sat.keep(urls, progress) : sat.preload(urls), fc.preloadFields(jobs, progress)]).then(([list]) => { ok = new Set(list); finished = true; });
+  if (rain) all.then(() => id === run && sat.keep(slots.slice(1).filter((s) => s.el.clientWidth).flatMap((s) => steps.map((t) => fc.rainUrl(s.region, t)))));
+  if (!future) await all;
+  // The forecast moves hour by hour and starts with the first 12 h, while the rest arrives.
+  const times = future ? Array.from({ length: 73 }, (_, h) => start + h * m.HOUR) : steps;
+  const ready = (t) => (!future ? ok.has(sat.frameUrl(state.product, state.main, t))
+    : (!rain || sat.has(fc.rainUrl(state.main, t))) && (!set || fc.readyField(set, state.main, t)) && (!state.isobars || fc.pressureAt(t)));
+  const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+  while (id === run && !finished && !times.slice(0, 13).every(ready)) await wait(100);
   if (id !== run) return;
-  const ready = times.filter((_, i) => urls[i].every((u) => ok.has(u)));
-  if (ready.length < 2) { stop(); if (future) notice("Não foi possível carregar a previsão. Tente mais tarde."); else { state.imageError = true; drawImageTime(); } return; }
+  if (finished && times.filter(ready).length < 2) { stop(); if (future) notice("Não foi possível carregar a previsão. Tente mais tarde."); else { state.imageError = true; drawImageTime(); } return; }
   $("play").textContent = "Parar";
-  for (let i = 0; id === run; i = (i + 1) % ready.length) {
-    setTime(ready[i]);
-    await new Promise((done) => setTimeout(done, i === ready.length - 1 ? 1200 : future ? 600 : 300));
+  for (let i = 0; id === run; i = (i + 1) % times.length) {
+    while (id === run && !finished && !ready(times[i])) await wait(100);
+    if (id !== run) return;
+    if (!ready(times[i])) { await wait(0); continue; } // missing at the source
+    setTime(times[i]);
+    await wait(i === times.length - 1 ? 1200 : future ? 200 : 300);
   }
 }
 
@@ -1191,7 +1238,7 @@ function listen() {
   foldLegends(saved.split(",").includes("all"));
   $("legendtoggle").onclick = () => { foldLegends(!$("legends").classList.contains("closed")); saveLegends(); };
   $("isobars").onclick = () => { stop(); state.isobars = !state.isobars; state.autoIsobars = false; loadForecast(); };
-  $("fronts").onclick = () => { state.fronts = !state.fronts; state.autoFronts = false; loadFronts(); drawInfo(); };
+  $("fronts").onclick = () => { state.fronts = !state.fronts; state.autoFronts = false; stop(); loadFronts(); drawInfo(); };
   $("layer").onchange = (e) => { stop(); if (isPast()) state.t = null; state.product = e.target.value; playLabel(); state.latest = null; state.imageError = false; drawInfo(); drawDots(); render(); loadImage(); };
   $("zone").insertAdjacentHTML("beforeend", [["Continente", "c"], ["Madeira", "m"], ["Açores", "a"]].map(([name, region]) =>
     `<optgroup label="${name}">${Object.entries(m.AREAS).filter(([c]) => m.regionOf(c) === region)

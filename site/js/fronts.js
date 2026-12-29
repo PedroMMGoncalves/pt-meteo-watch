@@ -48,6 +48,14 @@ export const analysisTime = (published) => Math.floor(published / (6 * HOUR)) * 
 /** An analysis describes the recent past: it is not shown for the future. */
 export const covers = (analysis, t, now) => t <= now + 60e3 && t >= analysis - 3 * HOUR && t <= analysis + 12 * HOUR;
 
+/** Forecast chart closest to t, or null when all are more than 12 h away. Charts are for 00 and
+ *  12 UTC, and the fronts are not moved between them. */
+export function forecastAt(charts, t) {
+  const far = (c) => Math.abs(Date.parse(c.valid) - t);
+  const best = (charts ?? []).reduce((a, c) => (!a || far(c) < far(a) ? c : a), null);
+  return best && far(best) <= 12 * HOUR ? best : null;
+}
+
 let last = null;
 /** @returns {{t, mask}} one byte per chart pixel with the kind of front */
 export function loadFronts() {

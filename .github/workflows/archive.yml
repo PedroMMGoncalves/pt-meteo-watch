@@ -29,6 +29,12 @@ jobs:
       - name: Fetch what is due
         run: python3 scripts/archive.py due
 
+      # Forecast fronts for the page. A failure here must not mark the archive as failed.
+      - name: Fronts
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: python3 scripts/fronts.py
+
       # Also after a failure: the log of failed runs is part of the archive.
       - name: Commit data
         if: ${{ !cancelled() }}

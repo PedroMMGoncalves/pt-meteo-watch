@@ -1,7 +1,7 @@
-// Model forecast. DWD: maps of rain and pressure, values of mean wind and pressure.
+// Model forecast. DWD: maps of rain, values of mean wind, temperature and pressure.
 // Open-Meteo: values of gusts and waves.
 // The functions above "loading" are pure and tested in tests/.
-import { HOUR } from "./model.js";
+import { HOUR, SCALES } from "./model.js";
 import { bounds, get, mapBox } from "./satellite.js";
 
 const DWD = "https://maps.dwd.de/geoserver/dwd/";
@@ -16,6 +16,8 @@ export const LAYERS = {
     colors: [null, "#C0C0C0", "#FEFEC0", "#FEFE5B", "#CFF200", "#A0D625", "#36C969", "#00D7D7", "#00A6DD", "#0000FE"] },
   wind: { name: "Vento médio", unit: "km/h", kind: "grid", source: "dwd", set: "wind", field: "speed", from: [10, 20, 35, 50, 65],
     colors: ["#5E7078", "#BDEBDD", "#6FD3B5", "#22B08D", "#8A5CF0", "#E05AE0"] },
+  // The colours of the stations, so that both can be compared on the map.
+  temp: { name: "Temperatura a 2 m", short: "temperatura", unit: "°C", kind: "grid", source: "dwd", set: "temp", field: "temp", from: SCALES.temp.from, colors: SCALES.temp.colors },
   gusts: { name: "Rajadas", unit: "km/h", kind: "grid", set: "gusts", field: "gusts", from: [20, 35, 50, 70, 90, 110],
     colors: ["#5E7078", "#BDEBDD", "#6FD3B5", "#22B08D", "#6C8CF5", "#8A5CF0", "#E05AE0"] },
   waves: { name: "Altura das ondas", short: "ondas", unit: "m", kind: "grid", set: "waves", field: "height", from: [1, 2, 3, 4, 5, 7],
@@ -108,7 +110,12 @@ export function centres({ xs, ys }, values) {
       if (first ? !(v < w) : !(v <= w)) below = false;
       if (Math.abs(a) === a0 || Math.abs(b) === b0) { sum += w; n++; }
     }
-    if ((above || below) && Math.abs(v - sum / n) >= 2) out.push({ high: above, lon: xs[i], lat: ys[j], value: Math.round(v) });
+    if (!(above || below) || Math.abs(v - sum / n) < 2) continue;
+    // Top of the parabola through the three points of each axis: the letter then moves
+    // smoothly between points of the grid.
+    const top = (p, q) => { const bend = p - 2 * v + q; return bend ? Math.max(-0.5, Math.min(0.5, (p - q) / 2 / bend)) : 0; };
+    out.push({ high: above, lon: xs[i] + top(values[j * W + i - 1], values[j * W + i + 1]) * (xs[1] - xs[0]),
+      lat: ys[j] + top(values[(j - 1) * W + i], values[(j + 1) * W + i]) * (ys[1] - ys[0]), value: Math.round(v) });
   }
   return out;
 }
@@ -121,7 +128,7 @@ export function hourIndex(grid, t) {
 
 /** A rain map covers the 3 h until its time. This is the end of the interval with t. */
 export const mapTime = (t) => (Math.floor(t / STEP) + 1) * STEP;
-/** Pressure is a value at one time: the closest map. */
+/** Values of the model are for one time: the closest one. */
 export const pressureTime = (t) => Math.round(t / STEP) * STEP;
 
 /** Times of the animation: one in each 3 h interval, from the current one to 72 h ahead. */
@@ -132,15 +139,14 @@ export function steps(now) {
 }
 
 const rainLayer = (region) => (region === "c" || region === "m" ? "Icon-eu_reg00625_fd_sl_TOTPREC03H" : "Icon_reg025_fd_sl_TOTPREC03H");
-const PRESSURE = "Icon_reg025_fd_sl_PMSL", WIND = "Icon_reg025_fd_sl_UV10M";
-export const modelOf = (key, region) => (key === "waves" ? MODEL.waves : key !== "pressure" && key !== "wind" && (region === "c" || region === "m") ? MODEL.eu : MODEL.global);
+const PRESSURE = "Icon_reg025_fd_sl_PMSL", WIND = "Icon_reg025_fd_sl_UV10M", TEMPERATURE = "Icon_reg025_fd_sl_T2M";
+export const modelOf = (key, region) => (key === "waves" ? MODEL.waves : !["pressure", "wind", "temp"].includes(key) && (region === "c" || region === "m") ? MODEL.eu : MODEL.global);
 
 function mapUrl(layer, region, time) {
   return `${DWD}ows?${new URLSearchParams({ service: "WMS", version: "1.3.0", request: "GetMap", layers: layer, styles: "",
     crs: "EPSG:3857", ...mapBox(region), format: "image/png", transparent: "true", time: new Date(time).toISOString() })}`;
 }
 export const rainUrl = (region, t) => mapUrl(rainLayer(region), region, mapTime(t));
-export const pressureUrl = (region, t) => mapUrl(PRESSURE, region, pressureTime(t));
 
 // -------------------------------------------------------------------- loading
 
@@ -182,33 +188,44 @@ export const loadGrid = (region, set) => once(`${region} ${set}`, async () => {
   return parseGrid(await stored(`${region}-${set}`, `${host}?${query}`), region, set);
 });
 
-/** Extent and scale of the values asked for at DWD. Pressure centres are always looked for
- *  in the whole Atlantic, with a margin, because the search needs what is around them. */
+/** Extent and scale of the values asked for at DWD. Pressure is always for the whole Atlantic,
+ *  with a margin, because the search for highs and lows needs what is around them. */
 function coverage(set, region) {
-  if (set === "centres") return { layer: PRESSURE, box: [[12, -78], [72, 38]], scale: 0.25 };
-  return { layer: WIND, box: bounds(region), scale: region === "n" || region === "p" ? 0.5 : 1 };
+  if (set === "pressure") return { layer: PRESSURE, box: [[12, -78], [72, 38]], scale: 0.25 };
+  return { layer: set === "temp" ? TEMPERATURE : WIND, box: bounds(region), scale: region === "n" || region === "p" ? 0.5 : 1 };
 }
-const fieldKey = (set, region, t) => `dwd ${set} ${set === "centres" ? "" : region} ${pressureTime(t)}`;
-/** Mean wind or pressure from DWD for the 3 h step closest to t. */
+const fieldKey = (set, region, t) => `dwd ${set} ${set === "pressure" ? "" : region} ${pressureTime(t)}`;
+/** Mean wind, temperature or pressure from DWD for the 3 h step closest to t. */
 export const loadField = (set, region, t) => once(fieldKey(set, region, t), async () => {
   const { layer, box: [[s, w], [n, e]], scale } = coverage(set, region), time = pressureTime(t);
   const url = `${DWD}wcs?service=WCS&version=2.0.1&request=GetCoverage&coverageId=dwd__${layer}&subset=Long(${w},${e})&subset=Lat(${s},${n})`
     + `&subset=time(%22${new Date(time).toISOString()}%22)&format=image/tiff${scale < 1 ? `&scaleFactor=${scale}` : ""}`;
   const { bands, xs, ys } = parseTiff(await (await get(url)).arrayBuffer());
-  if (set === "centres") return { t: time, xs, ys, list: centres({ xs, ys }, bands[0]) };
+  if (set === "pressure") return { t: time, xs, ys, values: bands[0] };
+  if (set === "temp") return { t: time, xs, ys, temp: bands[0] };
   const [u, v] = bands.map((b) => b.map((x) => x * 3.6)); // m/s to km/h
   return { t: time, xs, ys, u, v, speed: u.map((x, i) => Math.hypot(x, v[i])) };
 });
 /** The same, only if it has already arrived. */
 export const readyField = (set, region, t) => cache.get(fieldKey(set, region, t))?.value ?? null;
-export async function preloadFields(jobs) {
+export async function preloadFields(jobs, done) {
   const queue = [...jobs];
-  await Promise.all([1, 2, 3, 4].map(async () => { for (let j; (j = queue.shift());) await loadField(...j).catch(console.error); }));
+  await Promise.all([1, 2, 3, 4, 5, 6].map(async () => { for (let j; (j = queue.shift());) { await loadField(...j).catch(console.error); done?.(); } }));
+}
+/** The two model times around t: the same one twice when t is a model time. */
+export const around = (t) => [Math.floor(t / STEP) * STEP, Math.ceil(t / STEP) * STEP];
+/** Pressure at any time, by linear interpolation between the model times around it, or null
+ *  while they have not arrived. */
+export function pressureAt(t) {
+  const [a, b] = around(t).map((x) => readyField("pressure", "", x));
+  if (!a || !b) return null;
+  const f = a === b ? 0 : (t - a.t) / (b.t - a.t);
+  return { ...a, t, values: f ? a.values.map((v, i) => v + (b.values[i] - v) * f) : a.values };
 }
 
 /** Start time of the model run behind a layer. */
 export const loadRun = (key, region) => once(`run ${key} ${modelOf(key, region)}`, async () => {
-  const layer = { rain: rainLayer(region), pressure: PRESSURE, wind: WIND }[key];
+  const layer = { rain: rainLayer(region), pressure: PRESSURE, wind: WIND, temp: TEMPERATURE }[key];
   if (layer) {
     const xml = await (await get(`${DWD}${layer}/ows?service=WMS&version=1.3.0&request=GetCapabilities`)).text();
     return Date.parse(xml.match(/name="REFERENCE_TIME" default="([^"]+)"/)[1]);

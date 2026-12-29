@@ -91,6 +91,7 @@ aside{grid-area:side;padding:0 1.25rem 0 1.125rem;overflow:auto;height:0;min-hei
 .rainmap{opacity:.8}
 .floods{filter:url(#tint);opacity:.85}
 .fronts{filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000)}
+.isobar span{position:absolute;transform:translate(-50%,-50%);padding:0 .25rem;border-radius:.1875rem;background:#0B1216D9;color:#fff;font:600 .75rem/1rem Barlow,sans-serif}
 .centre{display:flex;flex-direction:column;align-items:center;justify-content:center;font:600 1.375rem/1.25rem Barlow,sans-serif;text-shadow:0 0 3px #000,0 0 3px #000,0 0 2px #000;pointer-events:none}
 .centre small{font-size:.75rem;line-height:.8125rem;color:#fff}
 .centre.high{color:#A9D4FF}.centre.low{color:#FFB9BE}
@@ -140,8 +141,9 @@ option{background:var(--bg)}
 #info p+p{margin-top:.5rem}
 #imagetime{position:absolute;right:.75rem;bottom:.75rem;z-index:500;padding:.3125rem .75rem;border:1px solid var(--edge);border-radius:1rem;background:var(--panel);font-size:.8125rem}
 /* Meaning of the colours at the chosen time, over the sea at the bottom left. */
-#mapnow{position:absolute;left:3.75rem;bottom:.75rem;z-index:500;display:flex;flex-direction:column;align-items:flex-start;gap:.125rem;max-width:15rem;padding:.5rem .75rem;border:1px solid var(--edge);border-radius:var(--r);background:var(--panel);font-size:.875rem;box-shadow:0 4px 14px #0006}
-#mapnow button{min-height:1.5rem;color:var(--link);text-decoration:underline;text-underline-offset:2px}
+#mapnow{position:absolute;left:3.75rem;bottom:.75rem;z-index:500;display:flex;flex-wrap:wrap;align-items:center;gap:.125rem .75rem;max-width:15rem;padding:.5rem .75rem;border:1px solid var(--edge);border-radius:var(--r);background:var(--panel);font-size:.875rem;box-shadow:0 4px 14px #0006}
+#mapnow>span,#mapnow>button:last-child{flex-basis:100%}
+#mapnow button{text-align:left;min-height:1.5rem;color:var(--link);text-decoration:underline;text-underline-offset:2px}
 
 /* One panel for all legends: it can be hidden, and each legend can be closed. */
 #legends{position:absolute;right:.75rem;bottom:3.25rem;z-index:500;width:17rem;max-height:calc(100% - var(--bar) - 4rem);display:flex;flex-direction:column;border:1px solid var(--edge);border-radius:var(--r);background:var(--panel);box-shadow:0 4px 14px #0006;overflow:hidden}

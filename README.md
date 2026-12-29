@@ -65,16 +65,21 @@ comes from `data/warnings`.
   position, and the resolution over Portugal is lower than nominal.
 - Forecast: model output, not reviewed by a forecaster and not from IPMA.
   - From Deutscher Wetterdienst: rain in 3 h (ICON-EU; ICON global for the Azores and wide
-    views) and sea level pressure as maps (WMS); mean wind and pressure as values on a
-    0.25° grid (WCS), read in 3 h steps. Highs (A) and lows (B) are found in the browser
-    from the pressure values, so small centres can be missing.
+    views) as maps (WMS); mean wind, temperature at 2 m and sea level pressure as values on
+    a 0.25° grid or coarser (WCS), read in 3 h steps. Isobars, highs (A) and lows (B) are
+    made in the browser from pressure values 1° apart, interpolated between model times.
+    Small centres can be missing.
   - From Open-Meteo: gusts (ICON) and significant wave height (ECMWF WAM) at up to about
     300 points per region, 0.5° apart over the mainland and Madeira and wider elsewhere.
     Each point counts for its limit of 5000 per hour and address, so answers are kept in
     the browser for 3 h.
 - Fronts: drawn by DWD forecasters every 6 h and published only as an image. The page
   separates them by colour and moves them to the map projection. It refuses the chart if
-  its size, colours or the position of land and sea change. There are no forecast fronts.
+  its size, colours or the position of land and sea change. The fronts for the coming days
+  come from the charts of NOAA's Ocean Prediction Center (24, 48, 72 and 96 h, public
+  domain). `scripts/fronts.py` separates them by colour and shape and writes their outlines
+  to `data/fronts.json`. They are for 00 and 12 UTC, and the page shows the closest chart
+  without moving the fronts between charts.
 - Wind particles follow the mean wind at 10 m. They stop on request, and start still when
   the system asks for reduced motion.
 - Municipal forecast: rain and gusts (ICON) at the point that IPMA uses for its own
