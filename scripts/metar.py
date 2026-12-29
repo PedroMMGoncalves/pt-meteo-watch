@@ -15,6 +15,9 @@ Design rules
 - One file per UTC day, data/metar/YYYY/YYYY-MM-DD.csv. Rows are only added, and a report that
   is already there is not repeated. A correction is a different report: the last row wins.
 
+- data/metar/days.csv has one row per aerodrome and UTC day, made again from the reports of the
+  days that changed: highest mean wind, highest gust and its time, and the number of reports.
+
 Methodological limits
 - A gust is reported only when it exceeds the mean wind by a margin (10 kt in the ICAO rules).
   A blank gust means "not reported", never zero.
@@ -39,12 +42,13 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from archive import append_csv, log_run, read_csv
+from archive import append_csv, log_run, read_csv, to_csv, write_atomic
 
 # All Portuguese aerodromes that answered on 2026-12-29. Names and positions: site/js/metar.js
 STATIONS = ("LPAR", "LPAZ", "LPBJ", "LPCR", "LPCS", "LPFL", "LPFR", "LPGR", "LPHR", "LPLA", "LPMA",
             "LPMR", "LPMT", "LPOV", "LPPD", "LPPI", "LPPR", "LPPS", "LPPT", "LPSJ", "LPST")
 HEADER = ("time", "station", "type", "wind_dir", "wind_kt", "gust_kt", "raw", "source")
+DAYS = ("date", "station", "wind_kt", "gust_kt", "gust_time", "reports")
 AWC = "https://aviationweather.gov/api/data/metar"
 IEM = "https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py"
 USER_AGENT = "weather-observations-archive/1.0"
@@ -108,6 +112,32 @@ def store(data: Path, rows: list[tuple]) -> int:
             append_csv(path, HEADER, new)
         added += len(new)
     return added
+
+
+def summarise(data: Path) -> None:
+    """Bring data/metar/days.csv up to date with the reports of each day."""
+    path = data / "metar" / "days.csv"
+    rows = {(r["date"], r["station"]): tuple(r[k] for k in DAYS) for r in read_csv(path)}
+    counted = {}
+    for (day, _), r in rows.items():
+        counted[day] = counted.get(day, 0) + int(r[5])
+    for file in sorted((data / "metar").glob("[0-9]*/*.csv")):
+        day, reports = file.stem, {}
+        for r in read_csv(file):
+            reports[r["station"], r["time"]] = r  # the last row for a time is a correction
+        if len(reports) == counted.get(day) and day < max(counted):
+            continue
+        by_station: dict[str, list[dict]] = {}
+        for (station, _), r in sorted(reports.items()):
+            by_station.setdefault(station, []).append(r)
+        for station, list_ in by_station.items():
+            winds = [int(r["wind_kt"]) for r in list_ if r["wind_kt"] != ""]
+            top = max((r for r in list_ if r["gust_kt"] != ""), key=lambda r: int(r["gust_kt"]), default=None)
+            rows[day, station] = (day, station, max(winds, default=""), top["gust_kt"] if top else "", top["time"][11:] if top else "", len(list_))
+    if rows:
+        content = to_csv(DAYS, [r for _, r in sorted(rows.items())])
+        if not path.exists() or path.read_bytes() != content:
+            write_atomic(path, content)
 
 
 def hours_due(data: Path, now: dt.datetime) -> int:
@@ -176,8 +206,10 @@ def main(argv=None, now=None, get=fetch) -> int:
     a = ap.parse_args(argv)
     if a.past:
         print(f"metar: {past(a.data, *a.past, get)} old reports added")
+        summarise(a.data)
         return 0
     problems = update(a.data, now or dt.datetime.now(dt.timezone.utc), get)
+    summarise(a.data)
     for p in problems:
         print(f"FAILED metar: {p}", file=sys.stderr)
     return 1 if problems else 0

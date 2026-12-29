@@ -131,7 +131,13 @@ export function route(hash) {
   if (q.has("relatorio")) return { view: "report", month: month.test(q.get("relatorio")) ? q.get("relatorio") : null };
   if (q.has("evento")) return { view: "event", ...eventOf(q) };
   if (q.has("comparacao")) return { view: "compare" };
-  if (q.has("estacoes")) return { view: "stations" };
+  const place = (v) => (/^([A-Z]{3}|[cma])$/.test(v ?? "") ? v : "c"), net = q.get("rede");
+  if (q.has("estacoes")) return { view: "stations", area: place(q.get("area")), net: /^[ISA]$/.test(net ?? "") ? net : "T" };
+  if (q.has("estado")) return { view: "state" };
+  if (/^(\d{4,12}|LP[A-Z]{2})$/.test(q.get("estacao") ?? "")) {
+    const at = q.get("em") ?? "";
+    return { view: "station", id: q.get("estacao"), at: /^\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?)?$/.test(at) ? at : "" };
+  }
   if (q.has("historico")) {
     const id = q.get("historico"), at = q.get("em"), area = q.get("area");
     return { view: "history", id: /^(snirh-\d+|ipma-\w+)$/.test(id) ? id : null, at: /^\d{4}(-(0[1-9]|1[0-2]))?$/.test(at ?? "") ? at : "", area: /^([A-Z]{3}|[cma])$/.test(area ?? "") ? area : "c", full: q.get("completa") === "1" };

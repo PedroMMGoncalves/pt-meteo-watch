@@ -34,6 +34,7 @@ what was warned can be compared with what was measured.
 | `data/stats/` | Statistics by day, month and year, see [Statistics](#statistics) | every 6 h |
 | `data/series/rain.csv` | Rain of the last 7 and 30 days per station, with the hours measured, without history | every 6 h |
 | `data/metar/YYYY/YYYY-MM-DD.csv` | Weather reports of 21 aerodromes (METAR and SPECI): raw report, mean wind and gust in knots | every run |
+| `data/metar/days.csv` | Highest mean wind and gust of each aerodrome and UTC day, in knots | every run |
 | `data/episodes/` | Warning episodes, their versions and station values, see [Warning episodes and reports](#warning-episodes-and-reports) | every run |
 | `data/reports/` | Report of each complete month (JSON and CSV) | monthly |
 | `data/comparison/` | Warnings and the ICON forecast against the stations | daily |
@@ -379,7 +380,7 @@ After a change of the rules, run `python scripts/series.py rebuild` and commit `
 
 ### Historical series
 
-The page "Histórico" shows the old series of each station by year, month and day, only with
+The sheet of a station in the page "Estações" shows the old series of each station by year, month and day, only with
 values measured there. The files are in the branch [`history`](https://github.com/PedroMMGoncalves/pt-meteo-watch/tree/history),
 so that the archive runs do not have to read them:
 
@@ -471,9 +472,13 @@ not measured.
 
 `scripts/stats.py` makes `data/stats` from the series, for the pages
 [Statistics](https://pedrommgoncalves.github.io/pt-meteo-watch/episodios.html#estatisticas) and
-[Stations](https://pedrommgoncalves.github.io/pt-meteo-watch/episodios.html#estacoes): one table of
+[State of the stations](https://pedrommgoncalves.github.io/pt-meteo-watch/episodios.html#estado): one table of
 stations for each day, month and year, the same for each area and region, and the newest hour of
 each station. The header of the script describes the files and the rules.
+
+The page [Stations](https://pedrommgoncalves.github.io/pt-meteo-watch/episodios.html#estacoes) lists
+the stations of the three networks (IPMA, SNIRH and aerodromes) together, by place and by name. Each one
+opens a sheet with its whole record and the CSV files.
 
 - The value of an area is the mean of its stations, not of the territory.
 - An open day, month or year is marked as provisional. Means need the same days as in the series.

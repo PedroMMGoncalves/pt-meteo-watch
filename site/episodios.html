@@ -22,20 +22,18 @@
 </header>
 <noscript><p class="noscript">Esta página precisa de JavaScript. Os dados estão no <a href="https://github.com/PedroMMGoncalves/pt-meteo-watch/tree/main/data">arquivo</a>.</p></noscript>
 <nav aria-label="Arquivo">
-  <a href="#" data-view="list">Episódios</a>
-  <a href="#estatisticas" data-view="stats">Estatísticas</a>
-  <a href="#historico" data-view="history">Histórico</a>
-  <a href="#estacoes" data-view="stations">Estações</a>
-  <a href="#relatorio" data-view="report">Relatório mensal</a>
-  <a href="#evento" data-view="event">Relatório de evento</a>
-  <a href="#comparacao" data-view="compare">Comparação</a>
+  <a href="#" data-group="warnings">Avisos</a>
+  <a href="#estacoes" data-group="stations">Estações</a>
+  <a href="#estatisticas" data-group="stats">Estatísticas</a>
+  <a href="#evento" data-group="reports">Relatórios</a>
 </nav>
+<nav id="sub" aria-label="Neste tema" hidden></nav>
 <main id="view" aria-live="off"><h2 id="h-view" tabindex="-1">A ler o arquivo…</h2></main>
 <footer>
   <a class="logo" href="https://www.ipma.pt/"><img src="img/ipma.svg" alt="IPMA" width="116" height="26"></a>
   <div>
     <p><strong>Página independente e não oficial.</strong> Não a use para decisões de segurança. Avisos em vigor: <a href="https://www.ipma.pt/pt/otempo/prev-sam/">página do IPMA</a>.</p>
-    <p>Avisos e observações: Instituto Português do Mar e da Atmosfera (IPMA). O IPMA não documenta o controlo de qualidade das observações; os testes desta página estão em <a href="#estacoes">Estações</a>. Ondas e previsão: modelos ECMWF WAM e ICON, <a href="https://open-meteo.com/" lang="en">Weather data by Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.pt">CC BY 4.0</a>).</p>
+    <p>Avisos e observações: Instituto Português do Mar e da Atmosfera (IPMA). O IPMA não documenta o controlo de qualidade das observações; os testes desta página estão em <a href="#estado">Estado das estações</a>. Ondas e previsão: modelos ECMWF WAM e ICON, <a href="https://open-meteo.com/" lang="en">Weather data by Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.pt">CC BY 4.0</a>).</p>
     <p>Horas de Portugal continental (nos Açores, menos 1 h). <a href="https://github.com/PedroMMGoncalves/pt-meteo-watch#warning-episodes-and-reports">Como é feito e dados</a></p>
   </div>
 </footer>

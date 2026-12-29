@@ -31,6 +31,14 @@ export function parseReports(...files) {
   return new Map([...out].map(([k, v]) => [k, [...v.values()].sort((a, b) => a.t - b.t)]));
 }
 
+/** Highest values of each day, from scripts/metar.py, in km/h. */
+export function parseDays(text) {
+  const [head, ...lines] = text.trim().split("\n").map((l) => l.trim().split(","));
+  if (head.join() !== "date,station,wind_kt,gust_kt,gust_time,reports") throw new Error("Dias dos aeródromos com formato diferente");
+  const num = (v) => (v ? +v * KMH : null);
+  return lines.map(([date, station, wind, gust, at, reports]) => ({ date, station, wind: num(wind), gust: num(gust), gustAt: gust ? utc(`${date}T${at}`) : null, reports: +reports }));
+}
+
 /** Last report until t, at most `age` old, or null. */
 export const reportAt = (list, t, age = 1.5 * HOUR) => list?.findLast((r) => r.t <= t && t - r.t < age) ?? null;
 
@@ -43,7 +51,7 @@ const xOf = (t, now) => W - RIGHT - ((now - t) / (24 * HOUR)) * (W - LEFT - RIGH
 /** Mean wind as a line and each reported gust as a mark. The line stops where reports are missing. */
 export function chart(list, now) {
   const rows = list.filter((r) => r.t <= now && now - r.t < 24 * HOUR), winds = rows.filter((r) => r.wind !== null);
-  if (!winds.length) return '<p class="muted">Sem comunicados nas últimas 24 h.</p>';
+  if (!winds.length) return '<p class="muted">Sem comunicados com vento nestas 24 h.</p>';
   const top = Math.max(...rows.map((r) => Math.max(r.wind ?? 0, r.gust ?? 0))), step = [10, 20, 30, 50].find((v) => v * 4 >= top) ?? 100, max = Math.max(Math.ceil(top / step), 2) * step;
   const x = (t) => xOf(t, now), y = (v) => BASE - (v / max) * (BASE - TOP);
   let grid = "", path = "", last = -Infinity;
@@ -52,7 +60,7 @@ export function chart(list, now) {
   for (const r of winds) { path += `${r.t - last > 1.6 * HOUR ? "M" : "L"}${x(r.t).toFixed(1)} ${y(r.wind).toFixed(1)}`; last = r.t; }
   const gusts = rows.filter((r) => r.gust !== null).map((r) => `<circle cx="${x(r.t).toFixed(1)}" cy="${y(r.gust).toFixed(1)}" r="4" fill="#fff" stroke="#0B1216" stroke-width="1.5"/>`).join("");
   const best = highest(list, now), text = `Vento médio até ${fmt(Math.max(...winds.map((r) => r.wind)), 0)} km/h. ${best ? `Rajada mais alta: ${fmt(best.gust, 0)} km/h, ${dayClock(best.t)}` : "Nenhuma rajada comunicada"}`;
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Vento nas últimas 24 h, em km/h. ${text}">${grid}<path d="${path}" fill="none" stroke="#8FD3E8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>${gusts}<line class="hair" y1="${TOP}" y2="${BASE}" stroke="#fff" visibility="hidden"/></svg>
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Vento em 24 h, em km/h. ${text}">${grid}<path d="${path}" fill="none" stroke="#8FD3E8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>${gusts}<line class="hair" y1="${TOP}" y2="${BASE}" stroke="#fff" visibility="hidden"/></svg>
     <ul class="keys"><li><svg viewBox="0 0 24 12" aria-hidden="true"><path d="M1 6H23" stroke="#8FD3E8" stroke-width="2"/></svg>Vento médio</li><li><svg viewBox="0 0 24 12" aria-hidden="true"><circle cx="12" cy="6" r="4" fill="#fff"/></svg>Rajada comunicada</li></ul>
     <p class="readout muted" data-text="${esc(text)}">${text}</p>`;
 }
@@ -76,6 +84,7 @@ export function panel(id, list, now) {
     <p class="muted">Comunicados METAR, em geral de meia em meia hora. ${last ? `Último recebido: ${dayClock(last.t)}.` : ""}</p>
     ${last ? `<dl><div><dt>Vento médio</dt><dd>${last.wind === null ? "–" : `${fmt(last.wind, 0)} km/h`}</dd></div><div><dt>Rajada</dt><dd>${last.gust === null ? "Não comunicada" : `${fmt(last.gust, 0)} km/h`}</dd></div></dl>${chart(list, now)}
     <details><summary>Ver em tabela</summary><table><thead><tr><th scope="col">Hora</th><th scope="col">Médio, km/h</th><th scope="col">Rajada, km/h</th></tr></thead><tbody>${list.filter((r) => r.t <= now && now - r.t < 24 * HOUR).reverse().map((r) => `<tr><th scope="row">${dayClock(r.t)}</th><td>${fmt(r.wind, 0)}</td><td>${fmt(r.gust, 0)}</td></tr>`).join("")}</tbody></table></details>` : "<p>Sem comunicados de hoje nem de ontem no arquivo.</p>"}
+    <p><a href="episodios.html#estacao=${id}">Todos os dias deste aeródromo</a></p>
     <p class="muted">Sem rajada comunicada não quer dizer sem vento: só é dita quando se destaca do vento médio. O arquivo recebe os comunicados com uma a várias horas de atraso. <a href="https://aviationweather.gov/">Fonte: NOAA, Aviation Weather Center</a></p>`;
 }
 

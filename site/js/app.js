@@ -685,7 +685,7 @@ function drawSilent(scale) {
       .bindTooltip(`${esc(s.name)}: ${st.since(s.last)}`).addTo(slot.dots);
   }
 }
-const silentLegend = () => (state.silent.length ? `<small><a href="episodios.html#estacoes">${state.silent.length} estações do IPMA sem dados</a></small>` : "");
+const silentLegend = () => (state.silent.length ? `<small><a href="episodios.html#estado">${state.silent.length} estações do IPMA sem dados</a></small>` : "");
 
 // Gusts of aerodromes and rain of 7 and 30 days (files of the archive), and stations of Spain.
 // Each is read only after it is chosen.

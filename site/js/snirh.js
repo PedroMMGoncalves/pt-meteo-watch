@@ -42,7 +42,7 @@ export function panel(s) {
   return `<header><h2>${esc(s.name)}</h2><button type="button" class="link" data-close>Voltar às estações</button></header>
     <p class="muted">Estação do SNIRH, com valores de ${s.from} a ${s.to}</p>
     ${has.length ? `<ul>${has.map((k) => `<li>${VALUE[k](s).replace(/^./, (c) => c.toUpperCase())}</li>`).join("")}</ul>` : "<p>Sem valores nos últimos 30 dias.</p>"}
-    <p><a href="episodios.html#historico=${s.id}">Ver o histórico desta estação</a></p>
+    <p><a href="episodios.html#historico=${s.id}">Todo o registo desta estação</a></p>
     <p class="muted">Recebido uma vez por dia: não mostra o que se passa agora. Fonte: SNIRH, Agência Portuguesa do Ambiente.</p>`;
 }
 

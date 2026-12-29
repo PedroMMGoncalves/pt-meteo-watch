@@ -89,6 +89,21 @@ class Storing(unittest.TestCase):
         many = [report("METAR LPPT 291330Z 06006KT CAVOK")] * mt.ROWS_MAX
         self.assertTrue(any("cut" in p for p in mt.update(self.d, NOW, lambda url: json.dumps(many).encode())))
 
+    def test_days_have_the_highest_gust_and_never_a_zero_for_none(self):
+        line = lambda t, raw: mt.row(f"METAR {raw}", dt.datetime.fromisoformat(t), "awc")
+        mt.store(self.d, [line("2026-12-28T10:00", "LPPT 281000Z 18020G35KT CAVOK"), line("2026-12-28T11:00", "LPPT 281100Z 18025G48KT CAVOK"),
+                          line("2026-12-28T10:00", "LPFR 281000Z 18006KT CAVOK"), line("2026-12-29T10:00", "LPFR 291000Z 18007KT CAVOK")])
+        mt.summarise(self.d)
+        path = self.d / "metar" / "days.csv"
+        rows = {(r["date"], r["station"]): r for r in read_csv(path)}
+        self.assertEqual([rows["2026-12-28", "LPPT"][k] for k in ("wind_kt", "gust_kt", "gust_time", "reports")], ["25", "48", "11:00", "2"])
+        self.assertEqual([rows["2026-12-28", "LPFR"][k] for k in ("gust_kt", "gust_time")], ["", ""])
+        # A late report changes its own day, and an older day without news stays
+        mt.store(self.d, [line("2026-12-28T12:00", "LPPT 281200Z 18025G50KT CAVOK")])
+        mt.summarise(self.d)
+        rows = {(r["date"], r["station"]): r for r in read_csv(path)}
+        self.assertEqual((rows["2026-12-28", "LPPT"]["gust_kt"], rows["2026-12-29", "LPFR"]["wind_kt"], len(rows)), ("50", "7", 3))
+
     def test_the_page_has_the_same_aerodromes(self):
         page = (ROOT / "site/js/metar.js").read_text("utf-8")
         self.assertEqual(sorted(set(re.findall(r"\b(LP[A-Z]{2}): \[", page))), sorted(mt.STATIONS))
