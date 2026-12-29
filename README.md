@@ -9,6 +9,7 @@ Made by the workflow `history.yml`, once a day when new values of SNIRH arrive. 
 | `days/<id>.csv` | Days: rain (mm), temperature (°C), wind (m/s), humidity (%), radiation (MJ/m²), evaporation (mm) |
 | `months/<id>.csv` | Months and years, with the number of days measured |
 | `counts/<id>.csv` | Days of each year above or below fixed limits |
+| `years/<area>/<year>.csv` | SNIRH: a row for each station and variable, with a value for each day of the year (`-`: no value) |
 | `completed/<id>.csv` | Months with gaps estimated from other stations: 0 measured, 1 estimated |
 | `completed/methods.csv` | Formula and error of each completed series |
 | `drought/<id>.csv` | Standardized precipitation index (SPI) |
