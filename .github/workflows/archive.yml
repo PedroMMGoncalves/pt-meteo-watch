@@ -67,6 +67,20 @@ jobs:
         timeout-minutes: 1
         run: python3 scripts/keep.py fire
 
+      # Rain of the last 7 and 30 days for the map, made from the data above.
+      - name: Rain totals
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 1
+        run: python3 scripts/rain.py
+
+      # Reports of the aerodromes, for their gusts: one request in most runs.
+      - name: Aerodromes
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 1
+        run: python3 scripts/metar.py
+
       # Also after a failure: the log of failed runs is part of the archive.
       - name: Commit data
         if: ${{ !cancelled() }}
