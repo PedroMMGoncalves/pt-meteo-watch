@@ -149,15 +149,15 @@ export const has = (key) => Object.hasOwn(LAYERS, key);
 export const read = (key) => LAYERS[key].ready();
 export const occurrencesIn = (towns) => { const codes = new Set(towns.map((t) => t.code)); return byTown(data.open.list, data.towns).towns.filter(({ town }) => codes.has(town.code)).flatMap(({ list }) => list); };
 
-const TITLES = { espanha: "Avisos de Espanha (AEMET)", ardida: "Área ardida, últimos 12 meses", caudal: "Caudal dos rios, modelo", poeiras: "Poeiras e PM10, modelo", ocorrencias: "Ocorrências em aberto" };
+const TITLES = { espanha: "Avisos de Espanha (AEMET)", ardida: "Área ardida, últimos 12 meses", caudal: "Rios, caudal do modelo", poeiras: "Poeiras, modelo", ocorrencias: "Ocorrências em aberto" };
 export const INFO = {
   espanha: `<p><strong>Avisos de Espanha</strong></p><p>Avisos da agência espanhola AEMET para as zonas junto a Portugal, no momento escolhido na linha do tempo. O nível é o da AEMET e lê-se na densidade do tracejado e no texto.</p>
     <p class="muted">Os critérios da AEMET não são os do IPMA: o mesmo tempo pode ter níveis diferentes dos dois lados da fronteira. São lidos pelo arquivo cerca de uma vez por hora. Uma alteração recente pode ainda não aparecer.</p>`,
   ardida: `<p><strong>Área ardida</strong></p><p>Perímetros dos fogos dos últimos 12 meses, delimitados pelo EFFIS em imagens de satélite, em Portugal e junto à fronteira.</p>
     <p class="muted">Os fogos pequenos muitas vezes não são mapeados, e aqui só entram os de 10 ha ou mais. Os contornos foram simplificados. Não são os números oficiais, que são do ICNF, e não mostra fogos ativos. A linha do tempo não altera esta camada.</p>`,
-  caudal: `<p><strong>Caudal dos rios</strong></p><p>Estimativa do modelo GloFAS para seis pontos de grandes rios, comparada com o que o mesmo modelo dá para esse mês entre 1997 e 2020.</p>
+  caudal: `<p><strong>Rios (modelo)</strong></p><p>Estimativa do modelo GloFAS para seis pontos de grandes rios, comparada com o que o mesmo modelo dá para esse mês entre 1997 e 2020.</p>
     <p class="muted">Não é uma medição nem um aviso de cheia, e “acima do habitual” não quer dizer que haja cheia. Os pontos foram comparados com estações hidrométricas. O Sado ficou de fora, porque aí o modelo dá quase o triplo do medido. Para níveis medidos, veja o <a href="https://snirh.apambiente.pt/">SNIRH</a>.</p>`,
-  poeiras: `<p><strong>Poeiras e PM10</strong></p><p>PM10 são as partículas até 10 µm, de qualquer origem: poeiras do deserto, sal do mar, fumo ou tráfego. A outra opção mostra só as poeiras do deserto.</p>
+  poeiras: `<p><strong>Poeiras (modelo)</strong></p><p>PM10 são as partículas até 10 µm, de qualquer origem: poeiras do deserto, sal do mar, fumo ou tráfego. A outra opção mostra só as poeiras do deserto.</p>
     <p class="muted">São valores de cada hora de um modelo, que não vê as ruas nem as fontes locais. Não se comparam diretamente com o limite legal, que é para a média de 24 h. Para valores medidos, veja o <a href="https://qualar.apambiente.pt/">QualAr</a>.</p>`,
   ocorrencias: `<p><strong>Ocorrências em aberto</strong></p><p>Ocorrências da Proteção Civil (ANEPC) ainda em aberto no continente, só as de perigos naturais: cheias e inundações, movimentos de massa, queda de árvores ou estruturas e incêndios rurais.</p>
     <p class="muted">Um registo diz que houve um pedido de intervenção, não a gravidade. A causa nem sempre é o tempo: uma árvore pode cair por doença. Algumas ficam abertas durante meses. Só é pedido o concelho, sem morada nem local. O arquivo do projeto guarda quando cada uma abre e fecha. A linha do tempo não altera esta camada. Em emergência ligue 112.</p>`,

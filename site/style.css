@@ -130,7 +130,7 @@ aside{grid-area:side;display:flex;flex-direction:column;padding:0 1.25rem 0 1.12
 .pick:focus-within{outline:2px solid #fff;outline-offset:1px}
 .pick>span{position:absolute;left:.75rem;top:.4375rem;display:flex;align-items:center;gap:.4375rem;color:var(--muted);font-size:.75rem;line-height:1.125rem;white-space:nowrap;pointer-events:none}
 .pick>span::before{width:.9375rem;height:.9375rem}
-.pick select{width:100%;height:100%;padding:1.375rem 1.625rem .125rem .75rem!important;background-position-x:right .625rem;border:0;border-radius:inherit;background-color:transparent;font-size:.9375rem;font-weight:600;text-overflow:ellipsis;outline:0}
+.pick select{width:100%;height:100%;padding:1.375rem 1.625rem .125rem .75rem!important;background-position:right .625rem bottom .5rem;border:0;border-radius:inherit;background-color:transparent;font-size:.9375rem;font-weight:600;text-overflow:ellipsis;outline:0}
 .pick.on{border-color:var(--accent);background:var(--sel)}
 .pick.on>span{color:var(--link)}
 .tool{height:3.375rem;min-width:0;padding:0 .625rem;border:1px solid var(--line);border-radius:var(--r);background:var(--raised);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.1875rem;font-size:.8125rem;line-height:1.125rem;white-space:nowrap}

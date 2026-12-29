@@ -58,8 +58,8 @@
     <p id="mapstate" role="status" hidden></p>
     <div id="controls">
       <label class="pick sat"><span>Satélite</span><select id="layer"></select></label>
-      <label class="pick model"><span>Previsão</span><select id="forecast"><option value="">Nenhuma</option></select></label>
-      <label class="pick gauge"><span>Estações</span><select id="dots">
+      <label class="pick model"><span>Previsão (modelo)</span><select id="forecast"><option value="">Nenhuma</option></select></label>
+      <label class="pick gauge"><span>Medido nas estações</span><select id="dots">
         <option value="off">Nenhuma</option>
         <option value="temp">Temperatura</option>
         <option value="rain">Chuva 1 h</option>
@@ -68,9 +68,9 @@
         <option value="rain7">Chuva 7 dias</option>
         <option value="rain30">Chuva 30 dias</option>
         <option value="press">Pressão</option>
-        <option value="wind">Vento médio</option>
+        <option value="wind">Vento</option>
       </select></label>
-      <label class="pick hazard"><span>Outros perigos</span><select id="extra"><option value="">Nenhum</option></select></label>
+      <label class="pick hazard"><span>Outros dados</span><select id="extra"><option value="">Nenhum</option></select></label>
       <button type="button" class="tool radar" id="radar" aria-pressed="false">Radar</button>
       <button type="button" class="tool iso" id="isobars" aria-pressed="false">Isóbaras</button>
       <button type="button" class="tool front" id="fronts" aria-pressed="false">Frentes</button>
@@ -231,7 +231,7 @@
       <div><dt>Frentes</dt><dd>Análise do <a href="https://www.dwd.de/">Deutscher Wetterdienst</a> e cartas previstas da <a href="https://ocean.weather.gov/">NOAA, Ocean Prediction Center</a>, extraídas das cartas e redesenhadas.</dd></div>
       <div><dt>Aeródromos e nível do mar</dt><dd>Rajadas: comunicados METAR, <a href="https://aviationweather.gov/">NOAA, Aviation Weather Center</a>. Marégrafos: <a href="https://www.ioc-sealevelmonitoring.org/">IOC Sea Level Station Monitoring Facility</a>, sem controlo de qualidade.</dd></div>
       <div><dt>Espanha</dt><dd>Avisos: © AEMET, via <a href="https://meteoalarm.org/">MeteoAlarm</a> (CC BY 4.0), com as zonas simplificadas, derivadas de BDLJE CC BY, Instituto Geográfico Nacional de España. Estações: <a href="https://www.eumetnet.eu/">EUMETNET</a> (CC BY 4.0).</dd></div>
-      <div><dt>Outros perigos</dt><dd>Perigo de incêndio e sismos: IPMA. Zonas inundáveis: Agência Portuguesa do Ambiente. Ocorrências: Autoridade Nacional de Emergência e Proteção Civil (<a href="https://prociv.gov.pt/">ANEPC</a>). Áreas ardidas: <a href="https://forest-fire.emergency.copernicus.eu/">EFFIS</a>, Copernicus (CC BY 4.0), reduzidas e simplificadas. Caudais (GloFAS) e poeiras (CAMS): modelos do Copernicus, via Open-Meteo.</dd></div>
+      <div><dt>Outros dados</dt><dd>Perigo de incêndio e sismos: IPMA. Zonas inundáveis: Agência Portuguesa do Ambiente. Ocorrências: Autoridade Nacional de Emergência e Proteção Civil (<a href="https://prociv.gov.pt/">ANEPC</a>). Áreas ardidas: <a href="https://forest-fire.emergency.copernicus.eu/">EFFIS</a>, Copernicus (CC BY 4.0), reduzidas e simplificadas. Caudais (GloFAS) e poeiras (CAMS): modelos do Copernicus, via Open-Meteo.</dd></div>
       <div><dt>Limites do mapa</dt><dd>CAOP 2025, Direção-Geral do Território; na Madeira, a divisão entre costas e montanhas é aproximada. Outros países: Natural Earth. Placas tectónicas: <a href="https://doi.org/10.1029/2001GC000252">Bird (2003)</a>, dados de Hugo Ahlenius, Nordpil (<a href="https://github.com/fraxen/tectonicplates">ODC-BY</a>).</dd></div>
     </dl>
     <p>Os logótipos identificam a origem dos dados e não significam apoio a esta página. A marca Copernicus pertence à União Europeia.</p>
