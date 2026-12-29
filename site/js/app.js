@@ -507,7 +507,7 @@ function drawDots() {
       const radius = (slot.region === "n" ? 1.5 : slot.region === "p" ? Math.min(4.5, Math.max(2.5, slot.el.clientWidth / 350)) / k : inset ? 3.5 : small() ? 6 / k : 5) * k + (sel ? 3 : 0);
       L.circleMarker([s.lat, s.lon], { radius: value === null && !sel ? radius - 1.5 : radius,
         color: sel ? "#fff" : value === null ? "#8FA3AB" : "#0B1216", weight: sel ? 2.5 : inset || wide(slot.region) ? 0.75 : 1.5, interactive: !(inset && small()),
-        fillColor: m.colorOf(scale, value) ?? "#0B1216", fillOpacity: value === null ? 0.4 : 1, bubblingMouseEvents: false })
+        fillColor: m.colorOf(scale, value) ?? "#0B1216", fillOpacity: value === null ? 0.4 : 1, opacity: future && !sel ? 0.5 : 1, bubblingMouseEvents: false })
         .bindTooltip(`${esc(s.name)}: ${known === null ? "sem dados" : `${fmt(known)} ${scale.unit}, ${future ? "última observação, " : ""}${m.dayClock(r.t)}`}`)
         .on("click", () => openStation(s.id)).addTo(slot.dots);
     }
