@@ -92,6 +92,9 @@ export function groupWarnings(warnings, t) {
     .sort((a, b) => RANK[a.state] - RANK[b.state] || LEVELS[b.level] - LEVELS[a.level] || a.start - b.start);
 }
 
+/** Start of the next warning after t, or null. */
+export const nextStart = (warnings, t) => warnings.reduce((a, w) => (w.start > t && (a === null || w.start < a) ? w.start : a), null);
+
 /** Affected areas, one entry each: highest level first, then earliest start. The
  *  order does not depend on the time cursor, so lines do not jump while it moves. */
 export function areaRows(warnings) {

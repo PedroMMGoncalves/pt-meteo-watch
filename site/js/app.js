@@ -35,6 +35,7 @@ const state = {
   areas: null, playing: false, zone: "", nearAll: false,
   forecast: "", isobars: false, autoIsobars: false, fieldError: false,
   fronts: false, autoFronts: false, frontChart: null, frontError: false, grid: null, forecastRun: null, forecastError: false,
+  lines: null, minMag: 0,
   extra: "", extraError: false, fire: null, municipalities: null, quakes: null,
   towns: [], town: "", townData: null, townError: false,
   particles: !matchMedia("(prefers-reduced-motion:reduce)").matches,
@@ -66,6 +67,8 @@ function createMaps() {
     ["sat", "field", "isobars"].forEach((name, k) => { map.createPane(name).style.zIndex = 210 + k; });
     map.createPane("fire").style.zIndex = 210; // created after the satellite, so it is above it
     map.createPane("floods").style.zIndex = 213;
+    map.createPane("lines").style.zIndex = 211;
+    map.createPane("plates").style.zIndex = 214;
     const areas = L.geoJSON(state.areas, {
       onEachFeature: (f, layer) => layer.on("click", () => pickArea(i, f.properties.code)),
     });
@@ -112,21 +115,41 @@ function assignRegions() {
     s.map.setMaxBounds(null);
     fit(s);
     s.areas.addTo(s.map);
+    drawLines(s);
   });
+}
+
+/** Coasts and borders of the neighbours, so that Portugal is not alone on dark images. */
+const COUNTRIES = [["Espanha", 40.3, -4.2], ["Marrocos", 32.2, -6.3], ["França", 46.6, 2.3], ["Irlanda", 53.2, -8], ["Reino Unido", 52.6, -1.6], ["Argélia", 32.5, 2.5], ["Islândia", 64.9, -18.6], ["Itália", 42.9, 12.4], ["Alemanha", 51, 10.2]];
+function drawLines(slot) {
+  if (!state.lines) return;
+  slot.lines?.remove();
+  const main = slot === slots[0], style = { pane: "lines", interactive: false, color: "#DCE8EC" };
+  slot.lines = L.layerGroup([
+    L.polyline(state.lines.coast, { ...style, weight: main ? 1 : 0.7, opacity: 0.6 }),
+    L.polyline(state.lines.borders, { ...style, weight: main ? 1.2 : 0.7, opacity: 0.6, dashArray: "6 3 1.5 3" }),
+    ...(main ? COUNTRIES.map(([name, lat, lon]) => L.marker([lat, lon], { pane: "lines", interactive: false, keyboard: false, icon: L.divIcon({ className: "country", iconSize: [0, 0], html: `<span>${name}</span>` }) })) : []),
+  ]).addTo(slot.map);
 }
 
 function fit(slot) {
   if (!slot.region || !slot.el.clientWidth) return;
   const inset = slot !== slots[0];
   const k = unit();
-  const box = wide(slot.region) ? (small() ? -10 : $("region").offsetWidth + 4) : document.querySelector(".inset").offsetWidth;
+  // The land stays between the boxes on the left and the legends on the right, when there is room.
+  const left = wide(slot.region) ? (small() ? 10 : 20 * k) : small() ? 148 * k
+    : document.querySelector(".inset").offsetWidth + Math.max($("region").offsetWidth, 140 * k) + 36 * k;
+  const right = small() ? 8 : slot.region === "n" ? 10 : slot.el.clientWidth > 780 * k ? 296 * k : slot.region === "p" ? 40 * k : slot.el.clientWidth * 0.2;
   slot.map.setMinZoom(0);
   slot.map.fitBounds(FIT[slot.region], {
     animate: false,
-    paddingTopLeft: inset ? [4, (small() ? 30 : 38) * k] : [box + 20 * k, 10],
-    paddingBottomRight: inset ? [4, 4] : small() ? [8, 10] : [slot.region === "n" ? 10 : slot.region === "p" ? 40 * k : Math.min(210 * k, slot.el.clientWidth * 0.2), 10],
+    paddingTopLeft: inset ? [4, (small() ? 30 : 38) * k] : [left, wide(slot.region) && !small() ? 60 * k : 10],
+    paddingBottomRight: inset ? [4, 4] : [right, 10],
   });
   if (!inset) {
+    // On wide windows the image would end before the edge of the map: zoom in until it fills it.
+    const fill = slot.map.getBoundsZoom(sat.bounds(slot.region), true);
+    if (slot.map.getZoom() < fill) slot.map.setView(slot.map.getCenter(), fill, { animate: false });
     slot.map.setMinZoom(slot.map.getZoom());
     slot.map.setMaxZoom(slot.map.getZoom() + (wide(slot.region) ? 6 : 4));
     slot.map.setMaxBounds(sat.bounds(slot.region));
@@ -179,12 +202,13 @@ function drawAreas() {
       const { code } = layer.feature.properties;
       const s = m.summary(lists.get(code) ?? [], t);
       const sel = chosen.includes(code);
-      const on = s.state === "on", none = s.state === "none";
+      // Only what is in force at the chosen time has a colour. Later warnings are in the
+      // tooltip, on the timeline and behind the button of drawMapNow.
+      const on = s.state === "on", none = !on;
       layer.setStyle({
         color: sel ? "#fff" : none ? (calm ? COLOR.green : "#fff") : COLOR[s.level],
         weight: sel ? 3 : none ? 1 : on && s.level === "red" ? 3 : 2,
         opacity: sel || !none || calm ? 1 : 0.65,
-        dashArray: s.state === "future" && !sel ? "5 4" : null,
         fillColor: on ? COLOR[s.level] : "#fff",
         fillOpacity: state.extra === "incendio" && m.regionOf(code) === "c" ? 0 : on ? { yellow: 0.28, orange: 0.42, red: 0.62 }[s.level] : sel ? 0.14 : 0,
       });
@@ -192,7 +216,7 @@ function drawAreas() {
       // Names stay visible for the selection and appear on hover for the rest.
       const fixed = sel && !inset && [m.regionOf(code), "p"].includes(slot.region) && chosen.length <= 6;
       const text = fixed ? m.areaName(code).replace(/^(Açores|Madeira), /, "")
-        : `${m.areaName(code)}: ${!warnings ? "sem dados" : none ? "sem avisos" : `${m.LEVEL_NAME[s.level]}${on ? "" : ", por começar"}`}`;
+        : `${m.areaName(code)}: ${!warnings ? "sem dados" : on ? m.LEVEL_NAME[s.level] : s.state === "future" ? `sem aviso a esta hora, próximo ${m.LEVEL_NAME[s.level]} ${m.plainClock(m.nextStart(lists.get(code), t), now())}` : "sem avisos"}`;
       if (layer.tipKey !== text + fixed) {
         layer.tipKey = text + fixed;
         layer.unbindTooltip().bindTooltip(text, { permanent: fixed, sticky: !fixed, direction: fixed ? "center" : "auto", className: "name" });
@@ -206,7 +230,7 @@ function drawAreas() {
   const region = (r) => {
     if (!warnings) return { level: "", state: "", text: "sem dados" };
     const s = m.summary(warnings.filter((w) => wide(r) || m.regionOf(w.area) === r), t);
-    return { ...s, text: s.state === "on" ? m.LEVEL_NAME[s.level] : s.state === "future" ? "mais tarde" : "sem avisos" };
+    return { ...s, level: s.state === "future" ? "later" : s.level, text: s.state === "on" ? m.LEVEL_NAME[s.level] : s.state === "future" ? "mais tarde" : "sem avisos" };
   };
   document.querySelectorAll(".inset>button").forEach((b, i) => {
     const r = slots[i + 1].region, s = region(r);
@@ -214,11 +238,23 @@ function drawAreas() {
     b.setAttribute("aria-label", `Ampliar ${REGION[r]}, ${s.text}`);
     b.dataset.region = r;
   });
+  drawMapNow(warnings);
   $("region").innerHTML = Object.entries(REGION).map(([r, name]) => {
     if (r === "n") return `<button type="button" data-region="n" aria-pressed="${r === state.main}">${name}</button>`;
     const s = region(r);
     return `<button type="button" data-region="${r}" aria-pressed="${r === state.main}" aria-label="${name}, ${s.text}"><span class="dot ${s.level} ${s.state}"></span>${name}</button>`;
-  }).join("") + `<button type="button" class="enlarge" data-view="${wide(state.main) ? "c" : "p"}">${wide(state.main) ? "Ampliar continente" : "Ver Portugal inteiro"}</button>`;
+  }).join("") + `<button type="button" class="enlarge" data-view="${wide(state.main) ? "c" : "p"}">${wide(state.main) ? "Ampliar continente" : "Ver tudo"}</button>`;
+}
+
+/** What the colours on the map mean at the chosen time, with a step to the next warning. */
+function drawMapNow(warnings) {
+  const t = cursor(), el = $("mapnow"), live = state.t === null;
+  const active = warnings ? new Set(warnings.filter((w) => m.stateAt(w, t) === "on").map((w) => w.area)).size : 0;
+  const next = warnings && m.nextStart(warnings, t);
+  const html = `<strong>${live ? "Agora" : m.fullClock(t)}</strong><span>${!warnings ? "avisos indisponíveis" : active ? `${active} ${active === 1 ? "área" : "áreas"} com aviso em vigor` : "nenhum aviso em vigor"}</span>`
+    + (live ? "" : '<button type="button" data-goto="now">Voltar a agora</button>')
+    + (next ? `<button type="button" data-goto="${next}">${active || !live ? "Aviso seguinte" : "Próximo aviso"}: ${m.dayClock(next)}</button>` : "");
+  if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }
 }
 
 /** Show a region, or the whole country ("p"), on the main map. */
@@ -448,14 +484,12 @@ function drawDots() {
         .on("click", () => openStation(s.id)).addTo(slot.dots);
     }
   }
-  $("scale").hidden = !scale;
-  if (!scale) return;
+  if (!scale) { setLegend("scale", ""); return; }
   // Stations report with different delays: name the hour that most of them show.
   const count = new Map();
   for (const h of hours) count.set(h, (count.get(h) ?? 0) + 1);
   const hour = [...count].sort((x, y) => y[1] - x[1])[0]?.[0];
-  $("scale").innerHTML = `<p>${scale.name}, ${scale.unit}${hour ? ` (${m.clock(hour)})` : ": sem observações nessa hora"}</p>
-    <div>${scale.colors.map((c, i) => `<span style="--c:${c}">${i ? fmt(scale.from[i - 1]) : `&lt;${fmt(scale.from[0])}`}</span>`).join("")}</div>`;
+  setLegend("scale", `${scale.name}, ${scale.unit}`, `${ramp(scale.colors.map((c, i) => [c, i ? fmt(scale.from[i - 1]) : `&lt;${fmt(scale.from[0])}`]))}<small>Estações, ${hour ? `às ${m.clock(hour)}` : "sem observações nessa hora"}</small>`);
 }
 
 const EXTREMES = { rain: ["Mais chuva", "mm"], hot: ["Mais calor", "°C"], cold: ["Mais frio", "°C"], wind: ["Mais vento médio", "km/h"] };
@@ -539,6 +573,7 @@ function drawForecast() {
     if (!s.el.clientWidth) continue;
     if (state.forecast === "rain") putMap(s, "rain", fc.rainUrl(s.region, t), "rainmap"); else dropLayer(s, "rain");
   }
+  main.el.classList.toggle("busy", state.isobars); // no names of countries under the values of the isobars
   if (state.isobars) putMap(main, "isobars", fc.pressureUrl(main.region, t), "isobarmap"); else dropLayer(main, "isobars");
   // Values are asked for the main map only, to stay within the limits of the sources.
   const wind = state.forecast === "wind" || state.forecast === "gusts" ? dwdField("wind", t) : null;
@@ -579,7 +614,7 @@ function drawCentres() {
 }
 
 function drawFronts() {
-  const [main] = slots, el = $("frontscale"), chart = state.frontChart, t = cursor();
+  const [main] = slots, chart = state.frontChart, t = cursor();
   const on = state.fronts && chart && fr.covers(chart.t, t, now());
   if (!on) dropLayer(main, "fronts");
   else if (main.layers.fronts?.chart !== chart) {
@@ -589,12 +624,10 @@ function drawFronts() {
     fr.paintFronts(canvas, chart.mask, main.region);
     main.layers.fronts = { chart, overlay: L.svgOverlay(canvas, sat.bounds(main.region), { className: "fronts", pane: "isobars" }).addTo(main.map) };
   }
-  el.hidden = !state.fronts;
-  const text = on ? `análise de ${m.dayClock(chart.t)}` : !chart ? (state.frontError ? "carta indisponível, nova tentativa em breve" : "a carregar a carta…")
-    : t > now() + 60e3 ? "só há análise, não previsão" : "sem análise para esta hora";
-  const html = !state.fronts ? "" : `<p><strong>Frentes</strong>: ${text}</p>${on ? `<p class="kinds">${Object.values(fr.FRONTS).map(([name, c]) => `<span style="--c:${c}">${name}</span>`).join("")}</p>` : ""}
-    <small>Com base na carta do <a href="https://www.dwd.de/">Deutscher Wetterdienst</a></small>`;
-  if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }
+  const text = on ? `Análise de ${m.dayClock(chart.t)}` : !chart ? (state.frontError ? "Carta indisponível, nova tentativa em breve" : "A carregar a carta…")
+    : t > now() + 60e3 ? "Só há análise, não previsão" : "Sem análise para esta hora";
+  setLegend("frontscale", state.fronts ? "Frentes" : "", `${on ? `<p class="kinds">${Object.values(fr.FRONTS).map(([name, c]) => `<span style="--c:${c}">${name}</span>`).join("")}</p>` : ""}<small>${text}</small>
+    <small>Com base na carta do <a href="https://www.dwd.de/">Deutscher Wetterdienst</a></small>`);
 }
 
 async function loadFronts() {
@@ -607,23 +640,19 @@ async function loadFronts() {
 }
 
 function drawForecastScale() {
-  const el = $("fscale"), key = state.forecast || (state.isobars ? "pressure" : ""), layer = fc.LAYERS[state.forecast];
-  el.hidden = !key;
-  if (!key) { el.dataset.html = el.innerHTML = ""; return; }
+  const key = state.forecast || (state.isobars ? "pressure" : ""), layer = fc.LAYERS[state.forecast];
+  if (!key) { setLegend("fscale", ""); return; }
   const t = cursor(), rain = key === "rain", end = fc.mapTime(t);
   const time = rain ? `${m.dayClock(end - 3 * m.HOUR)} às ${m.clock(end)}` : key === "pressure" || key === "wind" ? m.dayClock(fc.pressureTime(t)) : m.dayClock(Math.round(t / m.HOUR) * m.HOUR);
   const failed = state.forecastError || state.fieldError || Object.values(slots[0].layers).some((x) => x.failed);
   const status = failed ? "Previsão em falta, nova tentativa em breve" : (layer?.source === "dwd" ? !fc.readyField("wind", state.main, t) : layer?.kind === "grid" && !state.grid) ? "A carregar a previsão…" : "";
   const run = state.forecastRun?.key === key ? `, cálculo de ${m.dayClock(state.forecastRun.t)}` : "";
   const source = !layer || rain || key === "wind" ? '<a href="https://www.dwd.de/">Fonte: Deutscher Wetterdienst</a>' : '<a href="https://open-meteo.com/" lang="en">Weather data by Open-Meteo.com</a>';
-  const colors = layer ? layer.colors.map((c, i) => (c ? `<span style="--c:${c}">${i ? fmt(layer.from[i - 1]) : `&lt;${fmt(layer.from[0])}`}</span>` : "")).join("") : "";
-  const html = `<p><strong>Previsão</strong>: ${layer ? `${layer.name.toLowerCase()}, ${layer.unit}` : "pressão, hPa"}</p>${colors ? `<div>${colors}</div>` : ""}
-    <small>${status || time}</small><small>Modelo ${fc.modelOf(key, state.main)}${run}. Não é do IPMA</small><small>${source}</small>${
-    layer?.unit === "km/h" ? `<button type="button" class="link" id="particles">${state.particles ? "Parar partículas" : "Mover partículas"}</button>` : ""}`;
-  if (el.dataset.html === html) return; // keeps the focus on its button
+  const colors = layer ? ramp(layer.colors.flatMap((c, i) => (c ? [[c, i ? fmt(layer.from[i - 1]) : `&lt;${fmt(layer.from[0])}`]] : []))) : "";
   const focus = document.activeElement?.id === "particles";
-  el.dataset.html = html;
-  el.innerHTML = html;
+  setLegend("fscale", `Previsão: ${layer ? `${layer.name.toLowerCase()}, ${layer.unit}` : "pressão, hPa"}`, `${colors}
+    <small>${status || time}</small><small>Modelo ${fc.modelOf(key, state.main)}${run}. Não é do IPMA</small><small>${source}</small>${
+    layer?.unit === "km/h" ? `<button type="button" class="link" id="particles">${state.particles ? "Parar partículas" : "Mover partículas"}</button>` : ""}`);
   if (focus) $("particles")?.focus();
 }
 
@@ -646,6 +675,7 @@ async function loadForecast() {
   if (state.gridKey !== `${state.main} ${layer?.set}`) state.grid = null;
   $("isobars").setAttribute("aria-pressed", String(state.isobars));
   $("forecast").value = state.forecast;
+  drawFields();
   if (!state.playing) playLabel();
   drawForecast();
   drawInfo();
@@ -666,8 +696,8 @@ async function loadForecast() {
 const EXTRA_INFO = {
   incendio: `<p><strong>Perigo de incêndio rural</strong></p><p>Classe do IPMA para cada concelho do continente, para o dia do momento escolhido na linha do tempo.</p>
     <p class="muted">As cores são diferentes das oficiais para não se confundirem com as dos avisos. Os contornos dos distritos continuam a mostrar os avisos.</p>`,
-  sismos: `<p><strong>Sismos</strong></p><p>Registados pelo IPMA nos últimos 7 dias, mais os sentidos pela população nos últimos 30. O tamanho do círculo cresce com a magnitude.</p>
-    <p class="muted">Os dados mais recentes são automáticos e podem ser revistos. A linha do tempo não altera esta camada.</p>`,
+  sismos: `<p><strong>Sismos</strong></p><p>Registados pelo IPMA nos últimos 7 dias, mais os sentidos pela população nos últimos 30. O tamanho do círculo cresce com a magnitude e a cor é mais viva nos mais recentes.</p><p>As linhas são os limites entre placas tectónicas. A oeste, a dorsal médio-atlântica separa a placa norte-americana das outras duas. Dos Açores a Gibraltar passa o limite entre a euroasiática e a africana.</p>
+    <p class="muted">Entre o Golfo de Cádis e Gibraltar o limite não é uma linha única, mas uma faixa larga de deformação. Os dados mais recentes são automáticos e podem ser revistos. A linha do tempo não altera esta camada.</p>`,
   inundacao: `<p><strong>Zonas inundáveis</strong></p><p>Áreas cartografadas pela APA para uma cheia com período de retorno de 100 anos, ou seja, com 1 % de probabilidade em cada ano.</p>
     <p class="muted">Não é uma previsão nem mostra cheias em curso. Só foram cartografadas algumas zonas críticas: uma zona sem cor também pode inundar. No continente é o 2.º ciclo da Diretiva das Inundações, na Madeira o 1.º. Não há dados aqui para os Açores.</p>`,
 };
@@ -677,6 +707,7 @@ const onMainland = (slot) => wide(slot.region) || slot.region === "c";
 async function loadExtra() {
   const key = state.extra;
   $("extra").value = key;
+  drawFields();
   state.extraError = false;
   drawExtra(); drawAreas(); drawInfo();
   try {
@@ -711,16 +742,24 @@ function drawFireHere() {
   el.textContent = v ? `${state.towns.find((t) => t.code === code)?.name ?? code}: ${ex.FIRE[v - 1][0].toLowerCase()}` : "Passe ou toque num concelho para ver a classe";
 }
 
+const PLATES = [["Placa Euroasiática", 40.9, -17.5], ["Placa Africana", 34.4, -20.5], ["Placa Norte-americana", 38.2, -32.7]];
+function plateLayer(names) {
+  const lines = state.lines.plates.flatMap((p) => p.lines), style = { pane: "plates", interactive: false };
+  return L.layerGroup([L.polyline(lines, { ...style, color: "#0B1216", weight: 5, opacity: 0.6 }), L.polyline(lines, { ...style, color: "#EBDDC5", weight: 2 }),
+    ...(names ? PLATES.map(([name, lat, lon]) => L.marker([lat, lon], { ...style, keyboard: false, icon: L.divIcon({ className: "country plate", iconSize: [0, 0], html: `<span>${name}</span>` }) })) : [])]);
+}
+
 function drawQuakes() {
-  const list = state.extra === "sismos" && state.quakes ? ex.recentQuakes(state.quakes, now()) : [];
+  const list = state.extra === "sismos" && state.quakes ? ex.recentQuakes(state.quakes, now(), state.minMag).reverse() : []; // small ones on top
   for (const slot of slots) {
+    if (state.extra === "sismos" && state.lines) { slot.plates ??= plateLayer(slot === slots[0]); slot.plates.addTo(slot.map); } else slot.plates?.remove();
     slot.quakes ??= L.layerGroup().addTo(slot.map);
     slot.quakes.clearLayers();
     if (!slot.region) continue;
     const extent = L.latLngBounds(sat.bounds(slot.region));
     for (const q of list) {
       if (!extent.contains([q.lat, q.lon])) continue;
-      L.circleMarker([q.lat, q.lon], { radius: ex.quakeRadius(q.mag) * (slot === slots[0] ? 1 : 0.7) * unit(), color: "#FFC2EC", weight: 1.5, fillColor: "#FF8ADB", fillOpacity: q.felt ? 0.9 : 0.12, bubblingMouseEvents: true })
+      L.circleMarker([q.lat, q.lon], { radius: ex.quakeRadius(q.mag) * (slot === slots[0] ? 1 : 0.7) * unit(), color: q.felt ? "#fff" : "#C8FFEC", weight: q.felt ? 2.5 : 0.75, fillColor: ex.quakeColor(q, now()), fillOpacity: q.felt ? 0.85 : 0.55, bubblingMouseEvents: true })
         .bindTooltip(`${quakeText(q)}${q.depth === null ? "" : `<br>Profundidade: ${fmt(q.depth, 0)} km`}${q.felt ? `<br>Sentido${q.degree ? `, intensidade ${esc(q.degree)}` : ""}${q.place ? `, ${esc(q.place)}` : ""}` : ""}`).addTo(slot.quakes);
     }
   }
@@ -757,27 +796,58 @@ function drawFloods() {
   drawExtraScale();
 }
 
+/** Write one legend. It keeps the open or closed state that the person chose. */
+function setLegend(id, title, body = "") {
+  const el = $(id), html = title + body;
+  el.hidden = !title;
+  if (el.dataset.html !== html) {
+    el.dataset.html = html;
+    el.querySelector("summary").innerHTML = title;
+    el.querySelector(".body").innerHTML = body;
+  }
+  $("legends").hidden = [...document.querySelectorAll(".scalebox")].every((x) => x.hidden);
+}
+const ramp = (list, kind = "") => `<div class="ramp ${kind}">${list.map(([c, text]) => `<span style="--c:${c}">${text}</span>`).join("")}</div>`;
+const LEGENDS = ["extrascale", "frontscale", "fscale", "scale"];
+function saveLegends() {
+  const closed = LEGENDS.filter((id) => !$(id).open);
+  if ($("legends").classList.contains("closed")) closed.push("all");
+  try { localStorage.setItem("legends", closed.join()); } catch { /* kept for this visit only */ }
+}
+function foldLegends(closed) {
+  $("legends").classList.toggle("closed", closed);
+  $("legendtoggle").setAttribute("aria-expanded", String(!closed));
+  $("legendtoggle").textContent = closed ? "Mostrar legendas" : "Ocultar legendas";
+}
+
+/** Circles of the map, at their real size, for the magnitudes of the scale. */
+function quakeSizes() {
+  const k = unit(), mags = [1, 2, 3, 4, 5, 6], h = 54, width = 278;
+  return `<svg class="sizes" viewBox="0 0 ${width} 72" style="width:${width * k}px" role="img" aria-label="Tamanho dos círculos para as magnitudes 1 a 6">${mags.map((v, i) => {
+    const r = ex.quakeRadius(v), x = [8, 42, 80, 123, 174, 234][i];
+    return `<circle cx="${x}" cy="${h - r}" r="${r.toFixed(1)}" fill="#2BB58C" fill-opacity=".55" stroke="#C8FFEC"/><text x="${x}" y="69" text-anchor="middle">${v}</text>`; }).join("")}</svg>`;
+}
+
 function drawExtraScale() {
-  const el = $("extrascale"), key = state.extra;
-  el.hidden = !key;
-  const failed = state.extraError ? "<small>Dados em falta, nova tentativa em breve</small>" : "";
-  let html = "";
+  const key = state.extra, failed = state.extraError ? "<small>Dados em falta, nova tentativa em breve</small>" : "";
+  if (!key) { setLegend("extrascale", ""); return; }
   if (key === "incendio") {
     const day = ex.fireAt(state.fire, cursor()), l = m.local(cursor());
-    html = `<p><strong>Perigo de incêndio rural</strong>: ${l.week} ${l.day}</p>${failed || (!state.fire ? "<small>A carregar…</small>" : !day ? "<small>Sem previsão para este dia</small>"
-      : `<p class="kinds">${ex.FIRE.map(([name, c]) => `<span style="--c:${c}">${name}</span>`).join("")}</p><small id="firehere">Passe ou toque num concelho para ver a classe</small>`)}<small>Fonte: IPMA. Só continente, cores não oficiais</small>`;
+    setLegend("extrascale", `Perigo de incêndio rural, ${l.week} ${l.day}`, (failed || (!state.fire ? "<small>A carregar…</small>" : !day ? "<small>Sem previsão para este dia</small>"
+      : `${ramp(ex.FIRE.map(([name, c]) => [c, name]), "words")}<small id="firehere">Passe ou toque num concelho para ver a classe</small>`)) + "<small>Fonte: IPMA. Só continente, cores não oficiais</small>");
   } else if (key === "sismos") {
-    const extent = L.latLngBounds(sat.bounds(state.main)), list = ex.recentQuakes(state.quakes ?? [], now()).filter((q) => extent.contains([q.lat, q.lon]));
+    const extent = L.latLngBounds(sat.bounds(state.main)), list = ex.recentQuakes(state.quakes ?? [], now(), state.minMag).filter((q) => extent.contains([q.lat, q.lon]));
     const week = list.filter((q) => now() - q.t < 168 * m.HOUR), top = week.at(-1), felt = list.filter((q) => q.felt).sort((a, b) => b.t - a.t)[0];
-    html = `<p><strong>Sismos</strong>: últimos 7 dias</p>${state.quakes ? `<small>${week.length} nesta vista${top?.mag != null ? `, o maior de magnitude ${fmt(top.mag)}` : ""}</small>
-      <small>Cheio: sentido pela população (30 dias)</small>${felt ? `<small>Último sentido: ${quakeText(felt).replace(/<[^>]+>/g, "")}</small>` : "<small>Nenhum sentido nesta vista em 30 dias</small>"}` : failed ? "" : "<small>A carregar…</small>"}${failed}<small>Fonte: IPMA</small>`;
+    setLegend("extrascale", "Sismos, últimos 7 dias", `${state.quakes ? `<div class="chips" role="group" aria-label="Magnitude mínima">${[0, 2, 3].map((v) => `<button type="button" data-mag="${v}" aria-pressed="${v === state.minMag}">${v ? `M ≥ ${v}` : "Todos"}</button>`).join("")}</div>
+      <small>${week.length} nesta vista${top?.mag != null ? `, o maior de magnitude ${fmt(top.mag)}` : ""}</small>
+      <small class="head">Magnitude</small>${quakeSizes()}<small class="head">Há menos de</small>${ramp(ex.QUAKE_AGE.map(([, c, text]) => [c, text]))}
+      <small class="ring">Contorno branco: sentido pela população, até 30 dias</small>
+      <small>${felt ? `Último sentido: ${quakeText(felt).replace(/<[^>]+>/g, "")}` : "Nenhum sentido nesta vista em 30 dias"}</small>` : failed ? "" : "<small>A carregar…</small>"}${failed}
+      <small class="plate">Limite de placas tectónicas, posição aproximada</small><small>Fontes: IPMA; Bird (2003)</small>`);
   } else if (key === "inundacao") {
-    html = `<p class="kinds"><span style="--c:#FF6FD8">Zonas inundáveis, cheia de 100 anos</span></p><small>${state.main === "a" ? "Sem dados para os Açores" : failed ? "" : state.floodsLeft > 0 ? "A carregar…" : "Aproxime o mapa para ver o detalhe"}</small>${failed}
-      <small>Não é uma previsão. Fonte: Agência Portuguesa do Ambiente</small>`;
+    setLegend("extrascale", "Zonas inundáveis", `<p class="kinds"><span style="--c:#FF6FD8">Cheia com período de retorno de 100 anos</span></p><small>${state.main === "a" ? "Sem dados para os Açores" : failed ? "" : state.floodsLeft > 0 ? "A carregar…" : "Aproxime o mapa para ver o detalhe"}</small>${failed}
+      <small>Não é uma previsão. Fonte: Agência Portuguesa do Ambiente</small>`);
   }
-  if (el.dataset.html === html) return;
-  el.dataset.html = html;
-  el.innerHTML = html;
   drawFireHere();
 }
 
@@ -1079,14 +1149,25 @@ function openLink() {
   if (link.expired) notice("A hora desta ligação já não está disponível. A página mostra o momento atual.");
 }
 
+/** Selectors that have something on the map are highlighted. */
+function drawFields() {
+  for (const el of document.querySelectorAll(".pick")) el.classList.toggle("on", !["", "off"].includes(el.querySelector("select").value));
+}
+
 function listen() {
   $("layer").innerHTML = Object.entries(sat.PRODUCTS).map(([k, p]) => `<option value="${k}">${p.name}</option>`).join("");
-  $("forecast").insertAdjacentHTML("beforeend", Object.entries(fc.LAYERS).map(([k, l]) => `<option value="${k}">Previsão: ${l.short ?? l.name.toLowerCase()}</option>`).join(""));
+  $("forecast").insertAdjacentHTML("beforeend", Object.entries(fc.LAYERS).map(([k, l]) => `<option value="${k}">${m.typeName(l.short ?? l.name)}</option>`).join(""));
   $("forecast").onchange = (e) => { stop(); state.forecast = e.target.value; loadForecast(); };
   $("extra").insertAdjacentHTML("beforeend", Object.entries(ex.EXTRAS).map(([k, name]) => `<option value="${k}">${name}</option>`).join(""));
   $("extra").onchange = (e) => { state.extra = e.target.value; loadExtra(); };
   try { state.town = localStorage.getItem("town") ?? ""; } catch { /* storage blocked */ }
   $("town").onchange = (e) => setTown(e.target.value);
+  document.addEventListener("change", drawFields);
+  let saved = "";
+  try { saved = localStorage.getItem("legends") ?? ""; } catch { /* storage blocked */ }
+  for (const id of LEGENDS) { $(id).open = !saved.split(",").includes(id); $(id).addEventListener("toggle", saveLegends); }
+  foldLegends(saved.split(",").includes("all"));
+  $("legendtoggle").onclick = () => { foldLegends(!$("legends").classList.contains("closed")); saveLegends(); };
   $("isobars").onclick = () => { stop(); state.isobars = !state.isobars; state.autoIsobars = false; loadForecast(); };
   $("fronts").onclick = () => { state.fronts = !state.fronts; state.autoFronts = false; loadFronts(); drawInfo(); };
   $("layer").onchange = (e) => { stop(); if (isPast()) state.t = null; state.product = e.target.value; playLabel(); state.latest = null; state.imageError = false; drawInfo(); drawDots(); render(); loadImage(); };
@@ -1112,6 +1193,8 @@ function listen() {
     const b = e.target.closest("button");
     if (!b) return;
     if (b.dataset.region) showRegion(b.dataset.region);
+    if (b.dataset.goto) { stop(); setTime(b.dataset.goto === "now" ? null : +b.dataset.goto); }
+    if (b.dataset.mag) { state.minMag = +b.dataset.mag; drawQuakes(); drawExtraScale(); document.querySelector(`[data-mag="${state.minMag}"]`)?.focus(); }
     if (b.dataset.view) { showRegion(b.dataset.view); document.querySelector("[data-view]").focus({ preventScroll: true }); }
     if (b.dataset.area) select({ area: b.dataset.area });
     if (b.dataset.group) select({ group: b.dataset.group });
@@ -1139,7 +1222,9 @@ state.areas = await (await sat.get("data/areas.json")).json();
 createMaps();
 particles.move(state.particles);
 render();
+drawFields();
 refresh();
+ex.loadLines().then((lines) => { state.lines = lines; slots.forEach(drawLines); drawQuakes(); }).catch(console.error);
 try {
   state.towns = await tw.loadTowns();
   $("town").insertAdjacentHTML("beforeend", tw.townOptions(state.towns));

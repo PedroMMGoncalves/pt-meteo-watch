@@ -89,6 +89,13 @@ comes from `data/warnings`.
 - Fire risk: IPMA's daily class for the 278 mainland municipalities. The colours are not
   the official ones, which would be confused with the warnings.
 - Earthquakes: IPMA, last 7 days, and those felt by the population in the last 30 days.
+  Each unit of magnitude makes the circle 1.5 times wider, and the colour shows the age.
+  Plate boundaries are from PB2002 (Bird, 2003). Between the Gulf of Cadiz and Gibraltar
+  the real boundary is a wide zone of deformation, not a line.
+- Coasts and borders of other countries: Natural Earth, built with the plate boundaries by
+  `scripts/build_lines.py`.
+- The map colours only the warnings in force at the chosen time. Later ones are on the
+  timeline, and a button on the map moves the time to the next one.
 - Flood zones: areas flooded with a return period of 100 years, mapped by Agência
   Portuguesa do Ambiente under the Floods Directive (mainland 2nd cycle, Madeira 1st cycle,
   nothing for the Azores). Only selected critical zones are mapped. It is not a forecast.
@@ -131,7 +138,9 @@ python -m http.server -d site   # dashboard at http://localhost:8000
 Warnings and observations: Instituto Português do Mar e da Atmosfera (IPMA),
 <https://api.ipma.pt>, under IPMA's terms of use. Satellite: contains modified
 EUMETSAT Meteosat data and Copernicus Sentinel data. Flood zones: Agência Portuguesa
-do Ambiente. Administrative limits: CAOP 2025, Direção-Geral do Território. Forecast: Deutscher Wetterdienst
+do Ambiente. Administrative limits: CAOP 2025, Direção-Geral do Território.
+Other countries: Natural Earth (public domain). Plate boundaries: Bird (2003),
+doi:10.1029/2001GC000252, data by Hugo Ahlenius, Nordpil (ODC-BY 1.0). Forecast: Deutscher Wetterdienst
 and [Open-Meteo.com](https://open-meteo.com/), CC BY 4.0. Open-Meteo's free service is
 for non-commercial use. The MIT licence covers the
 code only, not the data.

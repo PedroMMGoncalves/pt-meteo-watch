@@ -6,7 +6,7 @@ globalThis.window = { innerWidth: 1440 };
 globalThis.devicePixelRatio = 1;
 const ex = await import("../site/js/extra.js");
 const tw = await import("../site/js/town.js");
-const { AREAS, areaAt, fromLink, HOUR, toLink } = await import("../site/js/model.js");
+const { AREAS, areaAt, nextStart, fromLink, HOUR, toLink } = await import("../site/js/model.js");
 
 const T = Date.parse("2026-12-29T12:00:00Z");
 const times = Array.from({ length: 82 }, (_, i) => T + (i - 3) * HOUR);
@@ -82,6 +82,23 @@ test("earthquakes: unknown magnitudes are kept, old ones only when felt", () => 
   assert.throws(() => ex.parseQuakes({}));
 });
 
+test("earthquakes: size grows with magnitude, colour fades with age, and the filter keeps felt ones", () => {
+  assert.ok([1, 2, 3, 4, 5, 6].every((v) => ex.quakeRadius(v + 1) / ex.quakeRadius(v) > 1.45));
+  assert.equal(ex.quakeRadius(null), ex.quakeRadius(0));
+  const q = (hours, mag, felt) => ({ t: T - hours * HOUR, mag, felt });
+  assert.equal(new Set([1, 30, 100, 400].map((h) => ex.quakeColor(q(h), T))).size, 4);
+  assert.deepEqual(ex.recentQuakes([q(5, 1.4), q(5, 3.1), q(5, null), q(300, 2, true)], T, 3).map((x) => x.mag), [2, 3.1]);
+});
+
+test("neighbours and plate boundaries cover the maps, without Portugal", () => {
+  const lines = JSON.parse(fs.readFileSync(new URL("../site/data/lines.json", import.meta.url), "utf8"));
+  const near = (list, lat, lon, d) => list.flat().some(([a, b]) => Math.hypot(a - lat, b - lon) < d);
+  assert.ok(near(lines.coast, 43.4, -8.4, 0.3), "Galicia");
+  assert.ok(near(lines.coast, 36.1, -5.4, 0.3), "Gibraltar");
+  assert.ok(!near(lines.coast, 39.36, -9.4, 0.1), "Peniche comes from CAOP");
+  assert.ok(near(lines.plates.flatMap((p) => p.lines), 39.4, -29.8, 1), "Azores triple junction");
+});
+
 test("flood zones ask only for the 100-year flood", () => {
   const q = new URL(ex.floodUrl(ex.FLOODS[0], [1.4, 2, 3, 4], [800.4, 600])).searchParams;
   assert.equal(q.get("layerDefs"), `{"1":"pretorno='T0100'"}`);
@@ -93,4 +110,11 @@ test("a link keeps the municipality and the extra layer", () => {
   const back = fromLink(link, { ir: 1 }, T, {}, ex.EXTRAS);
   assert.deepEqual([back.extra, back.town], ["sismos", "1105"]);
   assert.deepEqual(fromLink("camada=x&concelho=<b>", {}, T, {}, ex.EXTRAS), {});
+});
+
+test("the next warning is the first that starts after the chosen time", () => {
+  const list = [{ start: T + 5 * HOUR }, { start: T + 2 * HOUR }, { start: T - HOUR }];
+  assert.equal(nextStart(list, T), T + 2 * HOUR);
+  assert.equal(nextStart(list, T + 2 * HOUR), T + 5 * HOUR);
+  assert.equal(nextStart(list, T + 9 * HOUR), null);
 });

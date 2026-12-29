@@ -14,6 +14,7 @@
 <body>
 <a class="skip" href="#h-warnings">Saltar para os avisos</a>
 <header>
+  <img class="mark" src="img/icon.svg" alt="" width="30" height="30">
   <h1>Avisos, satélite e previsão</h1>
   <span class="tag">Página não oficial</span>
   <span id="read" class="muted"></span>
@@ -43,29 +44,32 @@
       <div class="inset"><div class="insetmap"></div><button type="button"></button></div>
     </div>
     <div id="region" role="group" aria-label="Região no mapa"></div>
+    <p id="mapnow"></p>
     <div id="controls">
-      <select id="layer" aria-label="Tipo de imagem"></select>
-      <select id="forecast" aria-label="Previsão no mapa"><option value="">Sem previsão</option></select>
-      <select id="dots" aria-label="Valores das estações">
-        <option value="off">Sem estações</option>
-        <option value="temp">Estações: temperatura</option>
-        <option value="rain">Estações: chuva 1 h</option>
-        <option value="rain6">Estações: chuva 6 h</option>
-        <option value="rain24">Estações: chuva 24 h</option>
-        <option value="wind">Estações: vento</option>
-      </select>
-      <select id="extra" aria-label="Outros perigos no mapa"><option value="">Sem outros perigos</option></select>
-      <button type="button" id="isobars" aria-pressed="false">Isóbaras</button>
-      <button type="button" id="fronts" aria-pressed="false">Frentes</button>
-      <button type="button" id="play" aria-pressed="false">Animar 3 h</button>
-      <button type="button" id="about" aria-expanded="false" aria-controls="info">Sobre o mapa</button>
+      <label class="pick sat"><span>Satélite</span><select id="layer"></select></label>
+      <label class="pick model"><span>Previsão</span><select id="forecast"><option value="">Nenhuma</option></select></label>
+      <label class="pick gauge"><span>Estações</span><select id="dots">
+        <option value="off">Nenhuma</option>
+        <option value="temp">Temperatura</option>
+        <option value="rain">Chuva 1 h</option>
+        <option value="rain6">Chuva 6 h</option>
+        <option value="rain24">Chuva 24 h</option>
+        <option value="wind">Vento médio</option>
+      </select></label>
+      <label class="pick hazard"><span>Outros perigos</span><select id="extra"><option value="">Nenhum</option></select></label>
+      <button type="button" class="tool iso" id="isobars" aria-pressed="false">Isóbaras</button>
+      <button type="button" class="tool front" id="fronts" aria-pressed="false">Frentes</button>
+      <button type="button" class="tool info" id="about" aria-expanded="false" aria-controls="info">Sobre o mapa</button>
     </div>
     <div id="info" hidden></div>
-    <div id="scales">
-      <div id="extrascale" class="scalebox" hidden></div>
-      <div id="frontscale" class="scalebox" hidden></div>
-      <div id="fscale" class="scalebox" hidden></div>
-      <div id="scale" class="scalebox" hidden></div>
+    <div id="legends">
+      <button type="button" id="legendtoggle" aria-expanded="true" aria-controls="scales">Legendas</button>
+      <div id="scales">
+        <details id="extrascale" class="scalebox" open hidden><summary></summary><div class="body"></div></details>
+        <details id="frontscale" class="scalebox" open hidden><summary></summary><div class="body"></div></details>
+        <details id="fscale" class="scalebox" open hidden><summary></summary><div class="body"></div></details>
+        <details id="scale" class="scalebox" open hidden><summary></summary><div class="body"></div></details>
+      </div>
     </div>
     <p id="imagetime"></p>
   </section>
@@ -102,6 +106,7 @@
 
   <section id="timeline" aria-label="Áreas afetadas ao longo do tempo">
     <div class="bar">
+      <button type="button" id="play" aria-pressed="false">Animar 3 h</button>
       <strong id="cursor"></strong>
       <span class="muted hint">Arraste para ver outro momento: 3 h de satélite, 3 dias de avisos e previsão</span>
       <button type="button" id="now" hidden>Voltar a agora</button>
@@ -120,7 +125,7 @@
   <a class="logo" href="https://www.ipma.pt/"><img src="img/ipma.svg" alt="IPMA" width="116" height="26"></a>
   <div>
     <p><strong>Página independente e não oficial.</strong> Não a use para decisões de segurança. Em emergência, siga a Proteção Civil e ligue 112.</p>
-    <p>Avisos e observações: Instituto Português do Mar e da Atmosfera (IPMA). Imagens: <span lang="en">Contains modified EUMETSAT Meteosat data and Copernicus Sentinel data <span id="year">2026</span></span>. Previsão, que não é do IPMA: chuva, vento médio, pressão e frentes do <a href="https://www.dwd.de/">Deutscher Wetterdienst</a> (as frentes foram extraídas da carta e redesenhadas); rajadas, ondas, marés e previsão por concelho <a href="https://open-meteo.com/" lang="en">Weather data by Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.pt">CC BY 4.0</a>), interpolados nesta página. Perigo de incêndio e sismos: IPMA. Zonas inundáveis: Agência Portuguesa do Ambiente. Limites: CAOP 2025, Direção-Geral do Território; na Madeira, a divisão entre costas e montanhas é aproximada.</p>
+    <p>Avisos e observações: Instituto Português do Mar e da Atmosfera (IPMA). Imagens: <span lang="en">Contains modified EUMETSAT Meteosat data and Copernicus Sentinel data <span id="year">2026</span></span>. Previsão, que não é do IPMA: chuva, vento médio, pressão e frentes do <a href="https://www.dwd.de/">Deutscher Wetterdienst</a> (as frentes foram extraídas da carta e redesenhadas); rajadas, ondas, marés e previsão por concelho <a href="https://open-meteo.com/" lang="en">Weather data by Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.pt">CC BY 4.0</a>), interpolados nesta página. Perigo de incêndio e sismos: IPMA. Zonas inundáveis: Agência Portuguesa do Ambiente. Limites: CAOP 2025, Direção-Geral do Território; costas e fronteiras de outros países, Natural Earth; placas tectónicas, <a href="https://doi.org/10.1029/2001GC000252">Bird (2003)</a>, dados de Hugo Ahlenius, Nordpil (<a href="https://github.com/fraxen/tectonicplates">ODC-BY</a>); na Madeira, a divisão entre costas e montanhas é aproximada.</p>
     <p>As observações não têm controlo de qualidade documentado. O vento das estações é a média horária, sem rajadas. <a href="https://github.com/PedroMMGoncalves/pt-meteo-watch">Código e arquivo de dados</a></p>
   </div>
 </footer>

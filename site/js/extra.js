@@ -28,8 +28,12 @@ export function parseQuakes(json) {
   }).filter((q) => Number.isFinite(q.lat) && Number.isFinite(q.lon));
 }
 /** All of the last 7 days, and those that were felt in the 30 days that IPMA publishes. */
-export const recentQuakes = (list, now) => list.filter((q) => q.felt || now - q.t < 168 * HOUR).sort((a, b) => (a.mag ?? -1) - (b.mag ?? -1));
-export const quakeRadius = (mag) => 3 + Math.max(0, mag ?? 0) * 2;
+export const recentQuakes = (list, now, min = 0) => list.filter((q) => q.felt || (now - q.t < 168 * HOUR && (!min || q.mag >= min))).sort((a, b) => (a.mag ?? -1) - (b.mag ?? -1));
+/** Each unit of magnitude makes the circle 1.5 times wider: M2 5 px, M4 11 px, M6 25 px. */
+export const quakeRadius = (mag) => 2.2 * 1.5 ** Math.max(0, mag ?? 0);
+/** Colour by age: the brightest are the newest. Limits in hours. */
+export const QUAKE_AGE = [[24, "#5CFFC9", "24 h"], [72, "#2BB58C", "3 dias"], [168, "#2C7F6C", "7 dias"], [Infinity, "#6C8580", "30 dias"]];
+export const quakeColor = (q, now) => QUAKE_AGE.find(([hours]) => now - q.t < hours * HOUR)[1];
 
 /** Areas flooded with a return period of 100 years: mainland and Madeira. */
 const APA = "https://sniambgeoogc.apambiente.pt/getogc/rest/services/SNIAmb/";
@@ -51,6 +55,7 @@ export async function loadFire() {
   if (!ok.length) throw days[0].reason;
   return ok;
 }
+export const loadLines = async () => (await get("data/lines.json")).json();
 export const loadMunicipalities = async () => (await get("data/municipalities.json")).json();
 /** File 7 has the mainland and Madeira, file 3 the Azores. Both are needed: half of the
  *  country without earthquakes would look like a quiet week. */
