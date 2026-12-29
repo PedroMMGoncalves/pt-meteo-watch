@@ -20,7 +20,7 @@ jobs:
     permissions:
       contents: write
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20 # more than the limits of all steps together
     steps:
       - uses: actions/checkout@v7
         with:
