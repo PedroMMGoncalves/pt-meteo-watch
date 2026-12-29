@@ -1,0 +1,59 @@
+// The three networks of stations: which variables each one has, and their symbols. The shape
+// says the network and the filling says the state, so neither depends on colour.
+// Pure functions, tested in tests/.
+export const NETS = { I: "IPMA", A: "Aeródromos", S: "SNIRH", T: "Todas" };
+/** Name of the layer for each network. A variable that is not here is only measured by IPMA. */
+const FIELD = { temp: { I: "temp", S: "snirh_temp" }, rain24: { I: "rain24", S: "snirh_rain" }, wind: { I: "wind", A: "gust", S: "snirh_wind" } };
+export const netsOf = (variable) => Object.keys(FIELD[variable] ?? { I: variable });
+export const has = (variable, net) => (net === "T" ? netsOf(variable).length > 1 : netsOf(variable).includes(net));
+export const fieldOf = (variable, net) => FIELD[variable]?.[net] ?? variable;
+/** Variable and network of a layer name, as kept in the shared links. */
+export function ofField(field) {
+  for (const [variable, nets] of Object.entries(FIELD)) for (const [net, name] of Object.entries(nets)) if (name === field) return { variable, net };
+  return { variable: field, net: "I" };
+}
+/** Why a network cannot be chosen for a variable. */
+export const missing = (variable) => (netsOf(variable).length === 1 ? "Só o IPMA tem esta variável." : has(variable, "A") ? "" : "Os aeródromos só têm vento.");
+
+const n = (v) => +v.toFixed(1);
+/** Outline of a symbol: circle for IPMA, triangle for aerodromes, square for SNIRH and diamond for Spain. */
+export function shape(net, x, y, r) {
+  if (net === "A") return `M${n(x)} ${n(y - 1.25 * r)}L${n(x + 1.2 * r)} ${n(y + 0.85 * r)}H${n(x - 1.2 * r)}Z`;
+  if (net === "S") return `M${n(x - 0.9 * r)} ${n(y - 0.9 * r)}H${n(x + 0.9 * r)}V${n(y + 0.9 * r)}H${n(x - 0.9 * r)}Z`;
+  if (net === "E") return `M${n(x)} ${n(y - 1.3 * r)}L${n(x + 1.3 * r)} ${n(y)}L${n(x)} ${n(y + 1.3 * r)}L${n(x - 1.3 * r)} ${n(y)}Z`;
+  return `M${n(x - r)} ${n(y)}a${n(r)} ${n(r)} 0 1 0 ${n(2 * r)} 0a${n(r)} ${n(r)} 0 1 0 ${n(-2 * r)} 0Z`;
+}
+
+const DARK = "#0B1216", LIGHT = "#DCE8EC";
+/** Drawing of each state, from back to front: relative size, filling, line, its width, and the
+ *  colour and width of the outer line that separates it from any background. "" is the class colour. */
+export const LOOKS = {
+  none: [0.5, DARK, "#8FA3AB", 1.25, DARK, 1], // without a value
+  other: [0.8, DARK, "#B4C4CC", 1.25, DARK, 1], // another network, when all are shown
+  open: [1, DARK, LIGHT, 1.75, DARK, 1.25], // aerodrome without a reported gust
+  ring: [1, DARK, "", 2, DARK, 1.25], // old value, or hours missing
+  full: [1, "", DARK, 1.5, LIGHT, 1],
+};
+export const ORDER = Object.keys(LOOKS);
+/** Radius and lines of a symbol. Small ones have thinner lines. */
+export function styleOf(look, color, radius, selected) {
+  const [size, fill, line, width, outer, edge] = LOOKS[look], thin = radius < 4 ? 0.5 : 1;
+  const base = { radius: Math.max(look === "none" ? 1 : 2, radius * size), fill: fill || color, line: line || color, width: width * thin, outer, outerWidth: (width + 2 * edge) * thin };
+  return selected ? { ...base, radius: radius + 3, line: "#fff", width: 3, outer: DARK, outerWidth: 6 } : base;
+}
+/** The same symbol for the legends and lists. */
+export function icon(net, look = "full", color = "#6FD3B5") {
+  const s = styleOf(look, color, 5.5), d = shape(net, 10, 10, s.radius);
+  return `<svg class="sym" viewBox="0 0 20 20" aria-hidden="true"><path d="${d}" fill="none" stroke="${s.outer}" stroke-width="${s.outerWidth}" stroke-linejoin="round"/><path d="${d}" fill="${s.fill}" stroke="${s.line}" stroke-width="${s.width}" stroke-linejoin="round"/></svg>`;
+}
+
+const plain = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const km = ([a, b], s) => 111.2 * Math.hypot(a - s.lat, (b - s.lon) * Math.cos((a * Math.PI) / 180));
+/** Stations for the list: of a network and with a text in the name, the nearest first when a
+ *  point is given; otherwise those with a recent value first, by name. */
+export function pick(stations, { net = "T", text = "", at = null }) {
+  const words = plain(text).split(/\s+/).filter(Boolean);
+  return stations.filter((s) => (net === "T" || s.net === net) && words.every((w) => plain(s.name).includes(w)))
+    .map((s) => ({ ...s, km: at ? km(at, s) : null }))
+    .sort((a, b) => (at ? a.km - b.km : !a.value - !b.value || a.name.localeCompare(b.name, "pt")));
+}

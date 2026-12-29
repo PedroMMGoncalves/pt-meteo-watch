@@ -69,12 +69,6 @@
         <option value="rain30">Chuva 30 dias</option>
         <option value="press">Pressão</option>
         <option value="wind">Vento médio</option>
-        <option value="gust">Rajadas (aeródromos)</option>
-        <optgroup label="SNIRH, último dia recebido">
-          <option value="snirh_rain">Chuva num dia (SNIRH)</option>
-          <option value="snirh_wind">Vento máximo (SNIRH)</option>
-          <option value="snirh_temp">Temperatura num dia (SNIRH)</option>
-        </optgroup>
       </select></label>
       <label class="pick hazard"><span>Outros perigos</span><select id="extra"><option value="">Nenhum</option></select></label>
       <button type="button" class="tool radar" id="radar" aria-pressed="false">Radar</button>
@@ -152,6 +146,12 @@
         <section aria-labelledby="h-extremes">
           <h2 id="h-extremes">Medido nas últimas 24 h</h2>
           <div id="extremes"><p class="muted">A ler as observações…</p></div>
+        </section>
+        <section aria-labelledby="h-stations">
+          <h2 id="h-stations">Estações</h2>
+          <input id="find" type="search" placeholder="Procurar estação" aria-label="Procurar estação" autocomplete="off">
+          <div class="chips" id="listnets" role="group" aria-label="Rede de estações"></div>
+          <div id="stationlist"></div>
         </section>
         <section aria-labelledby="h-town" id="townbox">
           <h2 id="h-town">Previsão por município</h2>

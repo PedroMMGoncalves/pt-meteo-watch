@@ -126,3 +126,41 @@ test("SNIRH stations show the date of their last day, and older values look diff
   assert.equal(fromLink("#estacao=snirh-920685728", {}, T).station, "snirh-920685728");
   assert.throws(() => sn.parseRecent("<html>"));
 });
+
+test("each variable knows its networks, and the old links keep their meaning", async () => {
+  const nt = await import("../site/js/networks.js");
+  assert.deepEqual(nt.ofField("gust"), { variable: "wind", net: "A" });
+  assert.deepEqual(nt.ofField("snirh_rain"), { variable: "rain24", net: "S" });
+  assert.deepEqual(nt.ofField("press"), { variable: "press", net: "I" });
+  for (const field of Object.keys(SCALES)) { const { variable, net } = nt.ofField(field); assert.equal(nt.fieldOf(variable, net), field); }
+  assert.deepEqual(["I", "A", "S", "T"].map((n) => nt.has("temp", n)), [true, false, true, true]);
+  assert.deepEqual(["I", "A", "S", "T"].map((n) => nt.has("press", n)), [true, false, false, false]);
+  assert.equal(fromLink("#estacoes=wind&redes=todas&estacao=LPPR", {}, T).all, true);
+  assert.equal(fromLink("#estacao=LPPR", {}, T).station, "LPPR");
+  assert.equal(fromLink("#estacao=<b>", {}, T).station, undefined);
+});
+
+test("a state is drawn without depending on the class colour", async () => {
+  const nt = await import("../site/js/networks.js"), looks = nt.ORDER.map((k) => nt.styleOf(k, "#6FD3B5", 5));
+  assert.equal(new Set(looks.map((s) => [s.radius, s.fill === "#6FD3B5", s.width].join())).size, 5);
+  assert.equal(nt.styleOf("full", "#6FD3B5", 5, true).line, "#fff");
+  for (const net of ["I", "A", "S", "E"]) assert.doesNotMatch(nt.shape(net, 10, 10, 5), /NaN/);
+});
+
+test("the list of stations: network, text without accents, nearest first", async () => {
+  const nt = await import("../site/js/networks.js");
+  const list = [{ net: "I", name: "Évora", lat: 38.5, lon: -7.9, value: "" }, { net: "S", name: "Vila Real", lat: 41.3, lon: -7.7, value: "1 mm" }, { net: "I", name: "Beja", lat: 38, lon: -7.9, value: "9 °C" }];
+  assert.deepEqual(nt.pick(list, {}).map((s) => s.name), ["Beja", "Vila Real", "Évora"]);
+  assert.deepEqual(nt.pick(list, { text: "evo" }).map((s) => s.name), ["Évora"]);
+  assert.deepEqual(nt.pick(list, { net: "I", at: [41, -8] }).map((s) => s.name), ["Évora", "Beja"]);
+});
+
+test("the sheet of an aerodrome never reads a missing gust as zero", () => {
+  const list = mt.parseReports(`${HEAD}2026-12-29T09:00,LPPT,METAR,180,20,,x,awc\n2026-12-29T11:30,LPPT,METAR,180,20,40,x,awc\n`).get("LPPT");
+  const html = mt.panel("LPPT", list, T);
+  assert.match(html, /Rajada mais alta: 74 km\/h/);
+  assert.match(html, /<td>–<\/td>/);
+  assert.equal(html.match(/M\d[\d.]* [\d.]+(?=[ML"])/g).length, 2); // the line stops between 9:00 and 11:30
+  assert.match(mt.panel("LPOV", undefined, T), /Sem comunicados/);
+  assert.doesNotMatch(html, /NaN|undefined/);
+});

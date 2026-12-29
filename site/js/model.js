@@ -209,7 +209,7 @@ export function midnights(now) {
 // ------------------------------------------------------------------ shared link
 
 /** Text after "#" that reopens the page in the same state. */
-export function toLink({ main, product, dots, area, station, forecast, isobars, fronts, estimate, radar, extra, town, tab, t }) {
+export function toLink({ main, product, dots, area, station, forecast, isobars, fronts, estimate, radar, extra, town, tab, all, t }) {
   const q = new URLSearchParams({ regiao: main, imagem: product, estacoes: dots });
   if (area) q.set("area", area);
   if (station) q.set("estacao", station);
@@ -221,6 +221,7 @@ export function toLink({ main, product, dots, area, station, forecast, isobars, 
   if (extra) q.set("camada", extra);
   if (town) q.set("concelho", town);
   if (tab) q.set("painel", tab);
+  if (all) q.set("redes", "todas");
   if (t !== null) q.set("hora", new Date(t).toISOString().slice(0, 16) + "Z");
   return q.toString();
 }
@@ -234,11 +235,12 @@ export function fromLink(hash, products, now, layers = {}, extras = {}, tabs = [
   take("product", "imagem", (v) => Object.hasOwn(products, v));
   take("dots", "estacoes", (v) => v === "off" || Object.hasOwn(SCALES, v));
   take("area", "area", (v) => Object.hasOwn(AREAS, v));
-  take("station", "estacao", (v) => /^(snirh-)?\d{1,12}$/.test(v));
+  take("station", "estacao", (v) => /^((snirh-)?\d{1,12}|LP[A-Z]{2})$/.test(v));
   take("forecast", "previsao", (v) => Object.hasOwn(layers, v));
   take("extra", "camada", (v) => Object.hasOwn(extras, v));
   take("town", "concelho", (v) => /^\d{4}$/.test(v));
   take("tab", "painel", (v) => tabs.includes(v));
+  if (q.get("redes") === "todas") out.all = true;
   if (q.get("isobaras") === "1") out.isobars = true;
   if (q.get("frentes") === "1") out.fronts = true;
   if (q.get("estimado") === "1") out.estimate = true;

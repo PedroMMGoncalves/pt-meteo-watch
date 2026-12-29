@@ -152,6 +152,10 @@ comes from `data/warnings`.
   station with less than 22/24 of the hours: its total is a lower limit. Without rain in the
   hours measured, such a station has no colour, because it could have rained. The legend says how many days
   the archive covers. It is valid at the station only and says nothing about the soil.
+- Stations: the menu chooses the variable and the legend chooses the network (IPMA, aerodromes, SNIRH or
+  all). The shape is the network: circle, triangle and square, and diamond for Spain. The filling is the
+  state: filled for a recent value, outline for an old or incomplete one, small and empty for no value.
+  With all the networks only IPMA has colours, because the others measure other hours or other variables.
 - Gusts at aerodromes: IPMA's stations publish only the mean wind, so `scripts/metar.py` stores the
   reports of the 21 Portuguese aerodromes that answer at NOAA's Aviation Weather Center. That
   source cannot be read by a browser, so the page is as late as the last archive run. A gust is

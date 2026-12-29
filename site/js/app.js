@@ -12,6 +12,7 @@ import * as ex from "./extra.js";
 import * as hm from "./hazardmap.js";
 import { EXTRAS as MORE } from "./hazards.js";
 import * as tw from "./town.js";
+import * as nt from "./networks.js";
 import * as pl from "./place.js";
 import * as pn from "./panel.js";
 import * as hz from "./hazards.js";
@@ -59,7 +60,8 @@ const state = {
   lines: null, minMag: 0,
   extra: "", extraError: false, fire: null, municipalities: null, quakes: null,
   towns: [], townsError: false, town: "", townData: null, townError: false,
-  reports: null, sums: null, snirh: null, snirhAt: 0, spain: false, spainStations: null, spainAt: 0, dotsError: "", // more stations
+  reports: null, sums: null, snirh: null, spain: false, spainStations: null, readTimes: {}, failed: new Set(), // more stations
+  net: "I", netNote: "", oldStations: false, listNet: "T", listAll: false,
   estimate: false, elevation: null, estimateError: false, silent: [], // map between stations, and stations without data
   particles: !matchMedia("(prefers-reduced-motion:reduce)").matches,
 };
@@ -102,7 +104,7 @@ function createMaps() {
     map.createPane("lines").style.zIndex = 211;
     map.createPane("plates").style.zIndex = 214;
     const areas = L.geoJSON(state.areas, {
-      onEachFeature: (f, layer) => layer.on("click", () => pickArea(i, f.properties.code)),
+      onEachFeature: (f, layer) => layer.on("click", (e) => pickArea(i, f.properties.code, e)),
     });
     slots.push({ map, areas, dots: L.layerGroup().addTo(map), image: null, layers: {}, region: null, el });
     new ResizeObserver(() => { if (!el.clientWidth) return; map.invalidateSize({ animate: false }); fit(slots[i]); }).observe(el);
@@ -127,9 +129,21 @@ function createMaps() {
   assignRegions();
 }
 
+/** The station closest to a touch, up to 22 px away: the symbols are smaller than a finger. */
+function nearMark(point) {
+  const [{ map, region }] = slots, inside = L.latLngBounds(sat.bounds(region));
+  let best = null, dist = 22;
+  for (const p of state.points ?? []) {
+    const d = inside.contains([p.lat, p.lon]) ? map.latLngToContainerPoint([p.lat, p.lon]).distanceTo(point) : Infinity;
+    if (d < dist) [best, dist] = [p, d];
+  }
+  return best;
+}
 /** On a phone the insets are too small to pick an area: a touch enlarges them. */
-function pickArea(slot, code) {
-  if (slot && small()) showRegion(slots[slot].region);
+function pickArea(slot, code, e) {
+  const near = !slot && e?.originalEvent?.pointerType === "touch" && nearMark(e.containerPoint);
+  if (near) openStation(near.id);
+  else if (slot && small()) showRegion(slots[slot].region);
   else { select({ area: code }); if (state.selected) openTab("avisos"); }
 }
 
@@ -333,7 +347,7 @@ function drawInfo() {
   const p = sat.PRODUCTS[state.product];
   $("info").innerHTML = `<p><strong>${p.name}</strong></p><p>${p.read}</p>
     <p class="muted">${p.source}. ${p.daily ? "Uma imagem por dia, só com luz do dia." : `Uma imagem a cada ${p.step} min, publicada com cerca de meia hora de atraso.`}</p>
-    ${p.daily ? "" : `<p class="muted">Portugal fica longe do centro da imagem: a resolução real é pior do que a nominal, sobretudo nos Açores, e as nuvens altas surgem deslocadas da posição real.</p>`}${state.radar ? RADAR_INFO : ""}${forecastInfo()}${EXTRA_INFO[state.extra] ?? hm.INFO[state.extra] ?? ""}${DOTS_INFO[$("dots").value] ?? ""}${state.estimate && $("dots").value in em.METHOD ? ESTIMATE_INFO : ""}`;
+    ${p.daily ? "" : `<p class="muted">Portugal fica longe do centro da imagem: a resolução real é pior do que a nominal, sobretudo nos Açores, e as nuvens altas surgem deslocadas da posição real.</p>`}${state.radar ? RADAR_INFO : ""}${forecastInfo()}${EXTRA_INFO[state.extra] ?? hm.INFO[state.extra] ?? ""}${DOTS_INFO[dotsField()] ?? ""}${state.estimate && state.net === "I" && $("dots").value in em.METHOD ? ESTIMATE_INFO : ""}`;
 }
 
 // ------------------------------------------------------------------- warnings
@@ -423,7 +437,8 @@ function setPlace(next, { save = true, move = true } = {}) {
     if (state.place.region && state.place.region !== before.region && !wide(state.main)) showRegion(state.place.region); else render();
     $("said").textContent = $("title").textContent; // for screen readers, only when the person chooses
   }
-  loadTown(); drawExtremes(); drawCivil(); drawSummary();
+  state.listAll = false;
+  loadTown(); drawExtremes(); drawCivil(); drawSummary(); drawList();
 }
 
 const ICON = { "agitação marítima": "sea", "precipitação": "rain", "vento": "wind", "trovoada": "storm", "neve": "snow", "nevoeiro": "fog", "tempo quente": "hot", "tempo frio": "cold" };
@@ -532,7 +547,6 @@ async function loadChanges() {
 
 const dotRadius = (slot, inset) => (slot.region === "n" ? 1.5 : slot.region === "p" ? Math.min(4.5, Math.max(2.5, slot.el.clientWidth / 350)) / unit() : inset ? 3.5 : small() ? 6 / unit() : 5) * unit();
 /** Point without a value: half the size and hollow, so that it is not taken for calm or dry weather. */
-const emptyRadius = (radius) => Math.max(1, radius * 0.5);
 /** Stations report with different delays: the hour that most of them show. */
 function commonHour(hours) {
   const count = new Map();
@@ -540,41 +554,80 @@ function commonHour(hours) {
   return [...count].sort((x, y) => y[1] - x[1])[0]?.[0];
 }
 
-function drawDots() {
-  const field = $("dots").value, scale = m.SCALES[field];
-  if (field in sn.FIELDS) { drawSnirh(field, scale); return; }
-  if (field === "gust" || field in rs.DAYS) { drawArchived(field, scale); return; }
-  const past = isPast(), future = cursor() > now() + 60e3, hours = [];
-  let empty = 0;
+const dotsField = () => nt.fieldOf($("dots").value, state.net);
+
+/** A symbol on the map, in the shape of its network. */
+const Mark = L.CircleMarker.extend({ _updatePath() {
+  const { x, y } = this._point;
+  this._renderer._setPath(this, this._empty() ? "M0 0" : nt.shape(this.options.net, x, y, this._radius));
+} });
+function addMark(group, { net, lat, lon, look, color, text, faded }, radius, { selected = false, interactive = true } = {}) {
+  const s = nt.styleOf(look, color, radius, selected), opacity = faded && !selected ? 0.5 : 1, options = { net, radius: s.radius, bubblingMouseEvents: false, opacity };
+  new Mark([lat, lon], { ...options, interactive: false, fill: false, color: s.outer, weight: s.outerWidth }).addTo(group);
+  return new Mark([lat, lon], { ...options, interactive, color: s.line, weight: s.width, fillColor: s.fill, fillOpacity: 1 }).bindTooltip(text).addTo(group);
+}
+
+/** What each network shows for a layer: points, and the lines of the legend. */
+const pointsOf = (field) => (field in sn.FIELDS ? snirhPoints : field === "gust" ? gustPoints : field in rs.DAYS ? sumPoints : hourPoints)(field, m.SCALES[field]);
+function hourPoints(field, scale) {
+  const past = isPast(), future = cursor() > now() + 60e3, total = { rain6: 6, rain24: 24 }[field], hours = [];
   // The 24 h file covers the part of the past that the file of the last 3 h does not.
   const at = (s) => m.recordAt(s, state.t) ?? m.recordAt({ history: state.series.get(s.id) ?? [] }, state.t);
+  const points = [...state.stations.values()].map((s) => {
+    const r = total ? rainTotal(state.series.get(s.id) ?? [], total, past ? state.t : now()) : past ? at(s) : now() - s.t < 4 * m.HOUR ? s : null;
+    const known = (total ? r?.value : r?.[field]) ?? null;
+    if (r) hours.push(r.t);
+    // Nothing measured yet: a colour would read as a forecast
+    return { id: s.id, lat: s.lat, lon: s.lon, value: future ? null : known, look: future || known === null ? "none" : "full", faded: future,
+      text: `<strong>${esc(s.name)}, IPMA</strong><br>${known === null ? "sem dados" : `${fmt(known)} ${scale.unit}, ${future ? "última observação, " : ""}${m.dayClock(r.t)}`}` };
+  });
+  const hour = commonHour(hours);
+  return { points, hour: future ? null : hour, recordOf: (s) => (past ? at(s) : s),
+    legend: `<small>${future ? "Ainda não há medições para esta hora" : hour ? `Medido nas estações do IPMA ${m.at(hour, now())}` : "Sem medições nessa hora"}</small>${!future && points.some((p) => p.look === "none") ? key("I", "none", "Sem valor (não é zero)") : ""}` };
+}
+const key = (net, look, text, color) => `<small class="key">${nt.icon(net, look, color)}<span>${text}</span></small>`;
+const waitingText = (what, data) => (data ? "" : `<small>${state.failed.has(what) ? "Dados em falta, nova tentativa em breve" : "A carregar…"}</small>`);
+
+function drawDots() {
+  const variable = $("dots").value, all = state.net === "T", field = dotsField(), scale = m.SCALES[field], focus = document.activeElement;
+  const back = !$("scale").contains(focus) ? "" : focus.id ? `#${focus.id}` : focus.dataset.net ? `[data-net="${focus.dataset.net}"]` : "";
+  const nets = !scale ? [] : all ? nt.netsOf(variable) : [state.net], found = nets.map((net) => [net, pointsOf(nt.fieldOf(variable, net))]);
+  // With all the networks, only IPMA has colours: the others measure other hours or other things.
+  const points = found.flatMap(([net, x]) => x.points.map((p) => ({ ...p, net, color: m.colorOf(scale, p.value), look: all && net !== "I" ? (p.look === "none" ? "" : "other") : p.look }))).filter((p) => p.look || p.id === state.station);
+  const picked = scale && state.station && !points.some((p) => p.id === state.station) && allStations().find((s) => s.id === state.station);
+  if (picked) points.push({ ...picked, look: "other", text: `<strong>${esc(picked.name)}</strong>` });
+  points.sort((a, b) => (a.id === state.station) - (b.id === state.station) || nt.ORDER.indexOf(a.look) - nt.ORDER.indexOf(b.look));
   for (const slot of slots) {
     slot.dots.clearLayers();
-    if (!scale) continue;
-    const inset = slot !== slots[0], extent = L.latLngBounds(sat.bounds(slot.region));
-    for (const s of state.stations.values()) {
-      if (!extent.contains([s.lat, s.lon])) continue;
-      const total = { rain6: 6, rain24: 24 }[field];
-      const r = total ? rainTotal(state.series.get(s.id) ?? [], total, past ? state.t : now()) : past ? at(s) : now() - s.t < 4 * m.HOUR ? s : null;
-      const known = (total ? r?.value : r?.[field]) ?? null, sel = s.id === state.station;
-      const value = future ? null : known; // nothing measured yet: a colour would read as a forecast
-      if (r) hours.push(r.t);
-      const radius = dotRadius(slot, inset) + (sel ? 3 : 0);
-      if (value === null && !future) empty++;
-      L.circleMarker([s.lat, s.lon], { radius: value === null && !sel ? emptyRadius(radius) : radius,
-        color: sel ? "#fff" : value === null ? "#8FA3AB" : "#0B1216", weight: sel ? 2.5 : inset || wide(slot.region) ? 0.75 : 1.5, interactive: !(inset && small()),
-        fillColor: m.colorOf(scale, value) ?? "#0B1216", fillOpacity: 1, opacity: future && !sel ? 0.5 : 1, bubblingMouseEvents: false })
-        .bindTooltip(`${esc(s.name)}: ${known === null ? "sem dados" : `${fmt(known)} ${scale.unit}, ${future ? "última observação, " : ""}${m.dayClock(r.t)}`}`)
-        .on("click", () => openStation(s.id)).addTo(slot.dots);
+    slot.spain?.clearLayers();
+    const inset = slot !== slots[0], extent = L.latLngBounds(sat.bounds(slot.region)), radius = dotRadius(slot, inset);
+    for (const p of points) {
+      if (!extent.contains([p.lat, p.lon])) continue;
+      addMark(slot.dots, { ...p, look: p.look || "other" }, radius, { selected: p.id === state.station, interactive: !(inset && small()) }).on("click", () => openStation(p.id));
     }
   }
-  drawSpain(field, scale);
-  drawSilent(scale);
-  const hour = commonHour(hours), focus = ["spain", "estimate"].find((id) => document.activeElement?.id === id);
-  const estimated = drawEstimate(field, scale, future ? null : hour, (s) => (past ? at(s) : s));
-  if (!scale) { setLegend("scale", ""); return; }
-  setLegend("scale", `${scale.name}, ${scale.unit}`, `${ramp(scale.colors.map((c, i) => [c, i ? fmt(scale.from[i - 1]) : `&lt;${fmt(scale.from[0])}`]))}<small>${future ? "Ainda não há medições para esta hora" : hour ? `Medido nas estações ${m.at(hour, now())}` : "Sem medições nessa hora"}</small>${empty ? '<small class="pt none">Sem valor (não é zero)</small>' : ""}${estimated}${spainLegend(field)}${silentLegend()}`);
-  if (focus) $(focus)?.focus();
+  state.points = points;
+  if (!scale) { drawEstimate("", null, null); setLegend("scale", ""); return; }
+  const own = !all && state.net === "I", ipma = found.find(([net]) => net === "I")?.[1];
+  if (own) { drawSpain(field, scale); drawSilent(scale); }
+  const estimated = drawEstimate(own ? field : "", scale, ipma?.hour, ipma?.recordOf);
+  const names = Object.entries(nt.NETS).map(([net, name]) => `<button type="button" data-net="${net}" aria-pressed="${net === state.net}"${nt.has(variable, net) ? "" : " disabled"}>${name}</button>`).join("");
+  const body = all ? `<small><strong>A cor é só do IPMA.</strong> Nas outras redes, toque para ver o valor e a data.</small>${found.map(([net, x]) => (net === "I" ? key("I", "full", x.hour ? `IPMA, ${m.at(x.hour, now())}` : "IPMA, sem medições nessa hora", scale.colors[3]) : x.waiting || key(net, "other", net === "A" ? "Aeródromos, vento e rajada comunicados" : "SNIRH, último dia recebido"))).join("")}`
+    : found[0][1].legend;
+  setLegend("scale", `${scale.name}, ${scale.unit}`, `<div class="net" role="group" aria-label="Rede de estações">${names}</div>${state.netNote || !nt.has(variable, "A") ? `<small>${state.netNote || nt.missing(variable)}</small>` : ""}${
+    ramp(scale.colors.map((c, i) => [c, i ? fmt(scale.from[i - 1]) : `&lt;${fmt(scale.from[0])}`]))}${body}${estimated}${own ? spainLegend(field) + silentLegend() : ""}`);
+  if (back) $("scale").querySelector(back)?.focus();
+}
+function setNet(net) {
+  state.net = net; state.netNote = "";
+  loadDots(); drawInfo();
+}
+/** Another variable: a network that does not measure it gives way to IPMA. */
+function setVariable() {
+  const variable = $("dots").value, kept = variable === "off" || nt.has(variable, state.net);
+  state.netNote = kept ? "" : `Mostra-se o IPMA. ${nt.missing(variable)}`;
+  if (!kept) state.net = "I";
+  loadDots(); drawInfo();
 }
 
 /** Map estimated between the stations for one hour, on the main map. Returns its legend. */
@@ -628,7 +681,7 @@ function drawSilent(scale) {
   if (!scale || small() || slot.region === "n") return;
   for (const s of state.silent) {
     if (state.stations.has(s.id)) continue;
-    L.circleMarker([s.lat, s.lon], { radius: emptyRadius(dotRadius(slot, false)), color: "#8FA3AB", weight: 1, dashArray: "2 2", fillOpacity: 0.2, fillColor: "#0B1216", bubblingMouseEvents: false })
+    L.circleMarker([s.lat, s.lon], { radius: Math.max(1, dotRadius(slot, false) * 0.5), color: "#8FA3AB", weight: 1, dashArray: "2 2", fillOpacity: 0.2, fillColor: "#0B1216", bubblingMouseEvents: false })
       .bindTooltip(`${esc(s.name)}: ${st.since(s.last)}`).addTo(slot.dots);
   }
 }
@@ -649,92 +702,45 @@ DOTS_INFO.snirh_rain = DOTS_INFO.snirh_wind = DOTS_INFO.snirh_temp = `<p><strong
 const ESTIMATE_INFO = `<p><strong>Mapa estimado entre estações</strong></p><p>É um cálculo desta página, não uma medição. Parte dos valores medidos na mesma hora: ajusta a variação com a latitude, a longitude e a altitude, e aproxima-se das estações mais próximas.</p>
     <p class="muted">O erro típico é medido na própria hora: cada estação é escondida e calculada a partir das outras. É maior de noite e com nevoeiro nos vales, quando o ar frio fica em baixo. A chuva, o vento e a humidade não têm mapa, porque nos testes o cálculo quase não melhorava a média das estações. Altitudes: Copernicus DEM, via Open-Meteo, e Terrain Tiles (Mapzen).</p>`;
 
-function drawArchived(field, scale) {
-  const gust = field === "gust", future = cursor() > now() + 60e3, t = Math.min(cursor(), now()), hours = [], best = { v: 0 };
-  let points = [], given = 0;
-  if (gust && state.reports) {
-    points = Object.entries(mt.AERODROMES).map(([id, [name, lat, lon]]) => {
-      const list = state.reports.get(id), r = mt.reportAt(list, t, isPast() ? undefined : 4 * m.HOUR), top = mt.highest(list, t), said = r?.gust ?? null;
-      if (r) hours.push(r.t);
-      if (said !== null) { given++; if (said > best.v) Object.assign(best, { v: said, name }); }
-      return { lat, lon, value: said, look: said !== null ? "full" : r ? "open" : "none",
-        text: `<strong>${name}, aeródromo</strong><br>${!r ? "sem comunicado recente" : `${said === null ? "sem rajada comunicada" : `rajada comunicada: ${fmt(said, 0)} km/h`}${r.wind === null ? "" : `, vento médio ${fmt(r.wind, 0)} km/h`}, ${m.dayClock(r.t)}`}${top ? `<br>Mais alta em 24 h: ${fmt(top.gust, 0)} km/h, ${m.dayClock(top.t)}` : ""}` };
-    });
-  } else if (!gust && state.sums) {
-    points = [...state.stations.values()].map((s) => {
-      const x = state.sums.get(s.id)?.[field], value = x?.value ?? null;
-      // Without rain in the hours measured and with hours missing, a colour would read as dry weather
-      return { id: s.id, lat: s.lat, lon: s.lon, value, look: value === null ? "none" : x.enough ? "full" : value >= scale.from[0] ? "ring" : "none",
-        text: `<strong>${esc(s.name)}</strong><br>${scale.name}: ${rs.sumText(x)}` };
-    });
-  }
-  for (const slot of slots) {
-    slot.dots.clearLayers();
-    slot.spain?.clearLayers();
-    const inset = slot !== slots[0], extent = L.latLngBounds(sat.bounds(slot.region));
-    for (const p of points) {
-      if (!extent.contains([p.lat, p.lon])) continue;
-      const sel = p.id && p.id === state.station, look = future ? "none" : p.look, color = m.colorOf(scale, p.value), base = dotRadius(slot, inset);
-      const radius = (gust ? base + 2 * unit() : look === "ring" ? Math.max(base, 4 * unit()) : base) + (sel ? 3 : 0);
-      const dot = L.circleMarker([p.lat, p.lon], { radius: look === "none" && !sel ? emptyRadius(radius) : radius, interactive: !(inset && small()), bubblingMouseEvents: false, opacity: future && !sel ? 0.5 : 1,
-        color: sel ? "#fff" : { full: "#0B1216", ring: color, open: "#DCE8EC", none: "#8FA3AB" }[look], weight: sel ? 2.5 : look === "ring" ? 2.25 : look === "open" ? 1.75 : 0.75,
-        fillColor: look === "full" ? color : "#0B1216", fillOpacity: { full: 1, ring: 0.85, open: 0.6, none: 1 }[look] }).bindTooltip(p.text).addTo(slot.dots);
-      if (p.id) dot.on("click", () => openStation(p.id));
-    }
-  }
-  const status = state.dotsError === field ? "Dados em falta, nova tentativa em breve" : !(gust ? state.reports : state.sums) ? "A carregar…" : !(gust ? state.reports : state.sums).size ? "O arquivo ainda não tem estes dados" : "";
-  const parts = [ramp(scale.colors.map((c, i) => [c, i ? fmt(scale.from[i - 1]) : `&lt;${fmt(scale.from[0])}`]))];
-  if (status) parts.push(`<small>${status}</small>`);
-  else if (gust) {
-    const hour = commonHour(hours);
-    parts.push('<small class="pt open">Sem rajada comunicada (não é zero)</small>', '<small class="pt none">Sem comunicado recente</small>',
-      `<small>${future ? "Ainda não há medições para esta hora" : hour ? `Comunicado pelos aeródromos ${m.at(hour, now())}. ${given ? `${given} de ${hours.length} com rajada comunicada, a mais alta em ${best.name}: ${fmt(best.v, 0)} km/h` : `Nenhum dos ${hours.length} comunicou rajadas`}` : "Sem comunicados nessa hora"}</small>`);
-  } else {
-    const c = rs.coverage(state.sums, field);
-    parts.push(`<small>${c.whole ? `De ${m.fullClock(c.since)} a ${m.fullClock(c.end)}` : `<strong>O arquivo só cobre ${fmt(c.days)} de ${rs.DAYS[field]} dias</strong>, de ${m.fullClock(c.since)} a ${m.fullClock(c.end)}`}</small>`,
-      `<small class="pt ring7">Faltam horas: choveu pelo menos isto</small>`, '<small class="pt none">Faltam horas e as medidas não têm chuva, ou sem dados</small>',
-      `<small>${c.enough} de ${c.count} estações com 92 % das horas ou mais</small>`);
-  }
-  parts.push(gust ? '<small><a href="https://aviationweather.gov/">Fonte: NOAA, Aviation Weather Center</a></small>' : "<small>Medido nas estações do IPMA, só no local</small>");
-  setLegend("scale", `${scale.name}, ${scale.unit}`, parts.join(""));
+function gustPoints() {
+  const future = cursor() > now() + 60e3, t = Math.min(cursor(), now()), hours = [], best = { v: 0 }, waiting = waitingText("gust", state.reports);
+  let given = 0;
+  const points = !state.reports ? [] : Object.entries(mt.AERODROMES).map(([id, [name, lat, lon]]) => {
+    const list = state.reports.get(id), r = mt.reportAt(list, t, isPast() ? undefined : 4 * m.HOUR), top = mt.highest(list, t), said = r?.gust ?? null;
+    if (r) hours.push(r.t);
+    if (said !== null) { given++; if (said > best.v) Object.assign(best, { v: said, name }); }
+    return { id, lat, lon, value: said, look: future || !r ? "none" : said !== null ? "full" : "open", faded: future,
+      text: `<strong>${name}, aeródromo</strong><br>${!r ? "sem comunicado recente" : `${said === null ? "sem rajada comunicada" : `rajada comunicada: ${fmt(said, 0)} km/h`}${r.wind === null ? "" : `, vento médio ${fmt(r.wind, 0)} km/h`}, ${m.dayClock(r.t)}`}${top ? `<br>Mais alta em 24 h: ${fmt(top.gust, 0)} km/h, ${m.dayClock(top.t)}` : ""}` };
+  });
+  const hour = commonHour(hours), looks = new Set(points.map((p) => p.look));
+  return { points, waiting, legend: waiting || (!state.reports.size ? "<small>O arquivo ainda não tem estes dados</small>" : `${looks.has("open") ? key("A", "open", "Sem rajada comunicada (não é zero)") : ""}${looks.has("none") && !future ? key("A", "none", "Sem comunicado recente") : ""}
+    <small>${future ? "Ainda não há medições para esta hora" : hour ? `Comunicado pelos aeródromos ${m.at(hour, now())}. ${given ? `${given} de ${hours.length} com rajada comunicada, a mais alta em ${best.name}: ${fmt(best.v, 0)} km/h` : `Nenhum dos ${hours.length} comunicou rajadas`}` : "Sem comunicados nessa hora"}</small>
+    <small>Toque num aeródromo para ver as últimas 24 h. <a href="https://aviationweather.gov/">Fonte: NOAA, Aviation Weather Center</a></small>`) };
+}
+function sumPoints(field, scale) {
+  const future = cursor() > now() + 60e3, waiting = waitingText("sums", state.sums);
+  const points = !state.sums ? [] : [...state.stations.values()].map((s) => {
+    const x = state.sums.get(s.id)?.[field], value = x?.value ?? null;
+    // Without rain in the hours measured and with hours missing, a colour would read as dry weather
+    return { id: s.id, lat: s.lat, lon: s.lon, value, look: future || value === null ? "none" : x.enough ? "full" : value >= scale.from[0] ? "ring" : "none", faded: future,
+      text: `<strong>${esc(s.name)}, IPMA</strong><br>${scale.name}: ${rs.sumText(x)}` };
+  });
+  const c = state.sums?.size && rs.coverage(state.sums, field);
+  return { points, waiting, legend: waiting || (!c ? "<small>O arquivo ainda não tem estes dados</small>" : `<small>${c.whole ? `De ${m.fullClock(c.since)} a ${m.fullClock(c.end)}` : `<strong>O arquivo só cobre ${fmt(c.days)} de ${rs.DAYS[field]} dias</strong>, de ${m.fullClock(c.since)} a ${m.fullClock(c.end)}`}</small>
+    ${key("I", "ring", "Faltam horas: choveu pelo menos isto", "#5FA3FA")}${key("I", "none", "Faltam horas e as medidas não têm chuva, ou sem dados")}
+    <small>${c.enough} de ${c.count} estações com 92 % das horas ou mais. Só no local da estação</small>`) };
+}
+/** The last day of each station, and not the hour of the map. */
+function snirhPoints(field) {
+  const future = cursor() > now() + 60e3, waiting = waitingText("snirh", state.snirh), all = [...(state.snirh?.values() ?? [])], looks = new Map(all.map((s) => [s.id, sn.lookOf(s, field, now())]));
+  const count = (look) => all.filter((s) => looks.get(s.id) === look).length, old = count("none");
+  const points = all.filter((s) => looks.get(s.id) !== "none" || (state.oldStations && !future)).map((s) => ({ id: s.id, lat: s.lat, lon: s.lon, value: future ? null : s[sn.FIELDS[field]], look: future ? "none" : looks.get(s.id), faded: future, text: sn.tip(s, field) }));
+  const fresh = all.filter((s) => looks.get(s.id) === "full"), [top] = sn.datesOf(fresh, field).sort((a, b) => b[1] - a[1]);
+  return { points, waiting, legend: waiting || (future ? "<small>Ainda não há medições para esta hora. Os quadrados são as estações com valores recentes: toque para ver o último valor recebido.</small>"
+    : `${key("S", "full", `${fresh.length} estações com valor dos últimos 3 dias${top ? `, a maioria de ${sn.dayName(top[0])}` : ""}`, "#5FA3FA")}${key("S", "ring", `${count("ring")} com valor mais antigo, até 30 dias`, "#5FA3FA")}${state.oldStations ? key("S", "none", `${old} só com histórico`) : ""}
+      <small>Só continente. Não muda com a linha do tempo. <a href="https://snirh.apambiente.pt/">Fonte: SNIRH, APA</a></small><button type="button" class="link" id="oldstations">${state.oldStations ? "Esconder" : "Mostrar"} ${old} estações só com histórico</button>`) };
 }
 
-/** A square: stations of SNIRH, with their last day and not the hour of the map. */
-const Square = L.CircleMarker.extend({ _updatePath() {
-  const { x, y } = this._point, r = this._radius * 0.95;
-  this._renderer._setPath(this, this._empty() ? "M0 0" : `M${x - r} ${y - r}H${x + r}V${y + r}H${x - r}Z`);
-} });
-function drawSnirh(field, scale) {
-  const list = [...(state.snirh?.values() ?? [])], looks = new Map(list.map((s) => [s.id, sn.lookOf(s, field, now())])), future = cursor() > now() + 60e3;
-  const order = { none: 0, ring: 1, full: 2 };
-  list.sort((a, b) => order[looks.get(a.id)] - order[looks.get(b.id)]); // the values on top
-  const roomy = !small() && !wide(state.main);
-  for (const slot of slots) {
-    slot.dots.clearLayers();
-    slot.spain?.clearLayers();
-    const inset = slot !== slots[0], all = roomy && !inset, extent = L.latLngBounds(sat.bounds(slot.region));
-    for (const s of list) {
-      const found = looks.get(s.id), look = future ? "none" : found, sel = s.id === state.station, color = m.colorOf(scale, s[sn.FIELDS[field]]);
-      // Without room, the stations without a value would be in the way of the others
-      if (!extent.contains([s.lat, s.lon]) || (found === "none" && !sel && (!all || future))) continue;
-      new Square([s.lat, s.lon], { radius: dotRadius(slot, inset) * (look === "none" ? 0.5 : 1) + (sel ? 3 : 0), interactive: !(inset && small()), bubblingMouseEvents: false, opacity: found === "none" && !sel ? 0.5 : 1,
-        color: sel ? "#fff" : { full: "#0B1216", ring: color, none: "#8FA3AB" }[look], weight: sel ? 2.5 : look === "ring" ? 2 : 0.75, fillColor: look === "full" ? color : "#0B1216", fillOpacity: { full: 1, ring: 0.85, none: found === "none" ? 0.4 : 1 }[look] })
-        .bindTooltip(sn.tip(s, field)).on("click", () => openStation(s.id)).addTo(slot.dots);
-    }
-  }
-  const status = state.dotsError === field && !state.snirh ? "Dados em falta, nova tentativa em breve" : !state.snirh ? "A carregar…" : "";
-  const fresh = list.filter((s) => looks.get(s.id) === "full"), old = list.filter((s) => looks.get(s.id) === "ring").length, [top] = sn.datesOf(fresh, field).sort((a, b) => b[1] - a[1]);
-  setLegend("scale", `${scale.name}, ${scale.unit}`, ramp(scale.colors.map((c, i) => [c, i ? fmt(scale.from[i - 1]) : `&lt;${fmt(scale.from[0])}`])) + (status ? `<small>${status}</small>`
-    : future ? '<small>Ainda não há medições para esta hora. Os quadrados são as estações com valores recentes: toque para ver o último valor recebido.</small>'
-    : `<small class="pt square">${fresh.length} estações com valor dos últimos 3 dias${top ? `, a maioria de ${sn.dayName(top[0])}` : ""}</small><small class="pt square ring7">${old} com valor mais antigo, até 30 dias</small>${!roomy ? "" : '<small class="pt square none">Sem valor recente, só histórico</small>'}
-      <small>Só continente. Valores de um dia já passado: não mudam com a linha do tempo. <a href="https://snirh.apambiente.pt/">Fonte: SNIRH, APA</a></small>`));
-}
-
-/** A diamond, so that other stations are never taken for those of IPMA. */
-const Diamond = L.CircleMarker.extend({ _updatePath() {
-  const { x, y } = this._point, r = this._radius * 1.3;
-  this._renderer._setPath(this, this._empty() ? "M0 0" : `M${x} ${y - r}L${x + r} ${y}L${x} ${y + r}L${x - r} ${y}Z`);
-} });
 /** Only where there is room: the main map of a large window, with the mainland in it. */
 const spainFits = (field) => es.FIELDS.includes(field) && !small() && ["c", "p"].includes(state.main);
 function drawSpain(field, scale) {
@@ -744,36 +750,64 @@ function drawSpain(field, scale) {
   if (!state.spain || !spainFits(field)) return;
   for (const s of state.spainStations ?? []) {
     const r = es.valueAt(s, field, Math.min(cursor(), now()), (isPast() ? 2 : 4) * m.HOUR), value = future ? null : r?.[field] ?? null, radius = dotRadius(slot, false);
-    new Diamond([s.lat, s.lon], { radius: value === null ? emptyRadius(radius) : radius, color: value === null ? "#8FA3AB" : "#fff", weight: value === null ? 0.75 : 1, fillColor: m.colorOf(scale, value) ?? "#0B1216",
-      fillOpacity: value === null ? 0.4 : 1, opacity: future ? 0.5 : 1, bubblingMouseEvents: false })
-      .bindTooltip(`<strong>${esc(s.name)}, Espanha</strong><br>${r ? `${fmt(r[field])} ${scale.unit}${field === "wind" ? " (média de 10 min)" : ""}, ${future ? "última observação, " : ""}${m.dayClock(r.t)}` : "sem dados"}<br>Fonte: EUMETNET`).addTo(slot.spain);
+    addMark(slot.spain, { net: "E", lat: s.lat, lon: s.lon, look: value === null ? "none" : "full", color: m.colorOf(scale, value), faded: future,
+      text: `<strong>${esc(s.name)}, Espanha</strong><br>${r ? `${fmt(r[field])} ${scale.unit}${field === "wind" ? " (média de 10 min)" : ""}, ${future ? "última observação, " : ""}${m.dayClock(r.t)}` : "sem dados"}<br>Fonte: EUMETNET` }, radius);
   }
 }
 function spainLegend(field) {
   if (!spainFits(field)) return "";
-  const text = state.dotsError === "spain" && !state.spainStations ? "Estações de Espanha em falta, nova tentativa em breve" : !state.spainStations ? "A carregar as estações de Espanha…"
-    : `Losango: estações de Espanha${field === "wind" ? ", média de 10 min" : ""}. <a href="https://www.eumetnet.eu/">Fonte: EUMETNET</a>`;
-  return `${state.spain ? `<small class="pt diamond">${text}</small>` : ""}<button type="button" class="link" id="spain">${state.spain ? "Ocultar estações de Espanha" : "Mostrar estações de Espanha"}</button>`;
+  const text = state.failed.has("spain") && !state.spainStations ? "Estações de Espanha em falta, nova tentativa em breve" : !state.spainStations ? "A carregar as estações de Espanha…"
+    : `Estações de Espanha${field === "wind" ? ", média de 10 min" : ""}. <a href="https://www.eumetnet.eu/">Fonte: EUMETNET</a>`;
+  return `${state.spain ? key("E", "full", text, "#6FC3F0") : ""}<button type="button" class="link" id="spain">${state.spain ? "Ocultar estações de Espanha" : "Mostrar estações de Espanha"}</button>`;
 }
 
-/** Draw the chosen stations, and read what they need beyond IPMA's observations. */
+/** Data beyond the observations of IPMA: how to read them, and how long they serve. */
+const READ = {
+  gust: [REFRESH - 5e3, async () => { state.reports = await mt.loadReports(ARCHIVE, now()); }],
+  sums: [REFRESH - 5e3, async () => { state.sums = await rs.loadSums(ARCHIVE).catch((e) => { if (e.status === 404) return new Map(); throw e; }); }],
+  snirh: [m.HOUR, async () => { state.snirh = await sn.loadRecent(); for (const s of state.snirh.values()) s.area = m.areaAt([s.lon, s.lat], state.areas.features); }],
+  spain: [15 * 60e3, async () => { state.spainStations = await es.loadSpain(now()); }],
+};
+const reading = {};
+function read(what) {
+  const [age, load] = READ[what];
+  if (now() - (state.readTimes[what] ?? 0) < age) return null;
+  return reading[what] ??= load().then(() => { state.readTimes[what] = now(); state.failed.delete(what); })
+    .catch((e) => { console.error(e); state.failed.add(what); }).finally(() => { delete reading[what]; });
+}
+/** Draw the chosen stations, and read what they need. The list of stations needs all the networks. */
 async function loadDots() {
-  const field = $("dots").value, spain = state.spain && spainFits(field) && now() - state.spainAt > 15 * 60e3;
-  const snirh = (field in sn.FIELDS || state.station?.startsWith("snirh-")) && now() - state.snirhAt > m.HOUR;
-  const what = snirh ? "snirh" : field === "gust" || field in rs.DAYS ? field : spain ? "spain" : "";
+  const variable = $("dots").value, nets = variable === "off" ? [] : state.net === "T" ? nt.netsOf(variable) : [state.net], list = state.tab === "tempo";
   drawDots();
-  if (!what) return;
-  let failed = "";
-  try {
-    if (what === "gust") state.reports = await mt.loadReports(ARCHIVE, now());
-    else if (what === "snirh") { state.snirh = await sn.loadRecent(); state.snirhAt = now(); }
-    else if (what === "spain") { state.spainStations = await es.loadSpain(now()); state.spainAt = now(); }
-    else state.sums = await rs.loadSums(ARCHIVE).catch((e) => { if (e.status === 404) return new Map(); throw e; });
-  } catch (e) { console.error(e); failed = what === "snirh" ? field : what; }
-  if (field !== $("dots").value) return;
-  state.dotsError = failed;
-  drawDots();
-  drawStation();
+  const asked = [(list || nets.includes("A") || state.station in mt.AERODROMES) && read("gust"), (list || nets.includes("S") || state.station?.startsWith("snirh-")) && read("snirh"),
+    variable in rs.DAYS && read("sums"), state.spain && state.net === "I" && spainFits(variable) && read("spain")].filter(Boolean);
+  if (!asked.length) return;
+  await Promise.all(asked);
+  drawDots(); drawStation(); drawList();
+}
+
+/** Every station of the three networks, with its last value in words. */
+function allStations() {
+  const said = (...parts) => parts.filter(Boolean).join(", ");
+  return [...[...state.stations.values()].map((s) => ({ net: "I", id: s.id, name: s.name, lat: s.lat, lon: s.lon, value: now() - s.t < 4 * m.HOUR && said(s.temp !== null && `${fmt(s.temp)} °C`, s.wind !== null && `${fmt(s.wind, 0)} km/h`), note: m.dayClock(s.t) })),
+    ...state.silent.filter((s) => !state.stations.has(s.id)).map((s) => ({ net: "I", id: s.id, name: s.name, lat: s.lat, lon: s.lon, value: "", note: st.since(s.last), silent: true })),
+    ...Object.entries(mt.AERODROMES).map(([id, [name, lat, lon]]) => { const r = mt.reportAt(state.reports?.get(id), now(), 4 * m.HOUR); return { net: "A", id, name, lat, lon, value: r && (r.gust !== null ? `rajada ${fmt(r.gust, 0)} km/h` : r.wind !== null && `${fmt(r.wind, 0)} km/h`), note: r ? m.dayClock(r.t) : "sem comunicado recente" }; }),
+    ...[...(state.snirh?.values() ?? [])].map((s) => ({ net: "S", id: s.id, name: s.name, lat: s.lat, lon: s.lon, area: s.area, value: s.rain !== null ? `${fmt(s.rain)} mm` : s.temp !== null ? `${fmt(s.temp)} °C` : s.wind_max !== null && `${fmt(s.wind_max, 0)} km/h`,
+      note: s.rain !== null ? sn.dayName(s.rain_day) : s.temp !== null ? sn.dayName(s.temp_day) : s.wind_max !== null ? sn.dayName(s.wind_max_day) : `histórico, ${s.from.slice(0, 4)} a ${s.to.slice(0, 4)}` }))];
+}
+const areaOfStation = new Map();
+const LIST = 8;
+/** Stations of the place, in one list. With a municipality, the nearest first. */
+function drawList() {
+  if (state.tab !== "tempo") return;
+  const mine = myAreas(), town = townNow();
+  const here = allStations().filter((s) => { if (!mine) return true; if (!areaOfStation.has(s.id)) areaOfStation.set(s.id, s.area ?? m.areaAt([s.lon, s.lat], state.areas.features)); return mine.includes(areaOfStation.get(s.id)); });
+  const found = nt.pick(here, { net: state.listNet, text: $("find").value, at: town?.at }), shown = found.slice(0, state.listAll ? 60 : LIST);
+  $("listnets").innerHTML = ["T", "I", "A", "S"].map((net) => `<button type="button" data-listnet="${net}" aria-pressed="${net === state.listNet}">${nt.NETS[net]}</button>`).join("");
+  $("stationlist").innerHTML = (shown.length ? `<ul class="facts">${shown.map((s) => `<li>${s.silent ? `<span>${esc(s.name)}</span>` : `<button type="button" class="link" data-station="${esc(s.id)}">${esc(s.name)}</button>`}<strong>${s.value || "–"}</strong><small>${nt.icon(s.net, "open")} ${s.net === "A" ? "Aeródromo" : nt.NETS[s.net]}, ${s.note}${s.km === null ? "" : `, a ${fmt(s.km, 0)} km`}</small></li>`).join("")}</ul>` : "<p>Nenhuma estação com este nome neste local.</p>")
+    + (found.length > LIST ? `<button type="button" class="link" id="listall" aria-expanded="${state.listAll}">${state.listAll ? "Mostrar menos" : `Mostrar mais (${found.length})`}</button>` : "")
+    + (state.listAll && found.length > 60 ? '<p class="muted">Só as primeiras 60. Procure pelo nome ou escolha um local.</p>' : "")
+    + (!state.snirh || !state.reports ? `<p class="muted">${state.failed.has("snirh") || state.failed.has("gust") ? "Faltam os aeródromos ou o SNIRH, nova tentativa em breve." : "A ler os aeródromos e o SNIRH…"}</p>` : "");
 }
 
 const EXTREMES = { rain: ["Mais chuva", "mm"], hot: ["Mais calor", "°C"], cold: ["Mais frio", "°C"], wind: ["Mais vento médio", "km/h"] };
@@ -1418,9 +1452,10 @@ function openTab(id, { map = false, focus = false } = {}) {
   $("panes").scrollTop = 0;
   if (id === "protecao") loadCivil(true);
   if (id === "mar") loadRivers();
+  if (id === "tempo") { drawList(); loadDots(); }
   if (!map || !TAB_LAYERS[id]) return;
   const [dots, extra] = TAB_LAYERS[id]();
-  if (state.auto.dots && $("dots").value !== dots) { $("dots").value = dots; loadDots(); drawInfo(); }
+  if (state.auto.dots && $("dots").value !== dots) { $("dots").value = dots; setVariable(); }
   if (state.auto.extra && state.extra !== extra) { state.extra = extra; loadExtra(); }
   drawFields();
 }
@@ -1476,7 +1511,9 @@ async function openStation(id) {
   if (state.tab !== "tempo") openTab("tempo");
   drawDots();
   drawStation();
+  $("panes").scrollTop = 0;
   $("station").scrollIntoView({ block: "nearest", behavior: "smooth" });
+  if (/^[LS]|^snirh/.test(id)) loadDots();
   if (!state.observations) await loadObservations();
 }
 
@@ -1534,9 +1571,16 @@ function chart(rows) {
 
 function drawStation() {
   const el = $("station"), s = state.stations.get(state.station), other = state.snirh?.get(state.station);
-  el.hidden = !s && !other;
+  const aerodrome = state.station in mt.AERODROMES;
+  el.hidden = !s && !other && !aerodrome;
   $("p-tempo").classList.toggle("sheet", !el.hidden);
   if (other) { el.innerHTML = sn.panel(other); return; }
+  if (aerodrome) {
+    const list = state.reports?.get(state.station), t = now();
+    el.innerHTML = state.reports ? mt.panel(state.station, list, t) : `<header><h2>${mt.AERODROMES[state.station][0]}, aeródromo</h2><button type="button" class="link" data-close>Voltar às estações</button></header><p class="muted">${state.failed.has("gust") ? "Não foi possível ler os comunicados." : "A ler os comunicados…"}</p>`;
+    mt.wire(el, list, t);
+    return;
+  }
   if (!s) return;
   const area = m.areaAt([s.lon, s.lat], state.areas.features);
   const active = (state.warnings ?? []).filter((w) => w.area === area && m.stateAt(w, now()) === "on");
@@ -1546,7 +1590,7 @@ function drawStation() {
     : "sem avisos em vigor agora";
   const o = state.observations;
   const rows = o ? m.series(o, s.id) : null;
-  el.innerHTML = `<header><h2>${esc(s.name)}</h2><button type="button" class="link" data-close>Fechar</button></header>
+  el.innerHTML = `<header><h2>${esc(s.name)}</h2><button type="button" class="link" data-close>Voltar às estações</button></header>
     <p class="muted">Observação: ${m.fullClock(s.t)}</p>
     <dl><div><dt>Temperatura</dt><dd>${fmt(s.temp)} °C</dd></div><div><dt>Humidade</dt><dd>${fmt(s.hum, 0)} %</dd></div>
     <div><dt>Vento médio</dt><dd>${fmt(s.wind, 0)} km/h ${s.wind === null ? "" : m.windDir(s.dir)}</dd></div><div><dt>Chuva na hora</dt><dd>${fmt(s.rain)} mm</dd></div></dl>
@@ -1689,7 +1733,7 @@ async function loadStations() {
       state.areaStations.set(area, [...(state.areaStations.get(area) ?? []), s]);
     }
   } catch (e) { console.error(e); state.stationsError = true; }
-  drawDots(); drawHeadline(); drawStation();
+  drawDots(); drawHeadline(); drawStation(); drawList();
 }
 async function loadImage() {
   const product = state.product;
@@ -1728,7 +1772,7 @@ function notice(text) {
 
 async function share() {
   const areas = selectedAreas();
-  const url = `${location.origin}${location.pathname}#${m.toLink({ main: state.main, product: state.product, dots: $("dots").value,
+  const url = `${location.origin}${location.pathname}#${m.toLink({ main: state.main, product: state.product, dots: dotsField(), all: state.net === "T" && $("dots").value !== "off",
     area: areas.length === 1 ? areas[0] : null, station: state.station,
     forecast: state.forecast, isobars: state.isobars, fronts: state.fronts, estimate: state.estimate, radar: state.radar, extra: state.extra, town: state.town, tab: state.tab, t: state.playing ? null : state.t })}`;
   if (navigator.share && L.Browser.mobile) {
@@ -1745,7 +1789,7 @@ function openLink() {
   if (!Object.keys(link).length) return;
   if (link.main) state.main = link.main;
   if (link.product) { state.product = link.product; $("layer").value = link.product; }
-  if (link.dots) { $("dots").value = link.dots; state.auto.dots = false; }
+  if (link.dots) { const { variable, net } = nt.ofField(link.dots); $("dots").value = variable; state.net = link.all && nt.has(variable, "T") ? "T" : net; state.auto.dots = false; }
   if (link.area) state.selected = { area: link.area };
   if (link.station) state.station = link.station;
   if (link.forecast) state.forecast = link.forecast;
@@ -1800,7 +1844,8 @@ function listen() {
   $("play").onclick = () => play(true);
   $("playpast").onclick = () => play(false);
   $("dots").value = DOTS_START();
-  $("dots").onchange = () => { state.auto.dots = false; loadDots(); drawInfo(); };
+  $("dots").onchange = () => { state.auto.dots = false; setVariable(); };
+  $("find").oninput = () => { state.listAll = false; drawList(); };
   $("now").onclick = () => { stop(); setTime(null); };
   // The arrow keys go hour by hour; the step of the slider itself is 13 minutes.
   $("slider").onkeydown = (e) => {
@@ -1836,6 +1881,10 @@ function listen() {
     if (b.dataset.station) openStation(b.dataset.station);
     if (b.id === "particles") { state.particles = !state.particles; particles.move(state.particles); drawForecastScale(); }
     if (b.id === "estimate") { state.estimate = !state.estimate; if (state.estimate && state.forecast) { state.forecast = $("forecast").value = ""; loadForecast(); drawFields(); } loadEstimate(); drawInfo(); }
+    if (b.dataset.net) { state.auto.dots = false; setNet(b.dataset.net); }
+    if (b.dataset.listnet) { state.listNet = b.dataset.listnet; state.listAll = false; drawList(); document.querySelector(`[data-listnet="${state.listNet}"]`).focus(); }
+    if (b.id === "listall") { state.listAll = !state.listAll; drawList(); $("listall").focus(); }
+    if (b.id === "oldstations") { state.oldStations = !state.oldStations; drawDots(); }
     if (b.id === "spain") { state.spain = !state.spain; loadDots(); }
     if (b.id === "nearall") { state.nearAll = !state.nearAll; drawNear(); $("nearall").focus(); }
     if (b.id === "top3") { state.top3 = !state.top3; drawExtremes(); $("top3").focus(); }
