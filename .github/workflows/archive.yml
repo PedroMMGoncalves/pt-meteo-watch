@@ -1,9 +1,10 @@
 name: Archive
 
 on:
+  # GitHub starts scheduled runs hours late and drops many of them. Many attempts are
+  # scheduled and the script fetches only what is due: warnings 1 h, stations 6 h.
   schedule:
-    - cron: "41 * * * *"         # warnings, hourly
-    - cron: "53 0,6,12,18 * * *" # stations (and warnings), every 6 h
+    - cron: "3-59/10 * * * *"
   workflow_dispatch:             # both datasets
 
 permissions:
@@ -23,11 +24,16 @@ jobs:
         with:
           ref: ${{ github.ref_name }} # newest commit, even if this run waited in the queue
 
+      - name: Fetch what is due
+        if: ${{ github.event_name == 'schedule' }}
+        run: python3 scripts/archive.py due
+
       - name: Warnings
+        if: ${{ github.event_name != 'schedule' }}
         run: python3 scripts/archive.py warnings
 
       - name: Stations
-        if: ${{ !cancelled() && github.event.schedule != '41 * * * *' }}
+        if: ${{ !cancelled() && github.event_name != 'schedule' }}
         run: python3 scripts/archive.py stations
 
       # Also after a failure: the log of failed runs is part of the archive.

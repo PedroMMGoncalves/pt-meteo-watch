@@ -7,6 +7,7 @@ of observations. This script keeps what would otherwise be lost.
 Usage:
     python scripts/archive.py warnings [--data DIR]
     python scripts/archive.py stations [--data DIR]
+    python scripts/archive.py due      [--data DIR]   # only what is due, for the schedule
 
 Dependencies: Python >= 3.11, standard library only.
 
@@ -42,6 +43,9 @@ URLS = {
     "stations": BASE + "observation/meteorology/stations/stations.json",
 }
 USER_AGENT = "pt-meteo-watch (+https://github.com/PedroMMGoncalves/pt-meteo-watch)"
+# Shortest time between two runs of a dataset with "due". A little under 1 h and 6 h,
+# so that a run that starts slightly early is not skipped.
+INTERVAL = {"warnings": dt.timedelta(minutes=50), "stations": dt.timedelta(hours=5, minutes=30)}
 LEVELS = {"green", "yellow", "orange", "red"}
 WARNING_KEYS = ("idAreaAviso", "awarenessTypeName", "awarenessLevelID",
                 "startTime", "endTime", "text")
@@ -302,25 +306,42 @@ def run_stations(data: Path, now: dt.datetime, get=fetch) -> None:
 
 # ------------------------------------------------------------------------ main
 
-def main(argv=None, now=None, get=fetch) -> int:
+def due(data: Path, now: dt.datetime) -> list[str]:
+    """Datasets whose last run without error is older than their interval."""
+    last: dict[str, str] = {}
+    for path in sorted((data / "runs").glob("*.csv"))[-2:]:  # this month and the previous
+        last.update({r["dataset"]: r["fetched_at"] for r in read_csv(path) if r["status"] != "error"})
+    return [d for d, interval in INTERVAL.items()
+            if d not in last or now - dt.datetime.fromisoformat(last[d]) >= interval]
+
+
+def run_one(dataset: str, data: Path, now: dt.datetime, get) -> int:
     """Run one dataset. Failures are logged and return 1."""
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("dataset", choices=("warnings", "stations"))
-    ap.add_argument("--data", type=Path, default=Path("data"))
-    a = ap.parse_args(argv)
-    now = now or dt.datetime.now(dt.timezone.utc)
     try:
-        (run_warnings if a.dataset == "warnings" else run_stations)(a.data, now, get)
+        (run_warnings if dataset == "warnings" else run_stations)(data, now, get)
     except PartialError as e:  # already logged
-        print(f"PARTIAL {a.dataset}: {e}", file=sys.stderr)
+        print(f"PARTIAL {dataset}: {e}", file=sys.stderr)
         return 1
     except ERRORS as e:
         message = describe(e)
-        log_run(a.data, now, a.dataset, "error", message=message)
-        print(f"FAILED {a.dataset}: {message}", file=sys.stderr)
+        log_run(data, now, dataset, "error", message=message)
+        print(f"FAILED {dataset}: {message}", file=sys.stderr)
         return 1
-    print(f"ok {a.dataset}")
+    print(f"ok {dataset}")
     return 0
+
+
+def main(argv=None, now=None, get=fetch) -> int:
+    """Run one dataset, or those that are due. Return 1 if any failed."""
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("dataset", choices=("warnings", "stations", "due"))
+    ap.add_argument("--data", type=Path, default=Path("data"))
+    a = ap.parse_args(argv)
+    now = now or dt.datetime.now(dt.timezone.utc)
+    datasets = due(a.data, now) if a.dataset == "due" else [a.dataset]
+    if not datasets:
+        print("nothing due")
+    return max([run_one(d, a.data, now, get) for d in datasets], default=0)
 
 
 if __name__ == "__main__":

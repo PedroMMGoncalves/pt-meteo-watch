@@ -66,8 +66,9 @@ comes from `data/warnings`.
 - Warnings are issued by district or island group. They record what was
   forecast, not what happened.
 - A warning issued and withdrawn between two runs is not recorded.
-- Scheduled GitHub runs can be late or skipped. Stations tolerate two missed
-  runs in a row; warnings do not recover.
+- "Hourly" and "every 6 h" are targets. GitHub starts scheduled runs late and skips
+  many, so an attempt is scheduled every 10 min and only what is due is fetched.
+  Stations recover after a gap of up to about 23 h; warnings do not recover.
 - Wind is the hourly mean. The feed has no gusts.
 - Warning times are read as UTC, as on IPMA's warnings page. IPMA does not state
   the time zone of the observations; they are stored as published and assumed UTC.

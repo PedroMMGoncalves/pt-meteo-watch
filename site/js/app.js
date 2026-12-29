@@ -387,7 +387,7 @@ async function loadChanges() {
       ? list.map((c) => `<div class="change"><span class="muted">${m.clock(c.t)}</span><span>${esc(m.typeName(c.type))}, ${esc(c.areas.length > 6 && c.areas.length < 18 ? `${c.areas.length} áreas` : m.areaList(c.areas))}: ${esc(c.what)}</span></div>`).join("")
       : "<p>Sem alterações registadas hoje.</p>")
       + (snaps.length && snaps[0].t === from ? `<p class="muted">O arquivo começou hoje, às ${m.clock(from)}. Alterações anteriores não foram registadas.</p>` : "")
-      + `<p class="muted">${run ? `Arquivo verificado ${m.local(run).date === today ? "às " + m.clock(run) : m.fullClock(run)}. ` : ""}A hora é a da deteção, com até uma hora ou mais de atraso.</p>`;
+      + `<p class="muted">${run ? `Arquivo verificado ${m.local(run).date === today ? "às " + m.clock(run) : m.fullClock(run)}. ` : ""}A hora é a da deteção, que pode ter horas de atraso.</p>`;
   } catch {
     el.innerHTML = '<p class="muted">Não foi possível ler o arquivo de avisos.</p>';
   }

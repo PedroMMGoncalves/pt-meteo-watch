@@ -158,5 +158,32 @@ class Stations(Base):
         self.assertFalse((self.d / "stations").exists())
 
 
+class Due(Base):
+    """GitHub starts scheduled runs late or never, so the script decides what is due."""
+
+    def due(self, minutes, **kw):
+        now = T0 + dt.timedelta(minutes=minutes)
+        src = {"warnings": [warning()], "observations": window(dt.datetime(2026, 12, 30)),
+               "stations": station_list(), **kw}
+        before = len(self.runs())
+        code = self.run_it("due", now=now, **src)
+        return code, [r["dataset"] for r in self.runs()[before:]]
+
+    def test_each_dataset_runs_at_its_own_interval(self):
+        self.assertEqual(self.due(0), (0, ["warnings", "stations"]))
+        self.assertEqual(self.due(10), (0, []))
+        self.assertEqual(self.due(60), (0, ["warnings"]))
+        self.assertEqual(self.due(360), (0, ["warnings", "stations"]))
+
+    def test_a_failure_is_tried_again_and_does_not_stop_the_other(self):
+        self.assertEqual(self.due(0, warnings=a.SourceError("HTTP 503")), (1, ["warnings", "stations"]))
+        self.assertEqual(self.due(10), (0, ["warnings"]))
+
+    def test_the_last_run_is_found_in_the_previous_month(self):
+        self.run_it("warnings", now=dt.datetime(2026, 12, 31, 23, 50, tzinfo=UTC), warnings=[warning()])
+        now = dt.datetime(2027, 1, 1, 0, 10, tzinfo=UTC)
+        self.assertNotIn("warnings", a.due(self.d, now))
+
+
 if __name__ == "__main__":
     unittest.main()
