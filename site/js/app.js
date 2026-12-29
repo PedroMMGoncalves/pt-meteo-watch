@@ -678,7 +678,7 @@ function drawFronts(loaded = false) {
     main.layers.fronts = { key, overlay: overlay.addTo(main.map) };
   }
   const text = !chart ? (state.frontCharts ? "Sem carta para esta hora" : state.frontError ? "Cartas indisponíveis, nova tentativa em breve" : "A carregar as cartas…")
-    : `${chart.hours ? "Carta prevista para" : "Análise de"} ${m.dayClock(valid)}${moved ? `. Posição às ${m.clock(t)} estimada com o vento do modelo` : still ? "" : ", sem ajuste à hora do mapa"}`;
+    : `${chart.hours ? "Carta prevista para" : "Análise de"} ${m.dayClock(valid)}${moved ? `. Posição às ${m.clock(t)} estimada com o vento do modelo` : still ? "" : loaded ? ", sem ajuste à hora do mapa" : ". A ajustar à hora do mapa…"}`;
   setLegend("frontscale", state.fronts ? "Frentes" : "", `${chart ? `<p class="kinds">${Object.values(fr.FRONTS).map(([name, c]) => `<span style="--c:${c}">${name}</span>`).join("")}</p>` : ""}<small>${text}</small>${
     !chart ? "" : `<small>${chart.hours ? 'Com base na carta da <a href="https://ocean.weather.gov/Atl_tab.php">NOAA, Ocean Prediction Center</a>' : 'Com base na carta do <a href="https://www.dwd.de/">Deutscher Wetterdienst</a>'}</small>`}`);
 }
