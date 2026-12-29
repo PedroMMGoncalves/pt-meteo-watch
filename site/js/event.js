@@ -1,0 +1,189 @@
+// Report of an event: a place and some days, made in the browser from the files of the archive.
+// Nothing is estimated: what was not measured or not stored is said. Pure functions, tested in tests/.
+import { AREAS, areaName, areaAt, esc, fmt, HOUR, LEVEL_NAME, LEVELS, local, regionOf, typeName } from "./model.js";
+import { parseCsv, when } from "./episodes.js";
+import { areaOptions, periodName, REGIONS } from "./stats.js";
+import { KINDS } from "./occurrences.js";
+import { AERODROMES, parseReports } from "./metar.js";
+
+export const MOST_DAYS = 31, FIRST = "2026-12-28"; // first whole day of the archive of IPMA
+const DAY = 24 * HOUR, KMH = 3.6, TOP = 10;
+export const link = (area, from, to) => `#evento&area=${area}&de=${from}&a=${to}`;
+export const plus = (day, n) => new Date(Date.parse(day) + n * DAY).toISOString().slice(0, 10);
+export function daysOf(from, to) {
+  const out = [];
+  for (let d = from; d <= to; d = plus(d, 1)) out.push(d);
+  return out;
+}
+/** Midnight of a day in the time of mainland Portugal. */
+export const midnight = (day) => [0, -HOUR, HOUR].map((h) => Date.parse(day) + h).find((t) => { const l = local(t); return l.date === day && l.time === "00:00"; }) ?? Date.parse(day);
+const upper = (s) => s[0].toUpperCase() + s.slice(1);
+/** "27 a 29 de janeiro de 2026" */
+export function spanName(from, to) {
+  if (from === to) return periodName(from);
+  if (from.slice(0, 7) === to.slice(0, 7)) return `${+from.slice(8)} a ${periodName(to)}`;
+  return `${from.slice(0, 4) === to.slice(0, 4) ? periodName(from).replace(/ de \d{4}$/, "") : periodName(from)} a ${periodName(to)}`;
+}
+export const areasOf = (area) => (area in REGIONS ? Object.keys(AREAS).filter((a) => regionOf(a) === area) : [area]);
+
+/** What is wrong with the choice, or "". */
+export function problem({ area, from, to }, now) {
+  const n = from && to ? daysOf(from, to > plus(from, 400) ? plus(from, 400) : to).length : 0;
+  if (!area || !n) return "Escolha o local e os dois dias.";
+  if (from > local(now).date) return "O período ainda não começou.";
+  return n > MOST_DAYS ? `O período tem de ter no máximo ${MOST_DAYS} dias.` : "";
+}
+
+// -------------------------------------------------------------------- SNIRH
+
+/** Rows of a file years/<area>/<year>.csv: [{id, variable, year, values}], with wind in km/h. */
+export const parseYear = (text, year) => parseCsv(text).map((r) => ({ id: r.id, variable: r.variable, year,
+  values: r.values.split(" ").map((v) => (v === "-" ? null : r.variable === "wind_max" ? v * KMH : +v)) }));
+/** SNIRH dates the rain by the reading at 09:00, so the rain of a day is mostly in the row of the next. */
+export const SHIFT = { rain: 1, wind_max: 0, tmin: 0, tmax: 0 };
+/** {variable: [{id, values: one for each day, sum, max, min, day of the extreme, n}]} */
+export function fromYears(rows, from, to) {
+  const out = {};
+  for (const variable of Object.keys(SHIFT)) {
+    const days = daysOf(plus(from, SHIFT[variable]), plus(to, SHIFT[variable])), by = new Map();
+    for (const r of rows) {
+      if (r.variable !== variable) continue;
+      if (!by.has(r.id)) by.set(r.id, days.map(() => null));
+      days.forEach((d, i) => { if (+d.slice(0, 4) === r.year) by.get(r.id)[i] = r.values[Math.round((Date.parse(d) - Date.UTC(r.year, 0)) / DAY)] ?? null; });
+    }
+    out[variable] = [...by].map(([id, values]) => row(id, values, days, variable)).filter(Boolean);
+  }
+  return out;
+}
+function row(id, values, days, variable, whole = values.map((v) => v !== null)) {
+  const known = values.filter((v) => v !== null);
+  if (!known.length) return null;
+  const best = variable === "tmin" ? Math.min(...known) : Math.max(...known);
+  return { id, values, best, day: days[values.indexOf(best)], sum: known.reduce((a, b) => a + b, 0), n: known.length, whole: whole.every(Boolean) };
+}
+
+// --------------------------------------------------------------------- IPMA
+
+/** The same from the daily files of data/stats/days: [{day, rows or null}], days of 0 to 23 h UTC. */
+export function fromDays(files, wanted) {
+  const out = {}, days = files.map((f) => f.day);
+  for (const [variable, column] of [["rain", "rain"], ["wind_max", "wind_max"], ["tmin", "tmin"], ["tmax", "tmax"]]) {
+    const by = new Map();
+    files.forEach(({ rows }, i) => {
+      for (const r of rows ?? []) {
+        if (!wanted.has(r.idEstacao)) continue;
+        if (!by.has(r.idEstacao)) by.set(r.idEstacao, { values: days.map(() => null), whole: days.map(() => false) });
+        const k = by.get(r.idEstacao);
+        k.values[i] = r[column];
+        k.whole[i] = r[column] !== null && (variable !== "rain" || r.rain_hours >= 24);
+      }
+    });
+    out[variable] = [...by].map(([id, k]) => row(id, k.values, days, variable, k.whole)).filter(Boolean);
+  }
+  return out;
+}
+export const sorted = (list, variable) => [...list].sort((a, b) => (variable === "rain" ? b.sum - a.sum : variable === "tmin" ? a.best - b.best : b.best - a.best));
+
+// ----------------------------------------------------------- warnings and other files
+
+/** Warnings with a part of their last known period in these days. */
+export function warningsOf(episodes, areas, from, to) {
+  const a = midnight(from), b = midnight(plus(to, 1));
+  return episodes.filter((e) => areas.includes(e.area) && e.outcome !== "merged" && Math.min(e.start_first, e.start_last) < b && e.end_last > a)
+    .sort((x, y) => LEVELS[y.level_max] - LEVELS[x.level_max] || x.start_last - y.start_last);
+}
+/** Occurrences that started in these days, one row each, with its municipality and kind. */
+export function occurrencesOf(rows, towns, areas, from, to) {
+  const place = new Map(towns.filter((t) => t.code < "19").map((t) => [t.name, t.areas])), by = new Map();
+  for (const r of rows) by.set(r.number, { ...(by.get(r.number) ?? {}), ...r, closed: r.event === "closed" ? r.seen_at : by.get(r.number)?.closed ?? null });
+  const kind = (code) => Object.entries(KINDS).find(([, [, , codes]]) => code in codes)?.[1][0] ?? "Outras";
+  return [...by.values()].map((r) => ({ kind: kind(r.code), type: r.type, town: r.municipality, start: Date.parse(r.started_at), closed: r.closed && Date.parse(r.closed) }))
+    .filter((o) => { const d = local(o.start).date; return d >= from && d <= to && place.get(o.town)?.some((x) => areas.includes(x)); }).sort((a, b) => a.start - b.start);
+}
+/** Highest gust reported by each aerodrome of the place. */
+export function gustsOf(texts, features, areas, from, to) {
+  const a = midnight(from), b = midnight(plus(to, 1)), reports = parseReports(...texts);
+  return Object.entries(AERODROMES).filter(([, [, lat, lon]]) => areas.includes(areaAt([lon, lat], features))).map(([id, [name]]) => {
+    const list = (reports.get(id) ?? []).filter((r) => r.t >= a && r.t < b), top = list.filter((r) => r.gust !== null).reduce((x, r) => (!x || r.gust > x.gust ? r : x), null);
+    return { name, reports: list.length, gust: top?.gust ?? null, t: top?.t ?? null };
+  }).filter((r) => r.reports).sort((x, y) => (y.gust ?? 0) - (x.gust ?? 0));
+}
+
+// ------------------------------------------------------------------------ html
+
+const short = (d) => `${+d.slice(8)}/${+d.slice(5, 7)}`;
+const UNIT = { rain: "mm", wind_max: "km/h", tmin: "°C", tmax: "°C" };
+const digits = (v) => (v === "wind_max" ? 0 : 1);
+
+export function formHtml({ area, from, to }, today, message) {
+  const date = (id, name, value) => `<label>${name}<input type="date" id="${id}" value="${value}" min="1900-01-01" max="${today}" required></label>`;
+  return `<form id="eventform" class="statbar"><label>Local<select id="evarea" required><option value="">Escolher</option>${areaOptions(area)}</select></label>
+    ${date("evfrom", "Primeiro dia", from)}${date("evto", "Último dia", to)}<button type="submit" class="go">Criar relatório</button><p id="everror" role="alert">${message}</p></form>`;
+}
+export const introHtml = () => `<section><h3>O que tem o relatório</h3><p>Escolha um local e até ${MOST_DAYS} dias. O relatório é feito no momento, no seu navegador, com os dados do arquivo.</p>
+    <ul><li><strong>Dados antigos, só do continente:</strong> chuva, vento máximo e temperatura por dia, das estações do SNIRH. As séries de chuva mais antigas começam no início do século XX, mas a maioria começa depois de 1930. O vento máximo e a maior parte da temperatura só existem em anos recentes.</li>
+    <li><strong>Desde 28 de dezembro de 2026:</strong> avisos e estações do IPMA, rajadas dos aeródromos e, no continente, ocorrências da ANEPC.</li></ul>
+    <p>Exemplos: <a href="${link("LRA", "2026-01-27", "2026-01-29")}">Leiria, 27 a 29 de janeiro de 2026</a>, <a href="${link("LSB", "1967-11-25", "1967-11-26")}">Lisboa, 25 e 26 de novembro de 1967</a>.</p></section>`;
+
+/** One table of stations: the first ones, and the others behind a button. */
+function tableHtml(list, variable, days, names, records) {
+  const rain = variable === "rain", many = days.length > 7, unit = UNIT[variable], f = (v) => (v === null ? "–" : fmt(v, digits(variable)));
+  const line = (r) => {
+    const s = names.get(r.id), old = records?.get(r.id), record = old && old.day === r.day && old.years >= 10;
+    return `<tr><td>${s?.href ? `<a href="${s.href}">${esc(s.name)}</a>` : esc(s?.name ?? r.id)}${s?.area ? `<small>${esc(areaName(s.area))}</small>` : ""}${record ? `<small>${variable === "tmin" ? "o mais baixo" : "o mais alto"} da série, desde ${old.since}</small>` : ""}</td>
+      ${rain ? `<td class="n"><strong>${r.whole ? "" : "≥ "}${f(r.sum)}</strong></td>` : ""}${many ? `<td class="n">${rain ? f(r.best) : `<strong>${f(r.best)}</strong>`}</td><td>${short(r.day)}</td>` : r.values.map((v) => `<td class="n">${!rain && v === r.best ? `<strong>${f(v)}</strong>` : f(v)}</td>`).join("")}</tr>`;
+  };
+  const head = `<thead><tr><th>Estação</th>${rain ? `<th class="n">Total, ${unit}</th>` : ""}${many ? `<th class="n">${rain ? "Dia com mais" : { tmin: "Mais baixa", tmax: "Mais alta" }[variable] ?? "Mais alto"}, ${unit}</th><th>Dia</th>` : days.map((d) => `<th class="n">${short(d)}${rain ? "" : `, ${unit}`}</th>`).join("")}</tr></thead>`;
+  const table = (rows) => `<div class="scroll" tabindex="0" role="group" aria-label="Tabela"><table class="stats">${head}<tbody>${rows.map(line).join("")}</tbody></table></div>`;
+  return table(list.slice(0, TOP)) + (list.length > TOP ? `<details><summary>Mais ${list.length - TOP} ${list.length === TOP + 1 ? "estação" : "estações"}</summary>${table(list.slice(TOP))}</details>` : "");
+}
+
+/** Stations of the two networks for one variable. They are never joined: their days and their wind are different. */
+export function variableHtml(variable, d) {
+  const say = { rain: ["Chuva", "chuva"], wind_max: ["Vento", "vento"], tmax: ["Temperatura mais alta", "temperatura"], tmin: ["Temperatura mais baixa", "temperatura"] }[variable];
+  const part = (source, note) => {
+    const list = sorted(d[source]?.[variable] ?? [], variable);
+    if (!list.length) return "";
+    const days = daysOf(plus(d.from, source === "snirh" ? SHIFT[variable] : 0), plus(d.to, source === "snirh" ? SHIFT[variable] : 0));
+    return `<h4>${source === "snirh" ? "SNIRH" : "IPMA"}: ${list.length} ${list.length === 1 ? "estação" : "estações"}</h4>${tableHtml(list, variable, days, d.names, source === "snirh" ? d.records[variable] : null)}<p class="muted">${note}</p>`;
+  };
+  const html = part("ipma", { rain: "Dias das 0 às 23 h UTC.", wind_max: "Hora com o vento médio mais forte. O IPMA não publica as rajadas das estações.", tmax: "Médias horárias: o extremo real é mais acentuado.", tmin: "Médias horárias: o extremo real é mais acentuado." }[variable])
+    + part("snirh", { rain: "Cada data é a das 24 h até às 9:00 desse dia, por isso os valores vão do dia seguinte ao primeiro até ao dia seguinte ao último.", wind_max: "Vento máximo registado pela estação numa hora do dia. Numa tempestade uma estação pode falhar antes do pior: um traço quer dizer que não há valor.", tmax: "Valores do dia.", tmin: "Valores do dia." }[variable]);
+  const gusts = variable === "wind_max" && d.gusts?.length ? `<h4>Rajadas comunicadas pelos aeródromos</h4><ul>${d.gusts.map((g) => `<li>${g.name}: ${g.gust === null ? "nenhuma comunicada" : `<strong>${fmt(g.gust, 0)} km/h</strong>, ${when(g.t)}`}</li>`).join("")}</ul>` : "";
+  return `<section><h3>${say[0]}</h3>${variable === "rain" ? d.map ?? "" : ""}${html + gusts || `<p>Sem medições de ${say[1]} neste local e período.</p>`}</section>`;
+}
+
+const best = (d, variable) => ["snirh", "ipma"].flatMap((s) => (d[s]?.[variable] ?? []).map((r) => ({ ...r, source: s }))).reduce((a, r) => (!a || (variable === "tmin" ? r.best < a.best : r.best > a.best) ? r : a), null);
+export function summaryHtml(d) {
+  const card = (title, value, note) => `<div class="stat"><span>${title}</span><strong>${value}</strong><small>${note}</small></div>`;
+  const extreme = (variable, title) => { const r = best(d, variable); return r ? card(title, `${fmt(r.best, digits(variable))}\u00a0${UNIT[variable]}`, `${esc(d.names.get(r.id)?.name ?? r.id)}, ${short(r.day)} (${r.source.toUpperCase()})`) : ""; };
+  const top = d.warnings?.find((e) => !(e.outcome === "withdrawn" && e.outcome_seen <= e.start_last)), n = d.occurrences?.length;
+  return `<div class="cards">${d.warnings === null ? "" : card("Aviso mais alto", top ? upper(LEVEL_NAME[top.level_max]) : "Nenhum", top ? `${esc(typeName(top.type))}, ${esc(areaName(top.area))}` : "no arquivo")}
+    ${extreme("rain", "Dia com mais chuva")}${extreme("wind_max", "Vento mais forte")}${extreme("tmax", "Temperatura mais alta")}${extreme("tmin", "Temperatura mais baixa")}${d.occurrences === null ? "" : card("Ocorrências", fmt(n, 0), "começadas nestes dias")}</div>`;
+}
+
+export function warningsHtml(d, stateOf) {
+  if (d.warnings === null) return `<section><h3>Avisos do IPMA</h3><p>O arquivo de avisos começou a 28 de dezembro de 2026, por isso não os tem para este período. Não quer dizer que não houve avisos.</p></section>`;
+  return `<section><h3>Avisos do IPMA</h3>${d.warnings.length ? `<div class="scroll" tabindex="0" role="group" aria-label="Tabela"><table><thead><tr><th>Fenómeno e área</th><th>Nível mais alto</th><th>Período</th><th>Estado</th></tr></thead>
+    <tbody>${d.warnings.map((e) => `<tr><td><a href="#episodio=${e.id}">${esc(typeName(e.type))}, ${esc(areaName(e.area))}</a></td><td><span class="chip on ${e.level_max}">${LEVEL_NAME[e.level_max]}</span></td><td>${when(e.start_last)} a ${when(e.end_last)}</td><td>${stateOf(e).text}</td></tr>`).join("")}</tbody></table></div>`
+    : "<p>Sem avisos no arquivo para este local e período.</p>"}${d.partialWarnings ? '<p class="muted">O arquivo de avisos começou às 22:54 de 28 de dezembro de 2026: os avisos que acabaram antes não estão aqui.</p>' : ""}</section>`;
+}
+
+export function occurrencesHtml(d) {
+  if (d.occurrences === null) return `<section><h3>Ocorrências da proteção civil</h3><p>${d.mainland ? "O arquivo de ocorrências começou a 29 de dezembro de 2026, por isso não as tem para este período. Não quer dizer que não houve ocorrências." : "A fonte só tem ocorrências do continente."}</p></section>`;
+  const kinds = new Map();
+  for (const o of d.occurrences) kinds.set(o.kind, [...(kinds.get(o.kind) ?? []), o]);
+  return `<section><h3>Ocorrências da proteção civil</h3>${kinds.size ? `<ul>${[...kinds].sort((a, b) => b[1].length - a[1].length).map(([k, l]) => `<li><strong>${k}: ${l.length}</strong>, em ${[...new Set(l.map((o) => o.town))].sort((a, b) => a.localeCompare(b, "pt")).map(esc).join(", ")}</li>`).join("")}</ul>
+    <details><summary>Lista das ${d.occurrences.length} ocorrências</summary><div class="scroll" tabindex="0" role="group" aria-label="Tabela"><table><thead><tr><th>Início</th><th>Tipo</th><th>Concelho</th></tr></thead><tbody>${d.occurrences.map((o) => `<tr><td>${when(o.start)}</td><td>${esc(o.type)}</td><td>${esc(o.town)}</td></tr>`).join("")}</tbody></table></div></details>`
+    : "<p>Nenhuma no arquivo para este local e período.</p>"}<p class="muted">Só perigos naturais, lidas cerca de uma vez por hora: as curtas podem faltar. Uma ocorrência é um pedido de socorro e a causa nem sempre é o tempo. Fonte: ANEPC.${d.partialOccurrences ? " O arquivo começou às 14:53 de 29 de dezembro de 2026: antes disso só tem as que ainda estavam abertas." : ""}</p></section>`;
+}
+
+/** The values of the tables, for a spreadsheet. */
+export function csvOf(d) {
+  const cell = (v) => (/[",\n]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v), out = [["rede", "estacao", "variavel", "unidade", "data", "valor"].join()];
+  for (const source of ["ipma", "snirh"]) for (const variable of Object.keys(SHIFT)) {
+    const from = plus(d.from, source === "snirh" ? SHIFT[variable] : 0), name = { rain: "chuva", wind_max: source === "ipma" ? "vento medio, hora mais forte" : "vento maximo", tmin: "temperatura minima", tmax: "temperatura maxima" }[variable];
+    for (const r of d[source]?.[variable] ?? []) r.values.forEach((v, i) => { if (v !== null) out.push([source.toUpperCase(), d.names.get(r.id)?.name ?? r.id, name, UNIT[variable], plus(from, i), String(+v.toFixed(1))].map(cell).join()); });
+  }
+  return `${out.join("\n")}\n`;
+}

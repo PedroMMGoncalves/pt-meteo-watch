@@ -94,8 +94,10 @@ SAME = 10                # days with the same humidity
 MONTH = ("period", "rain", "days_rain", "temp", "tmin", "tmax", "days_temp", "wind", "days_wind", "wind_max",
          "humidity", "radiation", "evaporation", "et0")
 STATION = ("id", "source", "code", "name", "area", "lat", "lon", "altitude", "status", "now", "from", "to", "days_rain", "days_temp", "days_wind",
-           "rain_year", "years", "rain_max", "rain_max_day", "wind_max", "wind_max_day", "tmax", "tmax_day", "tmin", "tmin_day", "excluded", "daily")
+           "rain_year", "years", "rain_max", "rain_max_day", "wind_max", "wind_max_day", "tmax", "tmax_day", "tmin", "tmin_day", "excluded", "daily",
+           "rain_from", "wind_max_from", "tmax_from", "tmin_from")
 RECENT = ("id", "name", "lat", "lon", "from", "to", "rain", "rain_day", "wind_max", "wind_max_day", "temp", "tmin", "tmax", "temp_day")
+EVENT = ("rain", "wind_max", "tmin", "tmax")   # variables of the report of an event
 LATEST = 30              # days after which a last value is not written for the map
 FLAG = ("id", "variable", "from", "to", "values", "test", "action")
 
@@ -558,7 +560,22 @@ def facts(days: dict[int, dict], periods: list[tuple]) -> dict:
         got = [(r[key], -d if pick is max else d) for d, r in days.items() if key in r]
         if got:
             v, d = pick(got)
-            out |= {name: text(v), f"{name}_day": iso(abs(d))}
+            out |= {name: text(v), f"{name}_day": iso(abs(d)), f"{key}_from": iso(min(d for d, r in days.items() if key in r))}
+    return out
+
+
+def year_rows(id_: str, days: dict[int, dict]) -> dict[int, list[tuple]]:
+    """{year: [(id, variable, values)]}: a value for each day of the year separated by spaces, "-" where
+    nothing was measured. The report of an event reads one of these files instead of every station."""
+    years: dict[int, dict[int, dict]] = {}
+    for d, row in days.items():
+        years.setdefault(dt.date.fromordinal(d).year, {})[d] = row
+    out = {}
+    for y, rows in years.items():
+        first, last = dt.date(y, 1, 1).toordinal(), dt.date(y, 12, 31).toordinal()
+        for k in EVENT:
+            if any(k in r for r in rows.values()):
+                out.setdefault(y, []).append((id_, k, " ".join(text(rows.get(d, {}).get(k)) or "-" for d in range(first, last + 1))))
     return out
 
 
@@ -709,6 +726,15 @@ def build(raw: Path, out: Path) -> None:
               for f in json.loads(AREAS.read_text("utf-8"))["features"]]
     for r in listed:
         r["area"] = area_of(r["lon"], r["lat"], shapes) if r["lat"] is not None else ""
+    area = {r["id"]: r["area"] for r in listed}
+    files: dict[tuple, list] = {}
+    for s in some:
+        id_ = f"snirh-{s['uid']}"
+        if area[id_]:
+            for y, rows in year_rows(id_, s["days"]).items():
+                files.setdefault((area[id_], y), []).extend(rows)
+    for (code, y), rows in files.items():
+        write(out / f"years/{code}/{y}.csv", ("id", "variable", "values"), sorted(rows))
     write(out / "stations.csv", STATION, [tuple("" if r.get(k) is None else r.get(k, "") for k in STATION) for r in listed])
     write(out / "quality.csv", FLAG, flags)
     today = dt.date.today().toordinal()

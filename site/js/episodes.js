@@ -115,6 +115,13 @@ export function groupEpisodes(list) {
     .sort((a, b) => b.day.localeCompare(a.day) || a.type.localeCompare(b.type));
 }
 
+const isDay = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v ?? "") && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().startsWith(v);
+/** Place and days of the report of an event; from and to are empty when they are not valid. */
+function eventOf(q) {
+  const area = q.get("area") ?? "", from = q.get("de"), to = q.get("a") ?? from, ok = isDay(from) && isDay(to) && from <= to;
+  return { area: area in AREAS || /^[cma]$/.test(area) ? area : "", from: ok ? from : "", to: ok ? to : "" };
+}
+
 /** Address after "#": the list, one episode, a monthly report or the comparisons. */
 export function route(hash) {
   const q = new URLSearchParams(hash.replace(/^#/, ""));
@@ -122,6 +129,7 @@ export function route(hash) {
   const date = id?.match(/^[A-Z]{3}-[a-z0-9-]+-(\d{4})(0[1-9]|1[0-2])\d{2}T\d{4}(-\d+)?$/);
   if (date) return { view: "episode", id, month: `${date[1]}-${date[2]}` };
   if (q.has("relatorio")) return { view: "report", month: month.test(q.get("relatorio")) ? q.get("relatorio") : null };
+  if (q.has("evento")) return { view: "event", ...eventOf(q) };
   if (q.has("comparacao")) return { view: "compare" };
   if (q.has("estacoes")) return { view: "stations" };
   if (q.has("historico")) {

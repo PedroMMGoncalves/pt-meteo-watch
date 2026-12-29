@@ -7,7 +7,7 @@ import { chart } from "./series.js";
 import { areaOptions, periodName, placeName, REGIONS } from "./stats.js";
 
 const SHORT = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
-const TEXT = new Set(["id", "source", "code", "name", "area", "status", "now", "from", "to", "date", "period", "rain_max_day", "tmax_day", "tmin_day", "wind_max_day", "variable", "method", "stations"]);
+const TEXT = new Set(["id", "source", "code", "name", "area", "status", "now", "from", "to", "date", "period", "rain_max_day", "tmax_day", "tmin_day", "wind_max_day", "rain_from", "wind_max_from", "tmax_from", "tmin_from", "variable", "method", "stations"]);
 /** Rows with numbers, null where blank, and wind in km/h. */
 export const parseRows = (text) => parseCsv(text).map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, TEXT.has(k) ? v : v === "" ? null : k.startsWith("wind") ? +v * 3.6 : +v])));
 

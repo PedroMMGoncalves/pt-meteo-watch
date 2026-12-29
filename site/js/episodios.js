@@ -4,6 +4,7 @@
 import * as x from "./episodes.js";
 import * as st from "./stats.js";
 import * as hs from "./history.js";
+import * as ev from "./event.js";
 import { chart } from "./series.js";
 import { AREAS, areaName, clock, esc, fmt, HOUR, LEVEL_NAME, LEVELS, local, regionOf, typeName } from "./model.js";
 import { get } from "./satellite.js";
@@ -165,7 +166,7 @@ async function sheet(index, { id, month }, now, mine) {
     <section><h3>Medido nas estações</h3>${measuredHtml(measured, e, state, now)}</section>
     ${sea ? '<section><h3>Ondas no modelo</h3><div id="waves"><p class="muted">A ler o modelo…</p></div></section>' : ""}
     ${others.length ? `<section class="others-box"><h3>Outras áreas com o mesmo fenómeno neste período</h3><ul class="others">${others.map((k) => `<li><a href="#episodio=${k.id}">${esc(areaName(k.area))}, ${LEVEL_NAME[k.level_max]}</a></li>`).join("")}</ul></section>` : ""}
-    <p class="caption"><button type="button" class="print">Imprimir esta ficha</button></p>`;
+    <p class="caption"><button type="button" class="print">Imprimir esta ficha</button> <a href="${ev.link(e.area, local(e.start_last).date, local(e.end_last - 1).date)}">Relatório do evento, com todas as medições</a></p>`;
 }
 
 // --------------------------------------------------------------------- report
@@ -311,9 +312,62 @@ async function history(_, { id, at, area, full }) {
   return `${heading(s.name)}${hs.stationHtml(s, rows, when, years, extra)}${source}<a href="${HISTORY}months/${s.id}.csv">Meses e anos</a>${s.daily ? ` e <a href="${HISTORY}days/${s.id}.csv">dias</a>` : ""}${method.length ? ` e <a href="${HISTORY}completed/${s.id}.csv">série completada</a>` : ""} em CSV, com o vento em m/s.</p>`;
 }
 
+// ---------------------------------------------------------- report of an event
+
+let shown = null; // the report on the page, for its CSV
+const readAll = (paths, parse, from) => Promise.all(paths.map((p) => read(p, parse, from)));
+async function event(index, to, now) {
+  const { area, from, to: end } = to, today = local(now).date, wrong = ev.problem({ area, from, to: end }, now), blank = !area && !from;
+  const form = ev.formHtml(to, today, blank ? "" : wrong);
+  shown = null;
+  if (wrong) return `${heading("Relatório de um evento")}${form}${ev.introHtml()}`;
+  const areas = ev.areasOf(area), last = ev.plus(end, 1), years = [...new Set([from.slice(0, 4), last.slice(0, 4)])], days = ev.daysOf(from, end > today ? today : end), recent = days.filter((d) => d >= ev.FIRST);
+  const months = [...new Set([ev.plus(`${from.slice(0, 7)}-01`, -1), ...days, last].map((d) => d.slice(0, 7)))], kept$ = months.filter((m) => m in index.months);
+  const mainland = areas.some((a) => regionOf(a) === "c"), hasWarnings = recent.length > 0, hasOccurrences = mainland && end >= "2026-12-29";
+  const [features, old, ipma, daily, snirh, episodes, metar, towns, occurrences] = await Promise.all([local$("data/areas.json"), read("stations.csv", hs.parseRows, HISTORY), read("stats/stations.csv", st.parseStations),
+    readAll(recent.map((d) => `stats/days/${d.slice(0, 4)}/${d}.csv`), st.parseRows),
+    Promise.all(areas.flatMap((a) => years.map((y) => read(`years/${a}/${y}.csv`, (text) => ev.parseYear(text, +y), HISTORY)))),
+    hasWarnings ? Promise.all(kept$.map(table)) : null, readAll(recent.length ? [...recent, last].map((d) => `metar/${d.slice(0, 4)}/${d}.csv`) : [], (text) => text),
+    hasOccurrences ? local$("data/towns.json") : null, hasOccurrences ? readAll(months.concat(today.slice(0, 7)).filter((m, i, l) => l.indexOf(m) === i && m >= "2026-12").map((m) => `occurrences/${m}.csv`), x.parseCsv) : null]);
+  const here = (ipma ?? []).filter((s) => areas.includes(s.area)), names = new Map([...here.map((s) => [s.id, { name: s.name, area: areas.length > 1 ? s.area : null }]), ...(old ?? []).map((s) => [s.id, { name: s.name, area: areas.length > 1 ? s.area : null, href: hs.link(s.id, from.slice(0, 7)) }])]);
+  const records = Object.fromEntries([["rain", "rain_max_day"], ["wind_max", "wind_max_day"], ["tmax", "tmax_day"], ["tmin", "tmin_day"]].map(([k, d]) => [k, new Map((old ?? []).filter((s) => s[`${k}_from`]).map((s) => [s.id, { day: s[d], since: s[`${k}_from`].slice(0, 4), years: s.to.slice(0, 4) - s[`${k}_from`].slice(0, 4) }]))]));
+  const texts = metar.filter(Boolean), d = { area, from, to: end, names, records, mainland, ipma: ev.fromDays(recent.map((day, i) => ({ day, rows: daily[i] })), new Set(here.map((s) => s.id))), snirh: ev.fromYears(snirh.flatMap((r) => r ?? []), from, end),
+    warnings: episodes && ev.warningsOf(episodes.flat(), areas, from, end), partialWarnings: from <= "2026-12-28", occurrences: occurrences && ev.occurrencesOf(occurrences.flatMap((r) => r ?? []), towns, areas, from, end), partialOccurrences: from <= "2026-12-29",
+    gusts: texts.length ? ev.gustsOf(texts, features.features, areas, from, end) : [] };
+  shown = d;
+  const net = d.ipma.rain.length > d.snirh.rain.length ? "ipma" : "snirh", at = new Map([...here, ...(old ?? [])].map((s) => [s.id, s]));
+  const points = d[net].rain.filter((r) => at.has(r.id)).map((r) => ({ ...at.get(r.id), rain: r.sum }));
+  if (points.length) d.map = `${st.map(points, area, "rain", days.length > 1 ? "month" : "day", features.features)}<p class="caption">Total de chuva no período, em mm, nas estações ${net === "ipma" ? "do IPMA" : "do SNIRH"}.</p>`;
+  const some = ["rain", "wind_max", "tmax", "tmin"].some((k) => d.ipma[k].length || d.snirh[k].length), open = end >= ev.plus(today, -2);
+  return `${heading(`${st.placeName(area)}, ${ev.spanName(from, end)}`)}<div class="noprint">${form}</div>
+    <p class="caption noprint"><button type="button" class="print">Imprimir ou guardar em PDF</button> <button type="button" class="print" id="evcopy">Copiar ligação</button> ${some ? '<button type="button" class="print" id="evcsv">Descarregar valores (CSV)</button>' : ""} <span id="evdone" role="status"></span></p>
+    <section><h3>Resumo</h3>${ev.summaryHtml(d)}${open ? "<p><strong>Provisório.</strong> Ainda podem chegar valores destes dias.</p>" : ""}
+      <p class="muted">São valores de estações, que são pontos: entre elas pode ter chovido ou ventado mais. Só entram valores medidos, depois do controlo de qualidade desta página.</p></section>
+    ${ev.warningsHtml(d, (e) => x.stateOf(e, null, now, Date.parse(index.last_check)))}${["rain", "wind_max", "tmax", "tmin"].map((k) => ev.variableHtml(k, d)).join("")}${ev.occurrencesHtml(d)}
+    <p class="caption">Relatório de uma página independente e não oficial, feito a ${st.periodName(today)}, às ${local(now).time}. Fontes: IPMA; SNIRH, Agência Portuguesa do Ambiente; ANEPC; NOAA (aeródromos). ${esc(location.origin + location.pathname)}${ev.link(area, from, end)}</p>`;
+}
+view.addEventListener("submit", (e) => {
+  if (e.target.id !== "eventform") return;
+  e.preventDefault();
+  const v = (id) => document.getElementById(id).value, choice = { area: v("evarea"), from: v("evfrom"), to: v("evto") };
+  const wrong = choice.from && choice.to && choice.from > choice.to ? "O último dia é anterior ao primeiro." : ev.problem(choice, Date.now()), hash = ev.link(choice.area, choice.from, choice.to);
+  document.getElementById("everror").textContent = wrong;
+  if (!wrong) { if (location.hash === hash) draw(true); else location.hash = hash; }
+});
+view.addEventListener("click", async (e) => {
+  const done = (text) => { document.getElementById("evdone").textContent = text; };
+  if (e.target.id === "evcopy") { try { await navigator.clipboard.writeText(location.href); done("Ligação copiada."); } catch { prompt("Copie a ligação:", location.href); } }
+  if (e.target.id === "evcsv" && shown) {
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob(["\ufeff", ev.csvOf(shown)], { type: "text/csv" })), download: `evento-${shown.area}-${shown.from}-${shown.to}.csv` });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    done("Ficheiro criado.");
+  }
+});
+
 // ----------------------------------------------------------------------- start
 
-const VIEWS = { list, episode: sheet, report, compare, stats, stations: stationsView, history };
+const VIEWS = { list, episode: sheet, report, compare, stats, stations: stationsView, history, event };
 async function draw(focus) {
   const to = x.route(location.hash), mine = ++turn, now = Date.now();
   for (const a of nav) {
@@ -348,7 +402,7 @@ view.addEventListener("change", (e) => {
   location.hash = `${x.route(location.hash).view === "report" ? "relatorio" : "mes"}=${e.target.value}`;
 });
 view.addEventListener("click", (e) => {
-  if (e.target.closest(".print")) print();
+  if (e.target.closest(".print:not([id])")) print();
   const by = e.target.closest("[data-sort]")?.dataset.sort;
   if (by) { Object.assign(sort, { up: sort.column === by ? !sort.up : by === "tmin", column: by }); redraw(`[data-sort=${by}]`); }
   if (e.target.closest("#again")) { e.preventDefault(); draw(true); }

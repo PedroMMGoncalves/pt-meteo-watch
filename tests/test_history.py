@@ -80,6 +80,14 @@ class Compare(unittest.TestCase):
         self.assertEqual(b.compare({D: {"wind_max": 35.0}}, near, 0.0)[0][:1], ("wind_max",))
         self.assertEqual(b.compare({D: {"wind_max": 35.0}}, [*near, ({D + 1: {"wind_max": 15.0}}, 0.0)], 0.0), [])
 
+    def test_a_year_has_one_place_for_each_day(self):
+        got = b.year_rows("snirh-1", {D - 1: {"rain": 3.0}, D: {"rain": 0.0, "temp": 5.0}, D + 364: {"tmax": 9.5}})
+        self.assertEqual([(y, [r[1] for r in rows]) for y, rows in got.items()], [(2009, ["rain"]), (2010, ["rain", "tmax"])])
+        self.assertEqual(got[2009][0][2].split()[-1], "3")
+        v = got[2010][0][2].split()
+        self.assertEqual((len(v), v[0], v[1]), (365, "0", "-"))
+        self.assertEqual(got[2010][1][2].split()[-1], "9.5")
+
     def test_last_day_of_each_variable_for_the_map(self):
         days = {D - 40: {"temp": 5.0}, D - 2: {"rain": 3.0, "wind_max": 9.0}, D: {"wind_max": 12.0}, D + 1: {"rain": 9.0}}
         self.assertEqual(b.recent(days, D), {"rain": "3", "rain_day": "2009-12-30", "wind_max": "12", "wind_max_day": "2010-01-01"})

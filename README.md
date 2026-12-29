@@ -380,6 +380,7 @@ so that the archive runs do not have to read them:
 | `months/<id>.csv` | Months and years: sum of the rain with the number of days, means |
 | `days/<id>.csv` | Days (SNIRH, and Lisbon of IPMA) |
 | `counts/<id>.csv` | Days of each year above or below fixed limits, in years with 95 % of the days |
+| `years/<area>/<year>.csv` | A row for each SNIRH station and variable, with a value for each day of the year (`-`: no value), for the report of an event |
 | `completed/<id>.csv` | Months with the gaps estimated, each value marked 0 (measured) or 1 (estimated) |
 | `completed/methods.csv` | Formula, error and stations used for each completed series |
 | `drought/<id>.csv` | Standardized precipitation index (SPI) of 1, 3, 6 and 12 months |
@@ -514,6 +515,19 @@ periods overlap or are at most 3 h apart.
 station extremes and completeness of the archive. It is made once, when the last day is closed
 (normally on the 2nd). A month that began before the archive is refused, so the first is January
 2027. More hours of warning do not mean worse weather, and there is no ranking or trend.
+
+**Event report** (`site/js/event.js`): a place and up to 31 days, chosen by the reader. The browser
+reads the files of the archive and makes the report at that moment, so nothing runs on a server and
+the address can be shared. It has the warnings, the rain, wind and temperature of each station, the
+gusts of the aerodromes and the occurrences, and can be printed or downloaded as CSV.
+
+- Before 28 December 2026 only SNIRH stations have values, and only in mainland Portugal. The report
+  says which sources did not exist yet, because no data does not mean that nothing happened.
+- IPMA and SNIRH are in separate tables. A day of SNIRH rain ends at 09:00, so its columns go from
+  the day after the first to the day after the last. The wind of SNIRH is a maximum, and that of
+  IPMA is the highest hourly mean.
+- A sum with days or hours missing is marked as a lower limit (≥). A record of the station is only
+  marked when that variable has been measured for 10 years or more.
 
 **Comparisons** (`scripts/compare.py`), for finished days:
 

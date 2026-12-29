@@ -1,0 +1,63 @@
+// Offline tests of the report of an event.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+globalThis.window = { innerWidth: 1440 };
+globalThis.devicePixelRatio = 1;
+const ev = await import("../site/js/event.js");
+const { route } = await import("../site/js/episodes.js");
+const NOW = Date.parse("2026-12-29T22:00:00Z"), t = (s) => Date.parse(s);
+const year = (n, values) => Array.from({ length: n }, (_, i) => values[i] ?? "-").join(" ");
+
+test("the address has a place and valid days, and the choice is checked", () => {
+  assert.deepEqual(route("#evento&area=LRA&de=2026-01-27&a=2026-01-29"), { view: "event", area: "LRA", from: "2026-01-27", to: "2026-01-29" });
+  assert.deepEqual(route("#evento&area=<b>&de=2026-02-30&a=2026-03-01"), { view: "event", area: "", from: "", to: "" });
+  assert.equal(route("#evento&area=c&de=2026-01-29&a=2026-01-27").from, "");
+  assert.equal(ev.problem({ area: "LRA", from: "2026-01-01", to: "2026-01-31" }, NOW), "");
+  assert.match(ev.problem({ area: "LRA", from: "2026-01-01", to: "2026-02-01" }, NOW), /no máximo 31/);
+  assert.match(ev.problem({ area: "LRA", from: "1931-01-01", to: "2026-02-01" }, NOW), /no máximo 31/);
+  assert.match(ev.problem({ area: "LRA", from: "2027-01-01", to: "2027-01-01" }, NOW), /ainda não começou/);
+  assert.equal(ev.spanName("2026-01-27", "2026-01-29"), "27 a 29 de janeiro de 2026");
+  assert.equal(ev.spanName("2025-12-31", "2026-01-01"), "31 de dezembro de 2025 a 1 de janeiro de 2026");
+});
+
+test("days of SNIRH: the rain is dated by the next morning, also across a year", () => {
+  const rows = [...ev.parseYear(`id,variable,values\ns1,rain,${year(365, { 0: 90, 363: 5, 364: 40 })}\ns1,wind_max,${year(365, { 364: 20 })}\n`, 2025), ...ev.parseYear(`id,variable,values\ns1,rain,${year(365, { 0: 12 })}\n`, 2026)];
+  const got = ev.fromYears(rows, "2025-12-30", "2025-12-31");
+  assert.deepEqual(got.rain[0].values, [40, 12]);
+  assert.equal(got.rain[0].sum, 52);
+  assert.equal(got.rain[0].day, "2025-12-31");
+  assert.deepEqual(got.wind_max[0].values, [null, 72]);
+  assert.equal(ev.fromYears(rows, "2025-06-01", "2025-06-02").rain.length, 0);
+  assert.equal(ev.fromYears(rows, "2025-12-31", "2026-01-01").rain[0].whole, false); // one day missing: a lower limit
+});
+
+test("days of IPMA with missing hours are a lower limit, and other places are left out", () => {
+  const day = (rain, rain_hours) => ({ idEstacao: "1", rain, rain_hours, tmin: 3, tmax: 9, wind_max: 30 });
+  const got = ev.fromDays([{ day: "2026-12-28", rows: [day(2, 24), { ...day(99, 24), idEstacao: "2" }] }, { day: "2026-12-29", rows: [day(3, 20)] }, { day: "2026-12-30", rows: null }], new Set(["1"]));
+  assert.equal(got.rain.length, 1);
+  assert.deepEqual([got.rain[0].sum, got.rain[0].whole], [5, false]);
+});
+
+test("warnings and occurrences of the place that belong to the days", () => {
+  const e = (area, a, b, level_max, outcome = "ended") => ({ id: `${area}-x`, area, type: "Vento", start_first: t(a), start_last: t(a), end_last: t(b), level_max, outcome, outcome_seen: t(b) });
+  const list = [e("LRA", "2026-12-28T10:00Z", "2026-12-29T00:00Z", "yellow"), e("LRA", "2026-12-29T10:00Z", "2026-12-29T20:00Z", "red"), e("LSB", "2026-12-29T10:00Z", "2026-12-29T20:00Z", "red"), e("LRA", "2026-12-29T10:00Z", "2026-12-29T20:00Z", "red", "merged")];
+  assert.deepEqual(ev.warningsOf(list, ["LRA"], "2026-12-29", "2026-12-29").map((k) => k.level_max), ["red"]);
+  const row = (event, number, municipality, started_at) => ({ seen_at: "2026-12-29T15:00:00Z", event, number, code: "3301", type: "Queda de Árvore", municipality, started_at });
+  const towns = [{ code: "1009", name: "Leiria", areas: ["LRA"] }, { code: "1106", name: "Lisboa", areas: ["LSB"] }];
+  const got = ev.occurrencesOf([row("open", "1", "Leiria", "2026-12-29T14:00:00Z"), row("closed", "1", "Leiria", "2026-12-29T14:00:00Z"), row("open", "2", "Lisboa", "2026-12-29T14:00:00Z"), row("open", "3", "Leiria", "2026-11-01T14:00:00Z")], towns, ["LRA"], "2026-12-29", "2026-12-29");
+  assert.equal(got.length, 1);
+  assert.equal(got[0].kind, "Queda de árvores ou estruturas, vento e neve");
+  assert.equal(ev.midnight("2026-07-01"), t("2026-06-30T23:00Z"));
+});
+
+test("the tables escape names, mark records and lower limits, and the CSV has every value", () => {
+  const snirh = ev.fromYears(ev.parseYear(`id,variable,values\ns1,rain,${year(365, { 27: 10, 28: 80 })}\ns2,rain,${year(365, { 28: 5 })}\n`, 2026), "2026-01-27", "2026-01-28");
+  const d = { area: "LRA", from: "2026-01-27", to: "2026-01-28", names: new Map([["s1", { name: "A, <b>" }]]), snirh, ipma: {}, gusts: [], warnings: null, occurrences: null, mainland: true,
+    records: { rain: new Map([["s1", { day: "2026-01-29", since: "1980", years: 46 }]]) } };
+  const html = ev.variableHtml("rain", d);
+  assert.ok(html.includes("A, &#60;b&#62;") && html.includes("o mais alto da série, desde 1980") && html.includes("≥ 5"));
+  assert.match(ev.variableHtml("tmin", d), /Sem medições/);
+  assert.match(ev.warningsHtml(d), /não os tem/);
+  assert.match(ev.summaryHtml(d), /80.mm/);
+  assert.equal(ev.csvOf(d), 'rede,estacao,variavel,unidade,data,valor\nSNIRH,"A, <b>",chuva,mm,2026-01-28,10\nSNIRH,"A, <b>",chuva,mm,2026-01-29,80\nSNIRH,s2,chuva,mm,2026-01-29,5\n');
+});
