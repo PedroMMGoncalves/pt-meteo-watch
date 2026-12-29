@@ -115,6 +115,13 @@ jobs:
         timeout-minutes: 2
         run: python3 scripts/burnt.py
 
+      # Occurrences of natural hazards that opened or closed since the last run
+      - name: Occurrences
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 1
+        run: python3 scripts/occurrences.py
+
       # Also after a failure: the log of failed runs is part of the archive.
       - name: Commit data
         if: ${{ !cancelled() }}

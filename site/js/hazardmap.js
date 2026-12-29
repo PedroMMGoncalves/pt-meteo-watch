@@ -1,8 +1,10 @@
 // Draws the hazards of hazards.js on the maps, with their legends and explanations.
 import * as L from "../vendor/leaflet/leaflet.js";
 import * as hz from "./hazards.js";
-import { clock, dayClock, esc, fmt, HOUR } from "./model.js";
+import { clock, dayClock, esc, fmt, HOUR, local } from "./model.js";
 import { bounds } from "./satellite.js";
+import { byTown, KINDS, loadOccurrences } from "./occurrences.js";
+import { loadTowns } from "./town.js";
 
 let app; // {archive, slots, state, cursor, now, isWide, small, reload}
 export const setup = (parts) => { app = parts; };
@@ -121,10 +123,30 @@ const LAYERS = {
         <small>Modelo de cerca de 45 km, não é medição. Fonte: ${link("https://atmosphere.copernicus.eu/", "CAMS, Copernicus")}, via ${link("https://open-meteo.com/", "Open-Meteo")}</small>`;
     },
   },
+  ocorrencias: {
+    async load() { [data.open, data.towns] = await Promise.all([loadOccurrences(), data.towns ?? loadTowns()]); },
+    ready: () => data.open,
+    draw(slot, group, main) {
+      const { towns } = byTown(data.open.list, data.towns), brief = app.isWide(slot.region) || towns.length > 40;
+      if (main) for (const { town, list } of towns) {
+        const count = Object.entries(KINDS).map(([k, [name, letter]]) => [name, letter, list.filter((o) => o.kind === k).length]).filter(([, , n]) => n);
+        mark(town.at, `<span class="open">${brief ? list.length : count.map(([, letter, n]) => `${letter}${n > 1 ? ` ${n}` : ""}`).join(" ")}</span>`, group,
+          `<strong>Concelho: ${esc(town.name)}</strong><br>${list.slice(0, 6).map((o) => `${esc(o.name)}, desde ${since(o.start)}`).join("<br>")}${list.length > 6 ? `<br>e mais ${list.length - 6}` : ""}`);
+      }
+    },
+    legend() {
+      const { list, skipped, dataAt, readAt } = data.open, { unknown } = byTown(list, data.towns);
+      return `<small>${list.length ? `${list.length} em aberto agora no continente` : "Nenhuma em aberto agora no continente"}, de perigos naturais</small>
+        <ul class="plain">${Object.entries(KINDS).map(([k, [name, letter]]) => `<li><span class="letter">${letter}</span> ${name}: <strong>${list.filter((o) => o.kind === k).length}</strong></li>`).join("")}</ul>
+        ${unknown.length || skipped ? `<small>${unknown.length + skipped} não colocadas no mapa ou com classificação desconhecida</small>` : ""}
+        <small>A marca está no concelho, não no local. A causa nem sempre é o tempo. Só continente</small>
+        <small>${dataAt ? `Dados de ${dayClock(dataAt)}` : `Lido ${dayClock(readAt)}`}. Fonte: ${link("https://prociv.gov.pt/", "ANEPC")}</small>`;
+    },
+  },
 };
 export const has = (key) => Object.hasOwn(LAYERS, key);
 
-const TITLES = { espanha: "Avisos de Espanha (AEMET)", ardida: "Área ardida, últimos 12 meses", caudal: "Caudal dos rios, modelo", poeiras: "Poeiras e PM10, modelo" };
+const TITLES = { espanha: "Avisos de Espanha (AEMET)", ardida: "Área ardida, últimos 12 meses", caudal: "Caudal dos rios, modelo", poeiras: "Poeiras e PM10, modelo", ocorrencias: "Ocorrências em aberto" };
 export const INFO = {
   espanha: `<p><strong>Avisos de Espanha</strong></p><p>Avisos da agência espanhola AEMET para as zonas junto a Portugal, no momento escolhido na linha do tempo. O nível é o da AEMET e lê-se na densidade do tracejado e no texto.</p>
     <p class="muted">Os critérios da AEMET não são os do IPMA: o mesmo tempo pode ter níveis diferentes dos dois lados da fronteira. São lidos pelo arquivo cerca de uma vez por hora. Uma alteração recente pode ainda não aparecer.</p>`,
@@ -134,8 +156,11 @@ export const INFO = {
     <p class="muted">Não é uma medição nem um aviso de cheia, e “acima do habitual” não quer dizer que haja cheia. Os pontos foram comparados com estações hidrométricas. O Sado ficou de fora, porque aí o modelo dá quase o triplo do medido. Para níveis medidos, veja o <a href="https://snirh.apambiente.pt/">SNIRH</a>.</p>`,
   poeiras: `<p><strong>Poeiras e PM10</strong></p><p>PM10 são as partículas até 10 µm, de qualquer origem: poeiras do deserto, sal do mar, fumo ou tráfego. A outra opção mostra só as poeiras do deserto.</p>
     <p class="muted">São valores de cada hora de um modelo, que não vê as ruas nem as fontes locais. Não se comparam diretamente com o limite legal, que é para a média de 24 h. Para valores medidos, veja o <a href="https://qualar.apambiente.pt/">QualAr</a>.</p>`,
+  ocorrencias: `<p><strong>Ocorrências em aberto</strong></p><p>Ocorrências da Proteção Civil (ANEPC) ainda em aberto no continente, só as de perigos naturais: cheias e inundações, movimentos de massa, queda de árvores ou estruturas e incêndios rurais.</p>
+    <p class="muted">Um registo diz que houve um pedido de intervenção, não a gravidade. A causa nem sempre é o tempo: uma árvore pode cair por doença. Algumas ficam abertas durante meses. Só é pedido o concelho, sem morada nem local. O arquivo do projeto guarda quando cada uma abre e fecha. A linha do tempo não altera esta camada. Em emergência ligue 112.</p>`,
 };
 
+const since = (t) => { const d = local(t); return `${hz.plainDate(d.date).slice(0, 5)} às ${d.time}`; };
 const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const warningText = (w) => `Aviso ${hz.SPAIN_LEVELS[w.level][0]} da AEMET, ${hz.phenomenon(w.type)}, até ${dayClock(w.end + 1000)}`;
 
@@ -169,8 +194,8 @@ export function draw() {
   const key = app.state.extra, layer = LAYERS[key], ready = layer?.ready();
   for (const slot of app.slots) {
     const main = slot === app.slots[0];
-    // Burnt areas do not follow the time, and the other layers change by the hour at most.
-    const id = ready && slot.region ? `${key} ${slot.region} ${field} ${key === "ardida" ? "" : Math.floor(app.cursor() / (HOUR / 4))} ${app.small()}` : "";
+    // Burnt areas and occurrences do not follow the time, and the other layers change by the hour at most.
+    const id = ready && slot.region ? `${key} ${slot.region} ${field} ${["ardida", "ocorrencias"].includes(key) ? "" : Math.floor(app.cursor() / (HOUR / 4))} ${app.small()}` : "";
     if (slot.hazardId === id && slot.hazardData === ready) continue;
     slot.hazardId = id;
     slot.hazardData = ready;

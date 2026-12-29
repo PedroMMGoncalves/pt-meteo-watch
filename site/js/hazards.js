@@ -5,7 +5,7 @@ import { fmt, HOUR, local } from "./model.js";
 import { get } from "./satellite.js";
 import { stored } from "./forecast.js";
 
-export const EXTRAS = { espanha: "Avisos Espanha", ardida: "Área ardida", caudal: "Caudal dos rios", poeiras: "Poeiras e PM10" };
+export const EXTRAS = { espanha: "Avisos Espanha", ardida: "Área ardida", caudal: "Caudal dos rios", poeiras: "Poeiras e PM10", ocorrencias: "Ocorrências" };
 
 const DAY = 24 * HOUR;
 const date = (text) => {

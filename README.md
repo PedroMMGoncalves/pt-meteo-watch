@@ -42,6 +42,7 @@ what was warned can be compared with what was measured.
 | `pressure.gz` in branch `model` | Sea level pressure of the newest ICON run, without history | when a run is new |
 | `data/spain/latest.json` | Warnings of AEMET for the zones of Spain near Portugal, without history | hourly |
 | `data/burnt/latest.json` | Burnt areas of the last 12 months, 10 ha or more, simplified, without history | daily |
+| `data/occurrences/YYYY-MM.csv` | Civil protection occurrences of natural hazards on the mainland: opened, changed, closed, by municipality | every run |
 | `data/runs/YYYY-MM.csv` | Log of every run, failures included | every run |
 
 **Reading the warnings.** A snapshot holds until the next one. An empty list
@@ -263,6 +264,12 @@ comes from `data/warnings`.
 
 - Dust and PM10: CAMS global model (about 45 km), hourly, at up to 100 points per view, read by the
   browser from Open-Meteo. PM10 includes sea salt and smoke, not only dust.
+- Open occurrences: ANEPC, mainland only, read by the browser from the service of ANEPC's own page
+  when the layer is chosen. `data/occurrences` keeps when each one opened and closed, seen about once an hour. Only natural hazards are asked
+  for (floods, landslides, falls of trees or structures, wind, snow, rural fires), with type, start and
+  municipality: no address, locality or coordinates. The mark is at the municipality. The cause is not
+  always weather, and some stay open for months. The service states no licence; the data are public administrative
+  information, reused with the source named (Portuguese Law 26/2016, article 19).
 - Stations close to a criterion: rain in 1 h and 6 h, and mean wind in the Azores, from
   80 % of the yellow limit. An empty list does not mean that there is no hazard.
 - Layout: sizes are in `rem`, and the base size grows with the window from about 1920x1000
@@ -414,6 +421,7 @@ python scripts/metar.py          # reports of the aerodromes since the last run
 python scripts/metar.py --past LPPT 2025-03-19T22:00 2025-03-20T06:00  # old reports, one request
 python scripts/spain.py          # warnings of Spain
 python scripts/burnt.py          # burnt areas
+python scripts/occurrences.py    # occurrences opened and closed
 python -m unittest discover -s tests
 node --test tests/*.test.mjs
 python -m http.server -d site   # dashboard at http://localhost:8000
@@ -429,7 +437,8 @@ EUMETSAT Meteosat data and Copernicus Sentinel data. Flood zones: Agência Portu
 do Ambiente. Warnings of Spain: © AEMET, via MeteoAlarm (CC BY 4.0); zones © AEMET, derived from BDLJE
 CC BY, Instituto Geográfico Nacional. Burnt areas: EFFIS, Copernicus Emergency Management Service
 (CC BY 4.0), reduced and simplified. River discharge: GloFAS, and dust: CAMS, both Copernicus,
-through Open-Meteo. Administrative limits: CAOP 2025, Direção-Geral do Território.
+through Open-Meteo. Open occurrences: Autoridade Nacional de Emergência e Proteção Civil (ANEPC),
+no licence stated. Administrative limits: CAOP 2025, Direção-Geral do Território.
 Other countries: Natural Earth (public domain). Plate boundaries: Bird (2003),
 doi:10.1029/2001GC000252, data by Hugo Ahlenius, Nordpil (ODC-BY 1.0). Forecast: Deutscher Wetterdienst
 and [Open-Meteo.com](https://open-meteo.com/), CC BY 4.0. Reanalysis: ERA5 and ERA5-Land,

@@ -24,7 +24,7 @@ const STATIONS = `${IPMA}observation/meteorology/stations/`;
 const ARCHIVE = "https://raw.githubusercontent.com/PedroMMGoncalves/pt-meteo-watch/main/data/";
 const REFRESH = 5 * 60e3;
 const EXTRAS = { ...ex.EXTRAS, ...MORE };
-const EXTRA_GROUPS = { "Avisado ou previsto": ["espanha", "incendio", "caudal", "poeiras"], Registado: ["sismos", "ardida"], Cartografia: ["inundacao"] };
+const EXTRA_GROUPS = { "Avisado ou previsto": ["espanha", "incendio", "caudal", "poeiras"], Registado: ["ocorrencias", "sismos", "ardida"], Cartografia: ["inundacao"] };
 const REGION = { p: "Tudo", c: "Continente", a: "Açores", m: "Madeira", n: "Atlântico" };
 const wide = (r) => r === "p" || r === "n"; // views without insets
 const FIT = { n: [[24, -46], [59, 6]], p: [[32.3, -31.4], [42.3, -6.1]], c: [[36.85, -9.6], [42.25, -6.1]], a: [[36.8, -31.5], [39.9, -24.8]], m: [[32.35, -17.35], [33.2, -16.2]] };
