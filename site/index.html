@@ -71,20 +71,23 @@
   </section>
 
   <aside>
+    <div class="col">
     <section id="station" aria-label="Estação" hidden></section>
     <section aria-labelledby="h-warnings">
       <h2 id="h-warnings" tabindex="-1">Avisos</h2>
       <p id="selection" hidden></p>
       <div id="warnings"></div>
     </section>
+    <section aria-labelledby="h-near">
+      <h2 id="h-near">Estações perto do critério de aviso</h2>
+      <div id="near"><p class="muted">A ler as observações…</p></div>
+    </section>
+    </div>
+    <div class="col">
     <section id="townbox" aria-labelledby="h-town">
       <h2 id="h-town"><label for="town">Previsão no meu concelho</label></h2>
       <select id="town"><option value="">Escolher concelho</option></select>
       <div id="townview"></div>
-    </section>
-    <section aria-labelledby="h-near">
-      <h2 id="h-near">Estações perto do critério de aviso</h2>
-      <div id="near"><p class="muted">A ler as observações…</p></div>
     </section>
     <section aria-labelledby="h-extremes">
       <h2 id="h-extremes">Extremos das últimas 24 h</h2>
@@ -94,6 +97,7 @@
       <h2 id="h-changes">O que mudou hoje</h2>
       <div id="changes"><p class="muted">A ler o arquivo…</p></div>
     </section>
+    </div>
   </aside>
 
   <section id="timeline" aria-label="Áreas afetadas ao longo do tempo">

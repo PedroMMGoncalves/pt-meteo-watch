@@ -94,6 +94,9 @@ comes from `data/warnings`.
   nothing for the Azores). Only selected critical zones are mapped. It is not a forecast.
 - Stations close to a criterion: rain in 1 h and 6 h, and mean wind in the Azores, from
   80 % of the yellow limit. An empty list does not mean that there is no hazard.
+- Layout: sizes are in `rem`, and the base size grows with the window from about 1920x1000
+  upwards. The map fills the height that is left by the timeline. There are one, two or
+  three columns according to width and shape, and phones have controls below the map.
 - Libraries stored in `site/vendor`: Leaflet 1.9.4 (BSD-2) and Barlow (OFL).
 
 ## Limits

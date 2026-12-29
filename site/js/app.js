@@ -13,19 +13,21 @@ const IPMA = "https://api.ipma.pt/open-data/";
 const STATIONS = `${IPMA}observation/meteorology/stations/`;
 const ARCHIVE = "https://raw.githubusercontent.com/PedroMMGoncalves/pt-meteo-watch/main/data/";
 const REFRESH = 5 * 60e3;
-const REGION = { n: "Atlântico", p: "Tudo", c: "Continente", a: "Açores", m: "Madeira" };
+const REGION = { p: "Tudo", c: "Continente", a: "Açores", m: "Madeira", n: "Atlântico" };
 const wide = (r) => r === "p" || r === "n"; // views without insets
 const FIT = { n: [[24, -46], [59, 6]], p: [[32.3, -31.4], [42.3, -6.1]], c: [[36.85, -9.6], [42.25, -6.1]], a: [[36.8, -31.5], [39.9, -24.8]], m: [[32.35, -17.35], [33.2, -16.2]] };
 const COLOR = { green: "#7FB58F", yellow: "#F6D72E", orange: "#F28C1E", red: "#E5383B" };
 
 const $ = (id) => document.getElementById(id);
 const { esc, fmt } = m;
-const small = () => matchMedia("(max-width:700px)").matches;
+const small = () => matchMedia("(max-width:53.6875em),(max-width:62.5em) and (max-height:31.25em)").matches; // as in style.css
+/** Size of the page text relative to 16 px. It grows on large monitors, and so do the marks. */
+const unit = () => parseFloat(getComputedStyle(document.documentElement).fontSize) / 16;
 
 const state = {
   t: null, // null follows the clock
   selected: null, // {area} or {group}
-  main: "c", // region on the main map; "p" is the whole country, "n" the North Atlantic
+  main: "p", // region on the main map; "p" is the whole country, "n" the North Atlantic
   product: "geocolour", latest: null, imageError: false,
   warnings: null, readAt: null, warningsError: false,
   snapshots: [], runs: [], // from the archive
@@ -116,12 +118,13 @@ function assignRegions() {
 function fit(slot) {
   if (!slot.region || !slot.el.clientWidth) return;
   const inset = slot !== slots[0];
+  const k = unit();
   const box = wide(slot.region) ? (small() ? -10 : $("region").offsetWidth + 4) : document.querySelector(".inset").offsetWidth;
   slot.map.setMinZoom(0);
   slot.map.fitBounds(FIT[slot.region], {
     animate: false,
-    paddingTopLeft: inset ? [4, small() ? 30 : 38] : [box + 20, 10],
-    paddingBottomRight: inset ? [4, 4] : small() ? [8, 10] : [slot.region === "n" ? 10 : slot.region === "p" ? 228 : Math.min(210, slot.el.clientWidth * 0.2), 10],
+    paddingTopLeft: inset ? [4, (small() ? 30 : 38) * k] : [box + 20 * k, 10],
+    paddingBottomRight: inset ? [4, 4] : small() ? [8, 10] : [slot.region === "n" ? 10 : slot.region === "p" ? 40 * k : Math.min(210 * k, slot.el.clientWidth * 0.2), 10],
   });
   if (!inset) {
     slot.map.setMinZoom(slot.map.getZoom());
@@ -215,7 +218,7 @@ function drawAreas() {
     if (r === "n") return `<button type="button" data-region="n" aria-pressed="${r === state.main}">${name}</button>`;
     const s = region(r);
     return `<button type="button" data-region="${r}" aria-pressed="${r === state.main}" aria-label="${name}, ${s.text}"><span class="dot ${s.level} ${s.state}"></span>${name}</button>`;
-  }).join("");
+  }).join("") + `<button type="button" class="enlarge" data-view="${wide(state.main) ? "c" : "p"}">${wide(state.main) ? "Ampliar continente" : "Ver Portugal inteiro"}</button>`;
 }
 
 /** Show a region, or the whole country ("p"), on the main map. */
@@ -365,16 +368,16 @@ function drawTimeline() {
     const l = m.local(n), p = m.toPos(n, t0);
     return p < (small() ? 24 : 17.5) || p > 97 ? "" : `<span style="left:${p}%">${m.typeName(l.week)}<span class="d" style="position:static;padding:0"> ${l.day}</span></span>`;
   }).join("")}`;
-  const lane = small() ? 30 : 24, chosen = selectedAreas();
+  const lane = (small() ? 30 : 24) / 16, chosen = selectedAreas();
   const rows = m.areaRows(shown() ?? []).sort((a, b) => (b.area === state.zone) - (a.area === state.zone)).map((r) => {
     const bars = r.warnings.map((w, i) => {
       const a = m.toPos(w.start, t0), b = m.toPos(w.end, t0);
       const label = `${m.typeShort(w.type)}, ${m.LEVEL_NAME[w.level]}`;
       const side = b > 82 ? `right:${100 - a}%;padding-right:5px` : `left:${b}%;padding-left:5px`;
-      return `<i class="${w.level} ${m.stateAt(w, t)}" style="left:${a}%;width:${Math.max(b - a, 0.5)}%;top:${i * lane + 3}px">${esc(label)}</i><b style="${side};top:${i * lane}px">${esc(m.typeShort(w.type))}</b>`;
+      return `<i class="${w.level} ${m.stateAt(w, t)}" style="left:${a}%;width:${Math.max(b - a, 0.5)}%;top:${i * lane + 0.1875}rem">${esc(label)}</i><b style="${side};top:${i * lane}rem">${esc(m.typeShort(w.type))}</b>`;
     }).join("");
     const spoken = r.warnings.map((w) => `${m.typeName(w.type)} ${m.LEVEL_NAME[w.level]}, de ${m.dayClock(w.start)} a ${m.dayClock(w.end)}`).join("; ");
-    return `<button type="button" class="row" data-area="${esc(r.area)}" aria-pressed="${chosen.includes(r.area)}" aria-label="${esc(`${m.areaName(r.area)}: ${spoken}`)}" style="height:${r.warnings.length * lane}px"><span>${r.area === state.zone ? "★ " : ""}${esc(m.areaName(r.area))}</span><span class="lanes">${bars}</span></button>`;
+    return `<button type="button" class="row" data-area="${esc(r.area)}" aria-pressed="${chosen.includes(r.area)}" aria-label="${esc(`${m.areaName(r.area)}: ${spoken}`)}" style="height:${r.warnings.length * lane}rem"><span>${r.area === state.zone ? "★ " : ""}${esc(m.areaName(r.area))}</span><span class="lanes">${bars}</span></button>`;
   }).join("");
   const guides = nights.map((n) => `<u style="left:${m.toPos(n, t0)}%"></u>`).join("");
   const empty = shown() ? "Nenhuma área com avisos nos próximos 3 dias." : state.warningsError ? "Avisos indisponíveis." : "";
@@ -426,7 +429,7 @@ async function loadChanges() {
 
 function drawDots() {
   const field = $("dots").value, scale = m.SCALES[field];
-  const past = isPast(), hours = [];
+  const past = isPast(), hours = [], k = unit();
   for (const slot of slots) {
     slot.dots.clearLayers();
     if (!scale) continue;
@@ -437,7 +440,7 @@ function drawDots() {
       const r = total ? rainTotal(state.series.get(s.id) ?? [], total, past ? state.t : now()) : past ? m.recordAt(s, state.t) : s;
       const value = (total ? r?.value : r?.[field]) ?? null, sel = s.id === state.station;
       if (r) hours.push(r.t);
-      const radius = (slot.region === "n" ? 1.5 : slot.region === "p" ? 2.5 : inset ? 3.5 : small() ? 6 : 5) + (sel ? 3 : 0);
+      const radius = (slot.region === "n" ? 1.5 : slot.region === "p" ? Math.min(4.5, Math.max(2.5, slot.el.clientWidth / 350)) / k : inset ? 3.5 : small() ? 6 / k : 5) * k + (sel ? 3 : 0);
       L.circleMarker([s.lat, s.lon], { radius: value === null && !sel ? radius - 1.5 : radius,
         color: sel ? "#fff" : value === null ? "#8FA3AB" : "#0B1216", weight: sel ? 2.5 : inset || wide(slot.region) ? 0.75 : 1.5, interactive: !(inset && small()),
         fillColor: m.colorOf(scale, value) ?? "#0B1216", fillOpacity: value === null ? 0.4 : 1, bubblingMouseEvents: false })
@@ -570,7 +573,7 @@ function drawCentres() {
   main.centresKey = key;
   main.centres.clearLayers();
   for (const c of found?.list ?? []) {
-    L.marker([c.lat, c.lon], { interactive: false, keyboard: false, icon: L.divIcon({ className: `centre ${c.high ? "high" : "low"}`, iconSize: [40, 36],
+    L.marker([c.lat, c.lon], { interactive: false, keyboard: false, icon: L.divIcon({ className: `centre ${c.high ? "high" : "low"}`, iconSize: [40 * unit(), 36 * unit()],
       html: `${c.high ? "A" : "B"}<small>${c.value}</small>` }) }).addTo(main.centres);
   }
 }
@@ -717,7 +720,7 @@ function drawQuakes() {
     const extent = L.latLngBounds(sat.bounds(slot.region));
     for (const q of list) {
       if (!extent.contains([q.lat, q.lon])) continue;
-      L.circleMarker([q.lat, q.lon], { radius: ex.quakeRadius(q.mag) * (slot === slots[0] ? 1 : 0.7), color: "#FFC2EC", weight: 1.5, fillColor: "#FF8ADB", fillOpacity: q.felt ? 0.9 : 0.12, bubblingMouseEvents: true })
+      L.circleMarker([q.lat, q.lon], { radius: ex.quakeRadius(q.mag) * (slot === slots[0] ? 1 : 0.7) * unit(), color: "#FFC2EC", weight: 1.5, fillColor: "#FF8ADB", fillOpacity: q.felt ? 0.9 : 0.12, bubblingMouseEvents: true })
         .bindTooltip(`${quakeText(q)}${q.depth === null ? "" : `<br>Profundidade: ${fmt(q.depth, 0)} km`}${q.felt ? `<br>Sentido${q.degree ? `, intensidade ${esc(q.degree)}` : ""}${q.place ? `, ${esc(q.place)}` : ""}` : ""}`).addTo(slot.quakes);
     }
   }
@@ -1093,12 +1096,11 @@ function listen() {
   try { state.zone = localStorage.getItem("zone") ?? ""; } catch { /* storage blocked */ }
   if (!(state.zone in m.AREAS)) state.zone = "";
   $("zone").value = state.zone;
-  if (state.zone) state.main = m.regionOf(state.zone);
   $("zone").onchange = (e) => setZone(e.target.value);
   $("share").onclick = share;
   $("about").onclick = () => { $("info").hidden = !$("info").hidden; $("about").setAttribute("aria-expanded", String(!$("info").hidden)); };
   $("play").onclick = play;
-  $("dots").value = small() ? "off" : "temp";
+  $("dots").value = Math.min(innerWidth, innerHeight) <= 700 && small() ? "off" : "temp";
   $("dots").onchange = drawDots;
   $("now").onclick = () => { stop(); setTime(null); };
   $("slider").oninput = (e) => {
@@ -1110,6 +1112,7 @@ function listen() {
     const b = e.target.closest("button");
     if (!b) return;
     if (b.dataset.region) showRegion(b.dataset.region);
+    if (b.dataset.view) { showRegion(b.dataset.view); document.querySelector("[data-view]").focus({ preventScroll: true }); }
     if (b.dataset.area) select({ area: b.dataset.area });
     if (b.dataset.group) select({ group: b.dataset.group });
     if (b.dataset.station) openStation(b.dataset.station);
@@ -1120,6 +1123,8 @@ function listen() {
     if ("close" in b.dataset) { state.station = null; drawStation(); drawDots(); }
     if (b.dataset.chart) { state.chart = b.dataset.chart; drawStation(); document.querySelector(`[data-chart=${state.chart}]`)?.focus(); }
   });
+  let resized = 0; // the maps follow their own size; marks and lists follow the window
+  addEventListener("resize", () => { clearTimeout(resized); resized = setTimeout(() => { drawDots(); drawQuakes(); render(); }, 200); });
   setInterval(() => { if (state.t === null) { drawForecast(); drawFronts(); render(); } }, 60e3);
   setInterval(() => { if (!document.hidden) refresh(); }, REFRESH);
   document.addEventListener("visibilitychange", () => { if (!document.hidden && now() - last > REFRESH) refresh(); });
