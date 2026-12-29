@@ -27,6 +27,7 @@ what was warned can be compared with what was measured.
 | `data/stations/YYYY/YYYY-MM-DD.csv.gz` | Hourly observations of finished days | daily |
 | `data/stations/stations.csv` | Stations, with first and last date seen | every 6 h |
 | `data/daily/YYYY.csv` | Daily summary per station | daily |
+| `data/series/` | Daily, monthly and annual series with marked gap filling, see [Time series](#time-series) | every 6 h |
 | `data/fronts.json` | Fronts of the current analysis and forecast charts, without history | when a chart is new |
 | `data/runs/YYYY-MM.csv` | Log of every run, failures included | every run |
 
@@ -121,6 +122,76 @@ comes from `data/warnings`.
   three columns according to width and shape, and phones have controls below the map.
 - Libraries stored in `site/vendor`: Leaflet 1.9.4 (BSD-2) and Barlow (OFL).
 
+## Time series
+
+The panel of a station shows the last 24 h, 7 and 30 days, 12 months and, after the first
+complete calendar year, years. The page loads them only when a period is chosen (about
+40 to 60 kB before compression). Three kinds of value have different shapes:
+
+- **Measured**: filled circles and bars. A hollow circle includes estimated hours, and a
+  hatched bar is a lower limit of the rain, because hours are missing.
+- **Reanalysis** (squares, dotted outline): ERA5-Land temperature and ERA5 rain and wind,
+  read by the browser from Open-Meteo. It is a model for an area of 10 to 25 km, about 6 days late. It is
+  never written to the archive and never fills a gap.
+- **Usual value** (dashed line), 1991-2020: IPMA normals of temperature and rain for 24
+  stations, copied from its page by `scripts/build_normals.py`. For the others, and for
+  wind, the mean of the reanalysis is calculated on request: compare it with the
+  reanalysis, not with the station. IPMA's mean temperature is the middle of minimum and
+  maximum, which is not the mean of 24 hours (0.7 °C higher on 28 December 2026, 189 stations).
+
+`scripts/series.py` makes the derived files from `data/stations`, which it never changes:
+
+| Path in `data/series` | Content |
+|---|---|
+| `daily/YYYY/<station>.csv` | One row per finished day |
+| `open.csv` | The same for the days still receiving data, all stations |
+| `periods/<station>.csv` | Finished months (`2027-01`) and years (`2027`) |
+| `filled/YYYY-MM.csv` | Every estimated hour of finished days: value, `method`, and for `neighbours` the hours in common and the error |
+| `days.csv` | Days processed, hours without any data, stations with valid values, hours filled |
+
+`n_*` counts measured hours, `filled_*` estimated hours and `days_*` valid days. Units are
+those of the observations (wind in m/s). Days are 00 to 23 h UTC.
+
+**Rules for gaps**
+
+| | Temperature | Mean wind | Rain |
+|---|---|---|---|
+| 1 to 3 h missing | straight line between the hours around (`interpolated`) | the same | empty |
+| 4 to 12 h missing | neighbouring stations (`neighbours`), if the conditions below hold | empty | empty |
+| Longer, or without a value on both sides | empty | empty | empty |
+
+- `neighbours`: median of 3 to 5 stations within 50 km, each corrected by its mean
+  difference to the station at that time of the day, with at least 240 hours in common in
+  the 30 days before. It is used only if the same procedure has an error (RMSE) of at most
+  1.5 °C at the known hours. It therefore cannot act in the first 10 days of the archive.
+- Daily mean: 24 hours after filling, at least 18 of them measured. Minimum and maximum
+  use measured hours only.
+- Monthly mean: at most 10 missing days and fewer than 5 in a row (WMO-No. 1203).
+  Annual mean: 12 valid months.
+- Rain: the sum of the measured hours, always with their number. It is a total only when
+  no hour is missing. Otherwise the real value is the same or higher.
+- Values outside the plausible limits given above count as missing.
+
+**Why.** `python scripts/series.py check` hides known values, fills them and prints the
+error. On 27 to 29 December 2026 (37 hours, 199 stations):
+
+| Hidden | Temperature, RMSE | Mean wind, RMSE |
+|---|---|---|
+| 1 h, interpolated | 0.51 °C | 0.85 m/s |
+| 3 h, interpolated | 0.94 °C | 0.99 m/s |
+| 6 h, interpolated | 1.65 °C | 1.15 m/s |
+| Daily mean, 3 h left out | 0.45 °C | 0.14 m/s |
+| Daily mean, 3 h interpolated | 0.11 °C | 0.10 m/s |
+
+Two days of winter weather are too few to conclude: fronts and summer days will give
+other errors. Neighbours could not be tested under the rule. With only 18 hours in common
+their error was 1.8 °C, no better than a straight line over 6 h, which is why the rule
+asks for much more. Repeat the check after 30 days of archive, and each season.
+
+**To repair a gap**: nothing has to be done after missed runs of up to 23 h, because IPMA
+gives the last 24 h. Later than that the hours are lost and stay empty (`hours_without_data`).
+After a change of the rules, run `python scripts/series.py rebuild` and commit `data/series`.
+
 ## Limits
 
 - Warnings are issued by district or island group. They record what was
@@ -148,6 +219,8 @@ Python 3.11 or later, no packages needed.
 ```sh
 python scripts/archive.py warnings
 python scripts/archive.py stations
+python scripts/series.py update  # derived series
+python scripts/series.py check   # error of the gap filling
 python -m unittest discover -s tests
 node --test tests/*.test.mjs
 python -m http.server -d site   # dashboard at http://localhost:8000
@@ -161,6 +234,7 @@ EUMETSAT Meteosat data and Copernicus Sentinel data. Flood zones: Agência Portu
 do Ambiente. Administrative limits: CAOP 2025, Direção-Geral do Território.
 Other countries: Natural Earth (public domain). Plate boundaries: Bird (2003),
 doi:10.1029/2001GC000252, data by Hugo Ahlenius, Nordpil (ODC-BY 1.0). Forecast: Deutscher Wetterdienst
-and [Open-Meteo.com](https://open-meteo.com/), CC BY 4.0. Open-Meteo's free service is
+and [Open-Meteo.com](https://open-meteo.com/), CC BY 4.0. Reanalysis: ERA5 and ERA5-Land,
+Copernicus Climate Change Service, through Open-Meteo. Climate normals: IPMA. Open-Meteo's free service is
 for non-commercial use. The MIT licence covers the
 code only, not the data.
