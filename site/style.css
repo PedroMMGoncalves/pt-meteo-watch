@@ -273,6 +273,14 @@ aside #station{border-color:var(--accent);background:var(--raised)}
 #station svg{display:block;width:100%;height:auto;margin-top:.375rem;touch-action:pan-y}
 #station svg text{fill:var(--muted);font-size:12px}
 .readout{min-height:1.25rem;font-size:.875rem}
+#station .tabs+.tabs{margin-top:.25rem}
+#series p,.caption{margin-top:.375rem;font-size:.875rem}
+#series .readout{min-height:2.5rem}
+#series summary{min-height:1.75rem;margin-top:.25rem;color:var(--link);cursor:pointer;font-size:.875rem}
+#series td,#series th{padding:.25rem .375rem}
+.keys{display:flex;flex-wrap:wrap;gap:.125rem .875rem;margin:.25rem 0 0;padding:0;list-style:none;font-size:.8125rem}
+.keys li{display:flex;align-items:center;gap:.375rem}
+#station .keys svg{flex:none;width:1.5rem;height:.75rem;margin:0}
 
 /* timeline */
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:0 .875rem;min-height:2.25rem}

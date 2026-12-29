@@ -9,6 +9,7 @@ import * as rd from "./radar.js";
 import { contours, labels, refine } from "./isobars.js";
 import * as ex from "./extra.js";
 import * as tw from "./town.js";
+import * as sr from "./series.js";
 import { createParticles, paintField } from "./wind.js";
 
 const IPMA = "https://api.ipma.pt/open-data/";
@@ -1049,6 +1050,11 @@ async function loadTown() {
   } catch (e) { console.error(e); if (town.code === state.town) state.townError = !state.townData; }
   if (town.code === state.town) drawTown();
 }
+/** The series of measured values belong to a station, so the municipality points to the closest. */
+function nearestStation(town) {
+  const near = sr.nearest(town.at, state.stations.values());
+  return near ? `<p>O que se mediu: estação <button type="button" class="link" data-station="${near.station.id}">${esc(near.station.name)}</button>, a ${fmt(near.km, 0)} km da sede</p>` : "";
+}
 function drawTown() {
   const el = $("townview"), town = townNow(), data = state.townData;
   let html = town ? "" : '<p class="muted">Chuva, rajadas, ondas e marés para as próximas 72 h.</p>';
@@ -1057,7 +1063,7 @@ function drawTown() {
     const days = [now(), m.midnights(now())[0] + 12 * m.HOUR].map((t, d) => [["Hoje", "amanhã"][d], ex.fireAt(state.fire, t)?.values.get(town.code)]).filter(([, v]) => v);
     html = tw.townHtml(town, data, tw.warningsOf(town, state.warnings), m.areaName, now())
       .replace(/^/, town.areas.some((a) => m.regionOf(a) === "a") ? AZORES_TIME : "")
-      .replace("<details>", `${days.length ? `<p><strong>Perigo de incêndio rural</strong> (IPMA)<br>${days.map(([n, v]) => `${n}: ${ex.FIRE[v - 1][0].toLowerCase()}`).join(", ")}</p>` : ""}<details>`);
+      .replace("<details>", `${nearestStation(town)}${days.length ? `<p><strong>Perigo de incêndio rural</strong> (IPMA)<br>${days.map(([n, v]) => `${n}: ${ex.FIRE[v - 1][0].toLowerCase()}`).join(", ")}</p>` : ""}<details>`);
   }
   if (el.dataset.html !== html) {
     const open = el.querySelector("details")?.open;
@@ -1163,8 +1169,10 @@ function drawStation() {
     <div><dt>Vento médio</dt><dd>${fmt(s.wind, 0)} km/h ${s.wind === null ? "" : m.windDir(s.dir)}</dd></div><div><dt>Chuva na hora</dt><dd>${fmt(s.rain)} mm</dd></div></dl>
     ${s.press === null ? "" : `<p class="muted">Pressão: ${fmt(s.press)} hPa</p>`}
     <p>${esc(m.areaName(area))}${approx}: ${warned}</p>
-    <div class="tabs" role="group" aria-label="Gráfico das últimas 24 h">${Object.entries(CHARTS).map(([k, c]) => `<button type="button" data-chart="${k}" aria-pressed="${k === state.chart}">${c.name}</button>`).join("")}</div>
-    ${rows ? chart(rows) : `<p class="muted">${state.observationsError ? "Não foi possível ler as últimas 24 h." : "A ler as últimas 24 h…"}</p>`}`;
+    <div class="tabs" role="group" aria-label="Variável do gráfico">${Object.entries(CHARTS).map(([k, c]) => `<button type="button" data-chart="${k}" aria-pressed="${k === state.chart}">${c.name}</button>`).join("")}</div>
+    ${sr.tabs(s.id)}
+    ${sr.active() ? sr.html(s, state.chart) : rows ? chart(rows) : `<p class="muted">${state.observationsError ? "Não foi possível ler as últimas 24 h." : "A ler as últimas 24 h…"}</p>`}`;
+  if (sr.active()) { sr.wire(el, state.chart); return; }
   const svg = el.querySelector("svg");
   if (!svg) return;
   const out = el.querySelector(".readout"), hair = svg.querySelector("#hair");
@@ -1442,6 +1450,7 @@ function listen() {
 
 $("year").textContent = new Date().getFullYear();
 listen();
+sr.setup({ archive: ARCHIVE, redraw: drawStation });
 openLink();
 placePlay();
 playLabel();
