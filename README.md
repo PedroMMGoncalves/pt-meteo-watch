@@ -1,6 +1,6 @@
 <img src="site/img/icon.svg" alt="" width="72">
 
-# Avisado e Medido (pt-meteo-watch)
+# PT Meteo Watch
 
 What was warned and what was measured, side by side: weather warnings, station
 observations and satellite imagery for mainland Portugal, Madeira and the Azores.
@@ -436,6 +436,9 @@ python -m http.server -d site   # dashboard at http://localhost:8000
 - The shape tells where a value comes from: solid line and full dot, measured; dashed line,
   model; hollow dot, estimated; coloured band, warned by IPMA. Yellow, orange and red are only
   for IPMA warnings.
+- Logos in the footer name the origin of the data. The Copernicus logo is used unaltered under its
+  [licence](https://www.copernicus.eu/en/access-data/copyright-and-licences). EUMETSAT is named in text,
+  because its logo needs written authorisation.
 - Four fixed words in the page: avisado, medido, previsto, estimado.
 - First what happens, then when, then the source. Missing data are named, never shown as calm weather.
 

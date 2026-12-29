@@ -54,7 +54,6 @@ header>a{padding:.25rem 0}
 
 header{min-height:3.5rem;padding:.5rem 1.25rem;display:flex;flex-wrap:wrap;align-items:center;gap:.25rem 1.125rem}
 header>.mark{margin-right:-.5rem;padding:0;border-radius:0;width:2.125rem;height:auto}
-.tag{padding:2px .625rem;border:1px solid #8FA3AB;border-radius:1rem;color:var(--muted);font-size:.8125rem}
 #read{margin-left:auto;font-size:.875rem}
 #share{padding:.3125rem .75rem;border:1px solid var(--accent);border-radius:var(--r);color:var(--link);font-size:.875rem}
 #share:hover,.bar button:hover{background:var(--sel);color:#fff}
@@ -348,7 +347,18 @@ aside #station{border-color:var(--accent);background:var(--raised)}
 
 footer{display:flex;gap:1.125rem;align-items:flex-start;padding:.75rem 1.25rem 1.25rem;color:var(--muted);font-size:.8125rem}
 footer>div{max-width:95rem}
-footer p+p{margin-top:.25rem}
+.name{display:grid;gap:.125rem}
+.name h1{line-height:1.1}
+.about{font-size:.8125rem;line-height:1.1}
+.logos{display:grid;flex:none;gap:.5rem;width:9.75rem}
+.logos .logo{display:grid;place-items:center;box-sizing:border-box;width:100%;min-height:2.625rem}
+.logos .dark{padding:.375rem;border:1px solid #2B3C46;background:none;color:var(--text,#EFF5F7);font-weight:600;letter-spacing:.04em;text-decoration:none}
+.logos small{font-size:.75rem;font-weight:400;letter-spacing:0;color:var(--muted)}
+.sources{columns:20rem;column-gap:1.75rem;margin:.875rem 0 .25rem}
+.sources>div{break-inside:avoid;padding-bottom:.75rem}
+.sources a{padding-block:.25rem}
+.sources dt{color:#EFF5F7;font-weight:600}
+.sources dd{margin:.125rem 0 0}
 .logo{flex:none;padding:.375rem .5rem;border-radius:.25rem;background:#fff}
 .logo img{display:block}
 
@@ -385,9 +395,9 @@ footer p+p{margin-top:.25rem}
   header{min-height:3rem;padding:.5rem .875rem;gap:.25rem .75rem}
   .about{display:none}
   header>*{order:2}
-  header>.mark,h1,#share{order:1}
-  h1{flex:1 0 auto}
-  .tag,#read,header>a{font-size:.8125rem}
+  header>.mark,.name,#share{order:1}
+  .name{flex:1 0 auto}
+  #read,header>a{font-size:.8125rem}
   header a span{display:none}
   header a b{display:inline}
   h1{font-size:1.0625rem}

@@ -57,7 +57,6 @@
   .archive nav,.archive main{padding-left:.875rem;padding-right:.875rem}
   .archive h1{flex:0 1 auto}
   .archive .back{margin-left:auto;padding:.625rem 0}
-  .archive header .tag{order:3}
   .archive main section{padding:.75rem}
   .eps a{grid-template-columns:1fr auto;padding:.5rem .25rem}
   .eps a>.period{grid-column:1/-1;font-size:.875rem}
@@ -68,7 +67,7 @@
 @media print{
   :root{--bg:#fff;--card:#fff;--raised:#fff;--line:#999;--text:#000;--muted:#333;--link:#000;--accent:#000}
   html{font-size:11pt}
-  .archive nav,.skip,.print,.pickmonth,.back,.logo,.archive summary,.others-box{display:none!important}
+  .archive nav,.skip,.print,.pickmonth,.back,.logos,.archive summary,.others-box{display:none!important}
   .archive main{max-width:none;padding:0}
   .archive header,.archive footer{padding:.25rem 0;color:#000}
   .archive main section{break-inside:avoid;padding:.5rem 0;border:0;border-top:1px solid #999;border-radius:0}
@@ -77,7 +76,6 @@
   .track{border:1px solid #999}
   .track i,.track u,.glyph{print-color-adjust:exact;-webkit-print-color-adjust:exact}
   .glyph.future{color:#000}
-  .tag{color:#000}
   #waves .during{fill:#0001}
   #waves .hair,.track u.now{stroke:#000;background:#000}
   .scroll{overflow:visible}

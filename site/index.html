@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Avisado e Medido: avisos do IPMA e o que se mediu</title>
+<title>PT Meteo Watch: avisos do IPMA e o que se mediu</title>
 <meta name="description" content="Avisos do IPMA lado a lado com o que se mediu em Portugal continental, Madeira e Açores, com satélite, radar e previsão. Página não oficial.">
-<meta property="og:title" content="Avisado e Medido">
+<meta property="og:title" content="PT Meteo Watch">
 <meta property="og:description" content="Avisos do IPMA lado a lado com o que se mediu em Portugal continental, Madeira e Açores, com satélite, radar e previsão. Página não oficial.">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="pt_PT">
@@ -23,9 +23,7 @@
 <a class="skip" href="#h-warnings">Saltar para os avisos</a>
 <header>
   <img class="mark" src="img/mark.svg" alt="" width="34" height="33">
-  <h1>Avisado e Medido</h1>
-  <span class="about muted">Avisos do IPMA e o que se mediu</span>
-  <span class="tag">Página não oficial</span>
+  <div class="name"><h1>PT Meteo Watch</h1><span class="about muted">Avisos do IPMA e o que se mediu</span></div>
   <span id="read" class="muted"></span>
   <button type="button" id="share">Partilhar<span> esta vista</span></button>
   <a href="https://www.ipma.pt/pt/otempo/prev-sam/"><span>Ver avisos</span><b>Avisos</b> oficiais</a>
@@ -143,11 +141,25 @@
 </main>
 
 <footer>
-  <a class="logo" href="https://www.ipma.pt/"><img src="img/ipma.svg" alt="IPMA" width="116" height="26"></a>
+  <div class="logos">
+    <a class="logo" href="https://www.ipma.pt/"><img src="img/ipma.svg" alt="IPMA" width="116" height="26"></a>
+    <a class="logo dark" href="https://www.copernicus.eu/"><img src="img/copernicus.svg" alt="Copernicus, programa da União Europeia" width="136" height="32"></a>
+    <a class="logo dark" href="https://www.eumetsat.int/">EUMETSAT<small>Meteosat</small></a>
+  </div>
   <div>
-    <p><strong>Página independente e não oficial.</strong> Não a use para decisões de segurança. Em emergência, siga a Proteção Civil e ligue 112.</p>
-    <p>Avisos e observações: Instituto Português do Mar e da Atmosfera (IPMA). Imagens: <span lang="en">Contains modified EUMETSAT Meteosat data and Copernicus Sentinel data <span id="year">2026</span></span>. Previsão, que não é do IPMA: chuva, temperatura, vento médio, pressão e análise das frentes do <a href="https://www.dwd.de/">Deutscher Wetterdienst</a> (as frentes foram extraídas da carta e redesenhadas; as cores da chuva foram alteradas); frentes previstas da <a href="https://ocean.weather.gov/">NOAA, Ocean Prediction Center</a>, também redesenhadas; rajadas, ondas, marés e previsão por concelho <a href="https://open-meteo.com/" lang="en">Weather data by Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.pt">CC BY 4.0</a>), interpolados nesta página. Radar: mosaico <a href="https://www.eumetnet.eu/">EUMETNET OPERA</a> (CC BY 4.0), com as classes de chuva desenhadas aqui; na Madeira e nos Açores, imagens do <a href="https://www.ipma.pt/pt/otempo/obs.remote/">IPMA</a>, com as cores convertidas para a mesma escala. Perigo de incêndio e sismos: IPMA. Zonas inundáveis: Agência Portuguesa do Ambiente. Avisos de Espanha: © AEMET, via <a href="https://meteoalarm.org/">MeteoAlarm</a> (CC BY 4.0), com as zonas simplificadas, derivadas de BDLJE CC BY, Instituto Geográfico Nacional de España. Áreas ardidas: <a href="https://forest-fire.emergency.copernicus.eu/">EFFIS</a>, Copernicus (CC BY 4.0), reduzidas e simplificadas. Caudais (GloFAS) e poeiras (CAMS): modelos do Copernicus, via Open-Meteo. Ocorrências: Autoridade Nacional de Emergência e Proteção Civil (<a href="https://prociv.gov.pt/">ANEPC</a>). Limites: CAOP 2025, Direção-Geral do Território; costas e fronteiras de outros países, Natural Earth; placas tectónicas, <a href="https://doi.org/10.1029/2001GC000252">Bird (2003)</a>, dados de Hugo Ahlenius, Nordpil (<a href="https://github.com/fraxen/tectonicplates">ODC-BY</a>); na Madeira, a divisão entre costas e montanhas é aproximada.</p>
-    <p>As observações não têm controlo de qualidade documentado. O vento das estações é a média horária, sem rajadas. Rajadas em aeródromos: comunicados METAR, <a href="https://aviationweather.gov/">NOAA, Aviation Weather Center</a>. Estações de Espanha: <a href="https://www.eumetnet.eu/">EUMETNET</a>, CC BY 4.0. Nível do mar medido: <a href="https://www.ioc-sealevelmonitoring.org/">IOC Sea Level Station Monitoring Facility</a>, sem controlo de qualidade. <a href="https://github.com/PedroMMGoncalves/pt-meteo-watch">Código e arquivo de dados</a></p>
+    <p><strong>Página independente e não oficial.</strong> Não a use para decisões de segurança. Em emergência, siga a Proteção Civil e ligue 112. <a href="https://github.com/PedroMMGoncalves/pt-meteo-watch">Código e arquivo de dados</a></p>
+    <dl class="sources">
+      <div><dt>Avisos e estações</dt><dd>Instituto Português do Mar e da Atmosfera (IPMA). O vento das estações é a média horária, sem rajadas. Observações sem controlo de qualidade documentado.</dd></div>
+      <div><dt>Satélite</dt><dd><span lang="en">Contains modified EUMETSAT Meteosat data and Copernicus Sentinel data <span id="year">2026</span></span>.</dd></div>
+      <div><dt>Radar</dt><dd>Continente: mosaico <a href="https://www.eumetnet.eu/">EUMETNET OPERA</a> (CC BY 4.0), com as classes de chuva desenhadas aqui. Ilhas: imagens do <a href="https://www.ipma.pt/pt/otempo/obs.remote/">IPMA</a>, com as cores convertidas para a mesma escala.</dd></div>
+      <div><dt>Previsão</dt><dd>Não é do IPMA. Chuva, temperatura, vento médio e pressão: <a href="https://www.dwd.de/">Deutscher Wetterdienst</a>, com as cores da chuva alteradas. Rajadas, ondas, marés e previsão por concelho: <a href="https://open-meteo.com/" lang="en">Weather data by Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.pt">CC BY 4.0</a>), interpolados nesta página.</dd></div>
+      <div><dt>Frentes</dt><dd>Análise do <a href="https://www.dwd.de/">Deutscher Wetterdienst</a> e cartas previstas da <a href="https://ocean.weather.gov/">NOAA, Ocean Prediction Center</a>, extraídas das cartas e redesenhadas.</dd></div>
+      <div><dt>Aeródromos e nível do mar</dt><dd>Rajadas: comunicados METAR, <a href="https://aviationweather.gov/">NOAA, Aviation Weather Center</a>. Marégrafos: <a href="https://www.ioc-sealevelmonitoring.org/">IOC Sea Level Station Monitoring Facility</a>, sem controlo de qualidade.</dd></div>
+      <div><dt>Espanha</dt><dd>Avisos: © AEMET, via <a href="https://meteoalarm.org/">MeteoAlarm</a> (CC BY 4.0), com as zonas simplificadas, derivadas de BDLJE CC BY, Instituto Geográfico Nacional de España. Estações: <a href="https://www.eumetnet.eu/">EUMETNET</a> (CC BY 4.0).</dd></div>
+      <div><dt>Outros perigos</dt><dd>Perigo de incêndio e sismos: IPMA. Zonas inundáveis: Agência Portuguesa do Ambiente. Ocorrências: Autoridade Nacional de Emergência e Proteção Civil (<a href="https://prociv.gov.pt/">ANEPC</a>). Áreas ardidas: <a href="https://forest-fire.emergency.copernicus.eu/">EFFIS</a>, Copernicus (CC BY 4.0), reduzidas e simplificadas. Caudais (GloFAS) e poeiras (CAMS): modelos do Copernicus, via Open-Meteo.</dd></div>
+      <div><dt>Limites do mapa</dt><dd>CAOP 2025, Direção-Geral do Território; na Madeira, a divisão entre costas e montanhas é aproximada. Outros países: Natural Earth. Placas tectónicas: <a href="https://doi.org/10.1029/2001GC000252">Bird (2003)</a>, dados de Hugo Ahlenius, Nordpil (<a href="https://github.com/fraxen/tectonicplates">ODC-BY</a>).</dd></div>
+    </dl>
+    <p>Os logótipos identificam a origem dos dados e não significam apoio a esta página. A marca Copernicus pertence à União Europeia.</p>
   </div>
 </footer>
 </body>
