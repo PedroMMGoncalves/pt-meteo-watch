@@ -66,7 +66,8 @@ comes from `data/warnings`.
   position, and the resolution over Portugal is lower than nominal.
 - Forecast: model output, not reviewed by a forecaster and not from IPMA.
   - From Deutscher Wetterdienst: rain in 3 h (ICON-EU; ICON global for the Azores and wide
-    views) as maps (WMS); mean wind, temperature at 2 m and sea level pressure as values on
+    views) as maps (WMS), with the palette of the image replaced, because DWD uses the yellow
+    and red that here belong to warnings; an unknown palette is refused; mean wind, temperature at 2 m and sea level pressure as values on
     a 0.25° grid or coarser (WCS), read in 3 h steps. Isobars, highs (A) and lows (B) are
     made in the browser from pressure values 1° apart, interpolated between model times.
     Small centres can be missing.
@@ -86,7 +87,8 @@ comes from `data/warnings`.
 - Radar: rain rate composite of EUMETNET OPERA (CC BY 4.0), every 15 min, about 13 min late,
   2 km (4 km in the wide views). The browser reads only the tiles over the region. It
   includes the radars of mainland Portugal and Spain, but not all contribute at all times,
-  and it does not reach Madeira or the Azores.
+  and it does not reach Madeira or the Azores. Up to now the radar takes the place
+  of the rain forecast on the map, when both are chosen.
 - Wind particles follow the mean wind at 10 m. They stop on request, and start still when
   the system asks for reduced motion.
 - Municipal forecast: rain and gusts (ICON) at the point that IPMA uses for its own

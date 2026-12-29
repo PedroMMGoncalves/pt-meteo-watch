@@ -2,7 +2,7 @@
 // Open-Meteo: values of gusts and waves.
 // The functions above "loading" are pure and tested in tests/.
 import { HOUR, SCALES } from "./model.js";
-import { bounds, get, mapBox } from "./satellite.js";
+import { bounds, get, keep, mapBox } from "./satellite.js";
 
 const DWD = "https://maps.dwd.de/geoserver/dwd/";
 export const MODEL = { eu: "ICON-EU", global: "ICON", waves: "ECMWF WAM" };
@@ -10,10 +10,11 @@ const STEP = 3 * HOUR; // interval of the maps and of the animation
 
 /** kind "map" is an image made by DWD; kind "grid" is drawn here from values, which
  *  come from DWD one time at a time, or from Open-Meteo for all hours at once.
- *  The yellow, orange and red of the warnings are used only where DWD paints the map. */
+ *  The yellow, orange and red of the warnings are not used here: the maps of DWD have them
+ *  and get the colours of this list instead (see recolour). */
 export const LAYERS = {
   rain: { name: "Chuva em 3 h", unit: "mm", kind: "map", from: [0.1, 2, 5, 10, 15, 20, 25, 30, 40],
-    colors: [null, "#C0C0C0", "#FEFEC0", "#FEFE5B", "#CFF200", "#A0D625", "#36C969", "#00D7D7", "#00A6DD", "#0000FE"] },
+    colors: [null, "#A9CDEB", "#7FB4EE", "#5A97EE", "#3F78E4", "#3E58CF", "#5B45C8", "#8A4FE0", "#B74FE0", "#E05AE0"] },
   wind: { name: "Vento médio", unit: "km/h", kind: "grid", source: "dwd", set: "wind", field: "speed", from: [10, 20, 35, 50, 65],
     colors: ["#5E7078", "#BDEBDD", "#6FD3B5", "#22B08D", "#8A5CF0", "#E05AE0"] },
   // The colours of the stations, so that both can be compared on the map.
@@ -149,7 +150,32 @@ function mapUrl(layer, region, time) {
 }
 export const rainUrl = (region, t) => mapUrl(rainLayer(region), region, mapTime(t));
 
+/** Colours of DWD for the classes of rain in 3 h. The last ones, above 40 mm, are one class here. */
+const DWD_RAIN = ["c0c0c0", "fefec0", "fefe5b", "cff200", "a0d625", "36c969", "00d7d7", "00a6dd", "0000fe", "9730c2", "d926c7", "fe0000", "a00000", "606060"];
+/** Rain map with the colours of LAYERS. The image has a palette, so only the palette is written
+ *  again. Any other format or colour is refused: the legend would be wrong. */
+export function recolour(buffer) {
+  const v = new DataView(buffer), px = new Uint8Array(buffer), chunk = {};
+  for (let at = 8; at < px.length; at += 12 + v.getUint32(at)) chunk[String.fromCharCode(...px.subarray(at + 4, at + 8))] ??= at;
+  if (!chunk.PLTE || !chunk.tRNS) throw new Error("Chuva: formato diferente");
+  const at = chunk.PLTE + 8, end = at + v.getUint32(chunk.PLTE), alpha = chunk.tRNS + 8, known = v.getUint32(chunk.tRNS);
+  for (let i = 0; at + 3 * i < end; i++) {
+    if (i < known && !px[alpha + i]) continue;
+    const k = DWD_RAIN.indexOf([0, 1, 2].map((j) => px[at + 3 * i + j].toString(16).padStart(2, "0")).join(""));
+    if (k < 0) throw new Error("Chuva: cor desconhecida");
+    const color = parseInt((LAYERS.rain.colors[k + 1] ?? LAYERS.rain.colors.at(-1)).slice(1), 16);
+    px.set([color >> 16, (color >> 8) & 255, color & 255], at + 3 * i);
+  }
+  let crc = -1; // checksum of the name and the content of the chunk
+  for (let i = at - 4; i < end; i++) { crc ^= px[i]; for (let b = 0; b < 8; b++) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0); }
+  v.setUint32(end, ~crc >>> 0);
+  return buffer;
+}
+
 // -------------------------------------------------------------------- loading
+
+/** Rain maps in memory, with our colours; resolves with the addresses that worked. */
+export const keepRain = (urls, done) => keep(urls, done, async (blob) => new Blob([recolour(await blob.arrayBuffer())], { type: "image/png" }));
 
 const cache = new Map(); // one request per key, repeated after 1 h
 function once(key, make) {

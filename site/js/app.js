@@ -567,21 +567,29 @@ function dropLayer(slot, key) {
   slot.layers[key]?.overlay.remove();
   delete slot.layers[key];
 }
-/** Show a forecast map on one of the maps, and try once more if it fails. */
+const EMPTY = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+/** Show a rain map on one of the maps: at once if it is here, otherwise asked for when the
+ *  cursor rests. The previous one stays until it arrives. */
 function putMap(slot, key, url, className) {
   const old = slot.layers[key];
   if (old?.url === url && !old.failed) return;
-  if (old) { Object.assign(old, { url, failed: false, tries: 0 }); old.overlay.setUrl(sat.local(url)); return; }
-  const entry = { url, failed: false, tries: 0,
-    overlay: L.imageOverlay(sat.local(url), sat.bounds(slot.region), { className, alt: "", pane: "field" }).addTo(slot.map) };
+  const entry = old ?? { overlay: L.imageOverlay(EMPTY, sat.bounds(slot.region), { className, alt: "", pane: "field" }).addTo(slot.map) };
   slot.layers[key] = entry;
-  entry.overlay.on("load", () => { entry.failed = false; drawForecastScale(); });
-  entry.overlay.on("error", () => {
-    const wanted = entry.url;
-    if (!entry.tries++) setTimeout(() => { if (entry.url === wanted && slot.layers[key] === entry) entry.overlay.setUrl(`${wanted}&retry=1`); }, 3000);
-    else { entry.failed = true; drawForecastScale(); }
-  });
+  Object.assign(entry, { url, failed: false, pending: !sat.has(url) });
+  if (!entry.pending) { entry.overlay.setUrl(sat.local(url)); return; }
+  const wanted = () => slot.layers[key] === entry && entry.url === url;
+  setTimeout(async () => {
+    if (!wanted()) return;
+    const [ok] = await fc.keepRain([url]);
+    if (!wanted()) return;
+    entry.pending = false;
+    if (ok) entry.overlay.setUrl(sat.local(url)); else { entry.failed = true; entry.overlay.setUrl(EMPTY); }
+    drawForecastScale();
+  }, 120);
 }
+/** Up to now the radar takes the place of the rain forecast: the two on top of each other
+ *  cannot be told apart. */
+const radarInstead = (slot) => state.radar && !state.radarError && radarOn(slot) && cursor() <= now() + 60e3;
 
 const waiting = {};
 /** Values of DWD for time t: at once if they are here, otherwise asked for when the cursor
@@ -608,7 +616,7 @@ function drawForecast() {
   for (const s of slots) {
     if (!s.el.clientWidth) continue;
     // During the animation the insets show only what has already arrived.
-    const url = state.forecast === "rain" && fc.rainUrl(s.region, t);
+    const url = state.forecast === "rain" && !radarInstead(s) && fc.rainUrl(s.region, t);
     if (url && (s === main || !state.playing || sat.has(url))) putMap(s, "rain", url, "rainmap"); else dropLayer(s, "rain");
   }
   main.el.classList.toggle("busy", state.isobars); // no names of countries under the values of the isobars
@@ -764,7 +772,7 @@ function drawForecastScale() {
   const colors = layer ? ramp(layer.colors.flatMap((c, i) => (c ? [[c, i ? fmt(layer.from[i - 1]) : `&lt;${fmt(layer.from[0])}`]] : []))) : "";
   const focus = document.activeElement?.id === "particles";
   setLegend("fscale", `Previsão: ${layer ? `${layer.name.toLowerCase()}, ${layer.unit}` : "pressão, hPa"}`, `${colors}
-    <small>${status || time}</small><small>Modelo ${fc.modelOf(key, state.main)}${run}. Não é do IPMA</small><small>${source}</small>${
+    <small>${rain && radarInstead(slots[0]) ? "Até agora o mapa mostra o radar. A previsão aparece nas horas seguintes" : status || time}</small><small>Modelo ${fc.modelOf(key, state.main)}${run}. Não é do IPMA</small><small>${source}</small>${
     layer?.unit === "km/h" ? `<button type="button" class="link" id="particles">${state.particles ? "Parar partículas" : "Mover partículas"}</button>` : ""}`);
   if (focus) $("particles")?.focus();
 }
@@ -1172,8 +1180,8 @@ async function play() {
   let loaded = 0;
   const progress = () => { loaded++; if (id === run && $("play").textContent !== "Parar") $("play").textContent = `A carregar, ${Math.round((loaded / (urls.length + jobs.length)) * 100)} %`; };
   let ok = new Set(), finished = false;
-  const all = Promise.all([future ? sat.keep(urls, progress) : sat.preload(urls), fc.preloadFields(jobs, progress)]).then(([list]) => { ok = new Set(list); finished = true; });
-  if (rain) all.then(() => id === run && sat.keep(slots.slice(1).filter((s) => s.el.clientWidth).flatMap((s) => steps.map((t) => fc.rainUrl(s.region, t)))));
+  const all = Promise.all([future ? fc.keepRain(urls, progress) : sat.preload(urls), fc.preloadFields(jobs, progress)]).then(([list]) => { ok = new Set(list); finished = true; });
+  if (rain) all.then(() => id === run && fc.keepRain(slots.slice(1).filter((s) => s.el.clientWidth).flatMap((s) => steps.map((t) => fc.rainUrl(s.region, t)))));
   const box = sat.mapBox(state.main), radar = !future && state.radar && radarOn(slots[0]) ? state.radarFrames ?? [] : [];
   // The frames in the insets are drawn when they arrive.
   await Promise.all(radar.filter((f) => f.t > start - 3.5 * m.HOUR).map((f) => rd.load(f, state.main, sat.bounds(state.main), box.width, box.height).catch(console.error)));

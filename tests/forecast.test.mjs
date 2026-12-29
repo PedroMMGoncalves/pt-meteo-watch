@@ -1,9 +1,10 @@
 // Offline tests of the forecast grids, map times and stations close to a criterion.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { crc32 } from "node:zlib";
 globalThis.window = { innerWidth: 1440 };
 globalThis.devicePixelRatio = 1;
-const { centres, gridPoints, hourIndex, LAYERS, mapTime, parseGrid, parseTiff, pressureTime, rainUrl, sample, steps } = await import("../site/js/forecast.js");
+const { centres, gridPoints, hourIndex, LAYERS, mapTime, parseGrid, parseTiff, pressureTime, rainUrl, recolour, sample, steps } = await import("../site/js/forecast.js");
 const { frameAt, frames, PRODUCTS } = await import("../site/js/satellite.js");
 const { contours, labels, refine } = await import("../site/js/isobars.js");
 const { across, chartAt, COLD, curve, moved } = await import("../site/js/fronts.js");
@@ -149,4 +150,14 @@ test("fronts move across the pressure gradient along them, and wait for the pres
   const pair = { ...chart, lines: { 1: chart.lines[1], 2: [{ line: [[46, -20], [46.5, -18], [46.5, -16]], symbols: [] }] } }, both = moved(pair, Date.parse(chart.valid) + 6 * HOUR, () => grid);
   assert.ok(Math.hypot(...both[1][0].line.at(-1).map((x, q) => x - both[2][0].line[0][q])) < 0.01);
   assert.equal(curve([[0, 0], [1, 1], [2, 0]], 4).length, 9);
+});
+
+test("rain maps get our colours, with a valid checksum, and other colours are refused", () => {
+  const chunk = (name, bytes) => { const body = Buffer.concat([Buffer.from(name), Buffer.from(bytes)]), size = Buffer.alloc(4), sum = Buffer.alloc(4);
+    size.writeUInt32BE(bytes.length); sum.writeUInt32BE(crc32(body)); return Buffer.concat([size, body, sum]); };
+  const png = (...colors) => { const b = Buffer.concat([Buffer.alloc(8), chunk("PLTE", colors.flat()), chunk("tRNS", [0, 255, 255]), chunk("IEND", [])]); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
+  const none = [255, 255, 255], colors = LAYERS.rain.colors.slice(1).map((c) => [...Buffer.from(c.slice(1), "hex")]);
+  assert.deepEqual(Buffer.from(recolour(png(none, [0xc0, 0xc0, 0xc0], [0xfe, 0, 0]))), Buffer.from(png(none, colors[0], colors.at(-1))));
+  assert.throws(() => recolour(png(none, [1, 2, 3], [0xfe, 0, 0])), /cor desconhecida/);
+  assert.throws(() => recolour(new ArrayBuffer(8)), /formato/);
 });
