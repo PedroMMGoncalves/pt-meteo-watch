@@ -14,6 +14,7 @@ Rules (README, "Time series", explains the choice)
   sides, are interpolated in a straight line ("interpolated").
 - Longer gap: 4 to 12 missing hours of temperature are taken from neighbouring stations
   ("neighbours"), only with enough hours in common and a small error at known hours.
+- Values that fail the tests of scripts/quality.py count as missing.
 - Everything else stays empty. Rain is never filled.
 - A daily mean needs 24 hours after filling, at least 18 of them measured.
 - A monthly mean needs at most 10 missing days and fewer than 5 in a row (WMO-No. 1203).
@@ -35,6 +36,7 @@ import statistics
 import sys
 from pathlib import Path
 
+import quality
 from archive import read_csv, to_csv, write_atomic
 
 FIELDS = {"temp": "temperatura", "wind": "intensidadeVento", "rain": "precAcumulada"}
@@ -83,6 +85,11 @@ class Raw:
         self.position = {r["idEstacao"]: (float(r["lon"]), float(r["lat"]))
                          for r in read_csv(data / "stations" / "stations.csv")}
         self.near_cache: dict[str, list[str]] = {}
+        self.height = quality.elevations()
+        self.source = {f: {} for f in FIELDS}  # as observed; `values` has only what passed the tests
+        self.impossible: dict[str, list[tuple]] = {}
+        self.flags: dict[str, list[tuple]] = {}
+        self.tested: dict[str, tuple] = {}
 
     def closed(self) -> list[str]:
         return sorted(p.name[:10] for p in (self.data / "stations").glob("[0-9]*/*.csv.gz"))
@@ -105,22 +112,52 @@ class Raw:
                 for sid in self.days[day]:
                     for h in range(h0, h0 + 24):
                         self.values[field].get(sid, {}).pop(h, None)
-            del self.days[day]
+                        self.source[field].get(sid, {}).pop(h, None)
+            for table in (self.days, self.impossible, self.flags, self.tested):
+                table.pop(day, None)
         day = first
         while day <= last:
             if day not in self.days:
-                rows, h0 = self.read(day), first_hour(day)
+                rows, h0, wrong = self.read(day), first_hour(day), {}
                 for r in rows:  # file order: the last revision of an hour wins
                     h = h0 + int(r["time"][11:13])
                     for field, column in FIELDS.items():
-                        series = self.values[field].setdefault(r["idEstacao"], {})
+                        sid = r["idEstacao"]
+                        series = self.source[field].setdefault(sid, {})
                         lo, hi = PLAUSIBLE[field]
                         if r[column] != "" and lo <= float(r[column]) <= hi:
                             series[h] = float(r[column])
+                            wrong.pop((h, sid, field), None)
                         else:
                             series.pop(h, None)
+                            if r[column] != "":
+                                v = float(r[column])
+                                wrong[h, sid, field] = (h, sid, field, v, "range", "excluded", lo if v < lo else hi)
+                            else:
+                                wrong.pop((h, sid, field), None)
+                self.impossible[day] = list(wrong.values())
                 self.days[day] = {r["idEstacao"] for r in rows}
             day = shift(day, 1)
+        self.test()
+
+    def test(self) -> None:
+        """Test the days in memory that are new, or that have a new day before or after."""
+        for day in sorted(self.days):
+            beside = (shift(day, -1) in self.days, shift(day, 1) in self.days)
+            if self.tested.get(day) == beside:
+                continue
+            h0 = first_hour(day)
+            flags = self.flags[day] = self.impossible[day] + quality.day_flags(self.source, self.near, self.height, h0)
+            out = {(h, sid, field) for h, sid, field, _, _, action, _ in flags if action == "excluded"}
+            for field in FIELDS:
+                for sid in self.days[day]:
+                    seen, kept = self.source[field].get(sid, {}), self.values[field].setdefault(sid, {})
+                    for h in range(h0, h0 + 24):
+                        if h in seen and (h, sid, field) not in out:
+                            kept[h] = seen[h]
+                        else:
+                            kept.pop(h, None)
+            self.tested[day] = beside
 
     def near(self, sid: str) -> list[str]:
         """Other stations within NEIGHBOUR_KM, closest first."""
@@ -234,6 +271,11 @@ def daily(raw: Raw, day: str) -> tuple[dict[str, tuple], list[tuple]]:
     return rows, filled
 
 
+def flag_rows(raw: Raw, day: str) -> list[tuple]:
+    h0 = first_hour(day)
+    return [(f"{day}T{h - h0:02}:00", *rest) for h, *rest in raw.flags.get(day, [])]
+
+
 def mean_of(rows: list[dict], column: str):
     v = [float(r[column]) for r in rows if r[column] != ""]
     return round(statistics.fmean(v), 1) if v else ""
@@ -293,6 +335,7 @@ def update(data: Path, everything: bool = False) -> list[str]:
     todo = [d for d in closed if d not in done]
     by_station: dict[tuple, list[tuple]] = {}
     filled: dict[str, list[tuple]] = {}
+    flagged: dict[str, list[tuple]] = {}
     log = []
     for day in todo:
         raw.load(shift(day, -WINDOW - 1), shift(day, 1))
@@ -300,6 +343,7 @@ def update(data: Path, everything: bool = False) -> list[str]:
         for sid, row in rows.items():
             by_station.setdefault((day[:4], sid), []).append(row)
         filled.setdefault(day[:7], []).extend(hours)
+        flagged.setdefault(day[:7], []).extend(flag_rows(raw, day))
         h0, method = first_hour(day), [x[4] for x in hours]
         silent = sum(not any(h in s for f in FIELDS for s in raw.values[f].values()) for h in range(h0, h0 + 24))
         log.append((day, silent, len(rows), sum(r[1] != "" for r in rows.values()), sum(r[7] == 24 for r in rows.values()),
@@ -309,16 +353,20 @@ def update(data: Path, everything: bool = False) -> list[str]:
         merge(out / "daily" / year / f"{sid}.csv", DAILY, rows, lambda r: r[0] in new)
     for month, rows in filled.items():
         merge(out / "filled" / f"{month}.csv", FILLED, rows, lambda r: r[0][:10] in new)
+    for month, rows in flagged.items():
+        merge(out / "quality" / f"{month}.csv", quality.HEADER, rows, lambda r: r[0][:10] in new)
     if todo:
         # The month before is looked at again: its last day may be missing from the archive.
         touched = {d[:7] for d in todo} | {shift(d[:7] + "-01", -1)[:7] for d in todo}
         periods(out, {m for m in touched if closed[-1] >= f"{m}-{calendar.monthrange(int(m[:4]), int(m[5:]))[1]}"})
 
-    rows = []
+    rows, flags = [], []
     for day in raw.open():
         raw.load(shift(day, -WINDOW - 1), shift(day, 1))
         rows += [(sid, *r) for sid, r in daily(raw, day)[0].items()]
+        flags += flag_rows(raw, day)
     save(out / "open.csv", OPEN, sorted(rows))
+    save(out / "quality" / "open.csv", quality.HEADER, sorted(flags, key=lambda r: r[:3]))
     if todo:  # last: if anything above fails, the next run does these days again
         merge(out / "days.csv", DAYS, log, lambda r: r[0] in new)
     return todo

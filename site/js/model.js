@@ -207,13 +207,14 @@ export function midnights(now) {
 // ------------------------------------------------------------------ shared link
 
 /** Text after "#" that reopens the page in the same state. */
-export function toLink({ main, product, dots, area, station, forecast, isobars, fronts, radar, extra, town, t }) {
+export function toLink({ main, product, dots, area, station, forecast, isobars, fronts, estimate, radar, extra, town, t }) {
   const q = new URLSearchParams({ regiao: main, imagem: product, estacoes: dots });
   if (area) q.set("area", area);
   if (station) q.set("estacao", station);
   if (forecast) q.set("previsao", forecast);
   if (isobars) q.set("isobaras", "1");
   if (fronts) q.set("frentes", "1");
+  if (estimate) q.set("estimado", "1");
   if (radar) q.set("radar", "1");
   if (extra) q.set("camada", extra);
   if (town) q.set("concelho", town);
@@ -236,6 +237,7 @@ export function fromLink(hash, products, now, layers = {}, extras = {}) {
   take("town", "concelho", (v) => /^\d{4}$/.test(v));
   if (q.get("isobaras") === "1") out.isobars = true;
   if (q.get("frentes") === "1") out.fronts = true;
+  if (q.get("estimado") === "1") out.estimate = true;
   if (q.get("radar") === "1") out.radar = true;
   const t = Date.parse(q.get("hora") ?? "");
   if (!Number.isNaN(t)) {
@@ -351,6 +353,9 @@ export const SCALES = {
     colors: ["#5E7078", "#D6ECFF", "#9CCBFF", "#5FA3FA", "#3F6FE8", "#8A5CF0", "#E05AE0"] },
   rain30: { name: "Chuva em 30 dias", unit: "mm", from: [1, 25, 50, 100, 200, 400],
     colors: ["#5E7078", "#D6ECFF", "#9CCBFF", "#5FA3FA", "#3F6FE8", "#8A5CF0", "#E05AE0"] },
+  // Low pressure dark and high pressure light, without the colours of the warnings
+  press: { name: "Pressão ao nível do mar", unit: "hPa", from: [990, 1000, 1005, 1010, 1015, 1020, 1025, 1030],
+    colors: ["#33276B", "#46459E", "#4A70C4", "#4F98D6", "#6DBBE0", "#97D5E4", "#BFE7EA", "#DEF3F0", "#FFFFFF"] },
   gust: { name: "Rajada comunicada", unit: "km/h", from: [20, 35, 50, 70, 90, 110], // as the forecast of gusts
     colors: ["#5E7078", "#BDEBDD", "#6FD3B5", "#22B08D", "#6C8CF5", "#8A5CF0", "#E05AE0"] },
   wind: { name: "Vento médio", unit: "km/h", from: [10, 20, 35, 50, 65],

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Arquivo de avisos, PT Meteo Watch</title>
-<meta name="description" content="Arquivo dos avisos meteorológicos do IPMA: episódios, relatório mensal e comparação com as estações. Página não oficial.">
+<meta name="description" content="Arquivo dos avisos e das observações do IPMA: episódios, estatísticas por dia, mês e ano, relatório mensal e comparação com as estações. Página não oficial.">
 <meta name="theme-color" content="#0B1216">
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="img/touch.png">
@@ -16,13 +16,15 @@
 <a class="skip" href="#h-view">Saltar para o conteúdo</a>
 <header>
   <img class="mark" src="img/mark.svg" alt="" width="34" height="33">
-  <div class="name"><h1>PT Meteo Watch</h1><span class="about muted">Arquivo de avisos</span></div>
+  <div class="name"><h1>PT Meteo Watch</h1><span class="about muted">Arquivo e estatísticas</span></div>
   <span id="read" class="muted"></span>
   <a class="back" href="./">Voltar ao mapa</a>
 </header>
 <noscript><p class="noscript">Esta página precisa de JavaScript. Os dados estão no <a href="https://github.com/PedroMMGoncalves/pt-meteo-watch/tree/main/data">arquivo</a>.</p></noscript>
 <nav aria-label="Arquivo">
   <a href="#" data-view="list">Episódios</a>
+  <a href="#estatisticas" data-view="stats">Estatísticas</a>
+  <a href="#estacoes" data-view="stations">Estações</a>
   <a href="#relatorio" data-view="report">Relatório mensal</a>
   <a href="#comparacao" data-view="compare">Comparação</a>
 </nav>
@@ -31,7 +33,7 @@
   <a class="logo" href="https://www.ipma.pt/"><img src="img/ipma.svg" alt="IPMA" width="116" height="26"></a>
   <div>
     <p><strong>Página independente e não oficial.</strong> Não a use para decisões de segurança. Avisos em vigor: <a href="https://www.ipma.pt/pt/otempo/prev-sam/">página do IPMA</a>.</p>
-    <p>Avisos e observações: Instituto Português do Mar e da Atmosfera (IPMA). As observações não têm controlo de qualidade documentado. Ondas e previsão: modelos ECMWF WAM e ICON, <a href="https://open-meteo.com/" lang="en">Weather data by Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.pt">CC BY 4.0</a>).</p>
+    <p>Avisos e observações: Instituto Português do Mar e da Atmosfera (IPMA). O IPMA não documenta o controlo de qualidade das observações; os testes desta página estão em <a href="#estacoes">Estações</a>. Ondas e previsão: modelos ECMWF WAM e ICON, <a href="https://open-meteo.com/" lang="en">Weather data by Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.pt">CC BY 4.0</a>).</p>
     <p>Horas de Portugal continental (nos Açores, menos 1 h). <a href="https://github.com/PedroMMGoncalves/pt-meteo-watch#warning-episodes-and-reports">Como é feito e dados</a></p>
   </div>
 </footer>

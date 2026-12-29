@@ -123,6 +123,11 @@ export function route(hash) {
   if (date) return { view: "episode", id, month: `${date[1]}-${date[2]}` };
   if (q.has("relatorio")) return { view: "report", month: month.test(q.get("relatorio")) ? q.get("relatorio") : null };
   if (q.has("comparacao")) return { view: "compare" };
+  if (q.has("estacoes")) return { view: "stations" };
+  if (q.has("estatisticas")) {
+    const period = q.get("estatisticas"), area = q.get("area");
+    return { view: "stats", period: /^\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?)?$/.test(period) ? period : null, area: /^([A-Z]{3}|[cma])$/.test(area ?? "") ? area : "c", by: q.get("por") };
+  }
   return { view: "list", month: month.test(q.get("mes") ?? "") ? q.get("mes") : null };
 }
 

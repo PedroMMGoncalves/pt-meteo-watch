@@ -30,6 +30,8 @@ what was warned can be compared with what was measured.
 | `data/stations/stations.csv` | Stations, with first and last date seen | every 6 h |
 | `data/daily/YYYY.csv` | Daily summary per station | daily |
 | `data/series/` | Daily, monthly and annual series with marked gap filling, see [Time series](#time-series) | every 6 h |
+| `data/series/quality/` | Values that failed the quality control, see [Quality control](#quality-control) | every 6 h |
+| `data/stats/` | Statistics by day, month and year, see [Statistics](#statistics) | every 6 h |
 | `data/series/rain.csv` | Rain of the last 7 and 30 days per station, with the hours measured, without history | every 6 h |
 | `data/metar/YYYY/YYYY-MM-DD.csv` | Weather reports of 21 aerodromes (METAR and SPECI): raw report, mean wind and gust in knots | every run |
 | `data/episodes/` | Warning episodes, their versions and station values, see [Warning episodes and reports](#warning-episodes-and-reports) | every run |
@@ -345,9 +347,67 @@ other errors. Neighbours could not be tested under the rule. With only 18 hours 
 their error was 1.8 °C, no better than a straight line over 6 h, which is why the rule
 asks for much more. Repeat the check after 30 days of archive, and each season.
 
+### Quality control
+
+`scripts/quality.py` tests every hour before anything is calculated. The archive in
+`data/stations` is never changed: a value that fails is left out ("excluded") or only listed
+("suspect") in `data/series/quality`, with the test and the value it was compared with.
+IPMA publishes no quality flags, and these limits are of this project.
+
+| Test | Limit | Result |
+|---|---|---|
+| Range | temperature -20 to 50 °C, rain 0 to 150 mm/h, mean wind up to 200 km/h | excluded |
+| Spike | one hour 8 °C or 15 m/s away from the hours before and after, not seen around it | excluded |
+| Stuck | same value for 12 h or more while the neighbours changed 3 °C or 1.5 m/s (wind of zero does not count) | excluded |
+| Spatial | temperature 12 °C (suspect) or 18 °C (excluded) from the median of the neighbours, corrected by 6.5 °C per km | both |
+| Calm | wind of zero all day, with 3 m/s or more around | suspect |
+| Dry | no rain all day, with 10 mm or more around | suspect |
+| Alone | 20 mm or more in an hour, with no rain around in 3 h | suspect |
+
+Neighbours are the closest stations within 50 km, at least 4 and at most 8. On 27 to 29
+December 2026 none of 20,389 values failed; the largest real difference was 10.9 °C, with fog
+in Chaves. With errors added on purpose to 60 stations each, the tests found 47 spikes of
+10 °C, 56 of 15 °C, 49 stuck thermometers, 52 stuck anemometers and 55 offsets of 15 °C, but
+only 6 offsets of 8 °C: a sensor that is wrong by a few degrees can pass.
+
 **To repair a gap**: nothing has to be done after missed runs of up to 23 h, because IPMA
 gives the last 24 h. Later than that the hours are lost and stay empty (`hours_without_data`).
 After a change of the rules, run `python scripts/series.py rebuild` and commit `data/series`.
+
+## Statistics
+
+`scripts/stats.py` makes `data/stats` from the series, for the pages
+[Statistics](https://pedrommgoncalves.github.io/pt-meteo-watch/episodios.html#estatisticas) and
+[Stations](https://pedrommgoncalves.github.io/pt-meteo-watch/episodios.html#estacoes): one table of
+stations for each day, month and year, the same for each area and region, and the newest hour of
+each station. The header of the script describes the files and the rules.
+
+- The value of an area is the mean of its stations, not of the territory.
+- An open day, month or year is marked as provisional. Means need the same days as in the series.
+- The usual value of a month exists for 24 stations (IPMA normals 1991-2020), and is compared with the
+  middle of the mean minimum and the mean maximum, as IPMA calculates it.
+
+## Estimated maps
+
+The map can estimate temperature and pressure between the stations (`site/js/estimate.js`). It uses
+only values measured in the same hour: a linear trend with latitude, longitude and altitude (only
+altitude in Madeira, no altitude for pressure), plus what is left at the 20 closest stations, weighted by the inverse
+of the distance. The legend gives the error of the hour: each station is hidden and estimated from the others.
+
+Error (RMSE) of that test on 24 hours of 28 and 29 December 2026:
+
+| | Mainland | Azores | Madeira |
+|---|---|---|---|
+| Temperature, mean of the stations | 2.7 °C | | |
+| Temperature, ICON model at the station | 2.2 °C | 1.4 °C | 1.4 °C |
+| Temperature, this method | 2.1 °C | 0.8 °C | 1.4 °C |
+| Pressure, this method | 0.7 hPa | not shown | not shown |
+
+Starting from the model instead gave 2.1, 1.0 and 1.3 °C, too little to depend on it. Wind (5.1 km/h,
+against 5.5 for the mean) and humidity (11 against 12 %) have no map because the estimate hardly
+improves on the mean, and rain was too rare in those hours to test. One day of fog and inversions is
+not all weather: repeat it in other seasons. Altitudes are in `site/data/elevation.json`, made by
+`scripts/build_elevation.py`; run it again when IPMA adds stations, because one without altitude is not used.
 
 ## Warning episodes and reports
 
@@ -412,6 +472,7 @@ python scripts/archive.py warnings
 python scripts/archive.py stations
 python scripts/series.py update  # derived series
 python scripts/series.py check   # error of the gap filling
+python scripts/stats.py          # statistics
 python scripts/episodes.py       # warning episodes; --rebuild after a change of the rules
 python scripts/report.py 2027-01 # report of one month
 python scripts/compare.py        # comparisons with the stations

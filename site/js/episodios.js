@@ -2,7 +2,9 @@
 // It only reads files made in the archive runs. The waves of a sea state warning come from
 // Open-Meteo when its sheet is opened.
 import * as x from "./episodes.js";
-import { areaName, clock, esc, fmt, HOUR, LEVEL_NAME, LEVELS, local, typeName } from "./model.js";
+import * as st from "./stats.js";
+import { chart } from "./series.js";
+import { AREAS, areaName, clock, esc, fmt, HOUR, LEVEL_NAME, LEVELS, local, regionOf, typeName } from "./model.js";
 import { get } from "./satellite.js";
 
 const ARCHIVE = "https://raw.githubusercontent.com/PedroMMGoncalves/pt-meteo-watch/main/data/";
@@ -223,9 +225,77 @@ async function compare() {
     <p class="caption">Dados: ${link("comparison/days.csv", "dias")} e ${link("comparison/summary.json", "resumo")}.</p>`;
 }
 
+// ----------------------------------------------------------------- statistics
+
+const KINDS = { day: "Dia", month: "Mês", year: "Ano" }, WHERE = { day: "days", month: "months", year: "years" };
+const ORDER = Object.keys(AREAS);
+const sort = { column: "temp", up: false };
+const local$ = (path) => { if (!kept.has(path)) kept.set(path, get(path).then((r) => r.json()).catch((e) => { kept.delete(path); throw e; })); return kept.get(path); };
+const statsLink = (period, area) => `#estatisticas=${period}&area=${area}`;
+
+async function stats(_, { period, area }) {
+  const index = await json("stats/index.json");
+  if (!index?.days.length) return `${heading("Estatísticas")}<section><p>Ainda não há dias completos no arquivo.</p></section>`;
+  const has = { day: index.days, month: index.months, year: index.years };
+  let chosen = period ?? index.days.at(-1), note = "";
+  const kind = st.kindOf(chosen);
+  if (!has[kind].includes(chosen)) { note = `<p>Sem dados de ${st.periodName(chosen)}. Aparece o período mais próximo.</p>`; chosen = has[kind].findLast((p) => p <= chosen) ?? has[kind][0]; }
+  const file = `${WHERE[kind]}/${kind === "day" ? `${chosen.slice(0, 4)}/` : ""}${chosen}`, areasFile = `areas/${kind === "day" ? chosen.slice(0, 7) : chosen.slice(0, 4)}`;
+  const [rows, areas, list, features, normals, inside] = await Promise.all([read(`stats/${file}.csv`, st.parseRows), read(`stats/${areasFile}.csv`, st.parseRows), read("stats/stations.csv", st.parseStations),
+    local$("data/areas.json"), local$("data/normals.json"), kind === "month" ? read(`stats/areas/${chosen}.csv`, st.parseRows) : null]);
+  const stations = new Map(list.map((s) => [s.id, s])), hours = st.hoursOf(chosen, index.days), open = index.open.includes(chosen);
+  const row = areas?.find((r) => r.period === chosen && r.area === area), some = st.ranked(rows ?? [], stations, area, sort.column, sort.up).map((r) => ({ ...stations.get(r.idEstacao), ...r }));
+  const near = { day: chosen, month: chosen.slice(0, 7), year: chosen.slice(0, 4) }, to = (k) => (has[k].includes(near[k]) ? near[k] : has[k].findLast((p) => p.startsWith(near[k])) ?? has[k].at(-1));
+  const steps = kind === "day" ? [] : st.steps((kind === "month" ? inside : areas)?.filter((r) => r.area === area) ?? [], chosen, index.days);
+  const evolution = ["temp", "rain", "wind"].map((c) => [c, st.slots(steps, c)]).filter(([, l]) => l.filter((s) => s.measured).length > 1);
+  const others = (areas ?? []).filter((r) => r.period === chosen && r.area.length === 3 && (!(area in st.REGIONS) || regionOf(r.area) === area)).sort((a, b) => ORDER.indexOf(a.area) - ORDER.indexOf(b.area));
+  const v = (n) => (n === null ? "–" : fmt(n));
+  return `${heading("Estatísticas das estações")}
+    <p class="muted">Médias, extremos e chuva medidos pelas estações do IPMA, depois do controlo de qualidade desta página. Dias em horas UTC, desde 28 de dezembro de 2026.</p>
+    <div class="statbar"><div class="kinds" role="group" aria-label="Período">${Object.entries(KINDS).map(([k, n]) => `<a href="${statsLink(to(k), area)}"${k === kind ? ' aria-current="true"' : ""}>${n}</a>`).join("")}</div>
+      <label>${{ day: "Dia", month: "Mês", year: "Ano" }[kind]}<select id="period">${[...has[kind]].reverse().map((p) => `<option value="${p}"${p === chosen ? " selected" : ""}>${upper(st.periodName(p))}</option>`).join("")}</select></label>
+      <label>Local<select id="statarea">${st.areaOptions(area)}</select></label></div>${note}
+    <section><h3>${st.placeName(area)}, ${st.periodName(chosen)}</h3>
+      ${open ? `<p><strong>Provisório.</strong> ${kind === "day" ? "Ainda podem chegar ou mudar valores deste dia." : `Conta ${hours / 24} ${hours === 24 ? "dia" : "dias"} com dados até agora.`}</p>` : ""}
+      ${row ? st.cards(row, stations, kind === "day" ? "horas a menos" : "dias a menos para uma média") : "<p>Sem estações com dados neste local e período.</p>"}
+      <p class="muted">A média é das estações, não de todo o território: há mais estações nuns sítios do que noutros. A mínima e a máxima são de médias horárias, por isso os extremos reais são mais acentuados.</p></section>
+    ${evolution.length ? `<section><h3>Evolução</h3><div class="duo">${evolution.map(([c, l]) => `<div><h4>${st.COLUMNS[c][0]}, ${st.COLUMNS[c][1]}</h4>${chart(l, c, st.COLUMNS[c][0])}</div>`).join("")}</div></section>` : ""}
+    <section><h3>Estações</h3><div class="statbar"><label>Mostrar no mapa<select id="column">${Object.entries(st.COLUMNS).map(([k, [n]]) => `<option value="${k}"${k === sort.column ? " selected" : ""}>${n}</option>`).join("")}</select></label></div>
+      ${some.length ? `${st.map(some, area, sort.column, kind, features.features)}${st.table(some, { period: chosen, ...sort, hours, normals })}
+      <p class="muted">Carregue no nome de uma coluna para ordenar. O sinal ≥ quer dizer que faltam horas: choveu pelo menos esse valor.${some.some((r) => st.anomaly(r, chosen, normals) !== null) ? " Habitual: normais do IPMA, 1991-2020, que só existem para 24 estações." : ""}</p>` : "<p>Sem estações com dados.</p>"}</section>
+    ${others.length > 1 ? `<section><h3>Por distrito e ilha</h3><div class="scroll" tabindex="0" role="group" aria-label="Tabela"><table><thead><tr><th>Local</th><th class="n">Média, °C</th><th class="n">Mínima, °C</th><th class="n">Máxima, °C</th><th class="n">Chuva média, mm</th><th class="n">Vento médio, km/h</th><th class="n">Estações</th></tr></thead>
+      <tbody>${others.map((r) => `<tr><td><a href="${statsLink(chosen, r.area)}">${esc(areaName(r.area))}</a></td>${[r.temp, r.tmin, r.tmax, r.rain, r.wind, r.stations].map((n) => `<td class="n">${v(n)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></section>` : ""}
+    <p class="caption">Dados: ${link(`stats/${file}.csv`, "estações")} e ${link(`stats/${areasFile}.csv`, "locais")} (CSV). Nestes ficheiros o vento está em m/s.</p>`;
+}
+
+async function stationsView() {
+  const month = new Date().toISOString().slice(0, 7), before = new Date(Date.parse(`${month}-01`) - HOUR).toISOString().slice(0, 7);
+  const [list, ...parts] = await Promise.all([read("stats/stations.csv", st.parseStations), ...["open", month, ...(before >= "2026-12" ? [before] : [])].map((f) => read(`series/quality/${f}.csv`, st.parseRows))]);
+  if (!list) return `${heading("Estado das estações")}<section><p>A lista ainda não foi feita. Aparece depois da próxima execução do arquivo.</p></section>`;
+  const names = new Map(list.map((s) => [s.id, s])), silent = st.silent(list), flags = st.joinFlags(parts.flatMap((p) => p ?? []));
+  const missing = [["temp", "Temperatura"], ["rain", "Chuva"], ["wind", "Vento"], ["pressure", "Pressão"]].map(([k, n]) => [n, st.partial(list, k)]);
+  const item = (s, text) => `<li>${esc(s.name)}<small>${esc(s.area ? areaName(s.area) : "")}${text ? `; ${text}` : ""}</small></li>`;
+  const [never, stopped] = [silent.filter((s) => s.last === null), silent.filter((s) => s.last !== null).sort((a, b) => b.last - a.last)];
+  return `${heading("Estado das estações")}
+    <p class="muted">O IPMA tem ${list.length} estações na sua lista e ${list.length - silent.length} enviaram dados nas últimas 24 h do arquivo.</p>
+    <section><h3>Sem dados: ${silent.length} estações</h3>
+      ${stopped.length ? `<ul class="plain">${stopped.map((s) => item(s, st.since(s.last))).join("")}</ul>` : ""}
+      ${never.length ? `<p>Nunca enviaram dados desde o início do arquivo, a 27 de dezembro de 2026:</p><ul class="plain">${never.map((s) => item(s, "")).join("")}</ul>` : ""}
+      <p class="muted">Estão na lista do IPMA, mas os valores vêm vazios da origem. A página não sabe o motivo.</p></section>
+    <section><h3>Enviam dados, mas falta uma variável</h3>${missing.map(([n, l]) => (l.length ? `<details><summary>${n}: ${l.length} estações</summary><ul class="plain">${l.map((s) => item(s, "")).join("")}</ul></details>` : `<p>${n}: nenhuma em falta.</p>`)).join("")}
+      <p class="muted">Muitas estações não têm sensor de pressão, por isso não é uma avaria.</p></section>
+    <section><h3>Controlo de qualidade</h3>
+      ${flags.length ? `<div class="scroll" tabindex="0" role="group" aria-label="Tabela"><table><thead><tr><th>Estação</th><th>Valor</th><th>Quando</th><th>Motivo</th><th>Decisão</th></tr></thead><tbody>${flags.map((f) => `<tr><td>${esc(names.get(f.id)?.name ?? f.id)}</td>
+        <td>${st.FIELD[f.variable][0]}: ${fmt(f.lo)}${f.hi !== f.lo ? ` a ${fmt(f.hi)}` : ""}\u00a0${st.FIELD[f.variable][1]}</td><td>${f.to === f.from ? x.when(f.from) : x.span(f.from, f.to)}</td><td>${st.TESTS[f.test]}</td><td>${f.action === "excluded" ? "Excluído dos cálculos" : "Suspeito, mantido"}</td></tr>`).join("")}</tbody></table></div>`
+      : "<p>Nenhum valor excluído ou suspeito neste mês e no anterior.</p>"}
+      <details><summary>O que é verificado</summary><ul>${Object.values(st.TESTS).map((t) => `<li>${t}</li>`).join("")}</ul></details>
+      <p class="muted">Os valores originais ficam sempre guardados no arquivo. Os limites são desta página, não do IPMA. Os testes apanham erros grandes; um sensor com poucos graus de desvio pode passar.</p></section>
+    <p class="caption">Dados: ${link("stats/stations.csv", "estações")} e ${link("series/quality/open.csv", "controlo de qualidade")} (CSV). <a href="https://github.com/PedroMMGoncalves/pt-meteo-watch#quality-control">Regras</a></p>`;
+}
+
 // ----------------------------------------------------------------------- start
 
-const VIEWS = { list, episode: sheet, report, compare };
+const VIEWS = { list, episode: sheet, report, compare, stats, stations: stationsView };
 async function draw(focus) {
   const to = x.route(location.hash), mine = ++turn, now = Date.now();
   for (const a of nav) {
@@ -250,13 +320,26 @@ async function draw(focus) {
 addEventListener("hashchange", () => location.hash === "#h-view" || draw(true));
 document.querySelector(".skip").addEventListener("click", (e) => { e.preventDefault(); document.getElementById("h-view").focus(); });
 view.addEventListener("change", (e) => {
+  const now = x.route(location.hash);
+  if (e.target.id === "period") location.hash = statsLink(e.target.value, now.area);
+  if (e.target.id === "statarea") location.hash = statsLink(document.getElementById("period").value, e.target.value);
+  if (e.target.id === "column") { Object.assign(sort, { column: e.target.value, up: e.target.value === "tmin" }); redraw("#column"); }
   if (e.target.id !== "month") return;
   location.hash = `${x.route(location.hash).view === "report" ? "relatorio" : "mes"}=${e.target.value}`;
 });
 view.addEventListener("click", (e) => {
   if (e.target.closest(".print")) print();
+  const by = e.target.closest("[data-sort]")?.dataset.sort;
+  if (by) { Object.assign(sort, { up: sort.column === by ? !sort.up : by === "tmin", column: by }); redraw(`[data-sort=${by}]`); }
   if (e.target.closest("#again")) { e.preventDefault(); draw(true); }
 });
+/** Draw again without moving the page, and give the focus back. */
+async function redraw(focus) {
+  const y = scrollY;
+  await draw(false);
+  scrollTo(0, y);
+  view.querySelector(focus)?.focus({ preventScroll: true });
+}
 // The texts of the warnings are printed even when they are closed on the page
 let opened = [];
 addEventListener("beforeprint", () => { opened = [...view.querySelectorAll(".versions details:not([open])")]; for (const d of opened) d.open = true; });

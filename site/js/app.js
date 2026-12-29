@@ -15,7 +15,9 @@ import * as tw from "./town.js";
 import * as sr from "./series.js";
 import * as mt from "./metar.js";
 import * as rs from "./rainsum.js";
+import * as em from "./estimate.js";
 import * as es from "./spain.js";
+import * as st from "./stats.js";
 import * as tg from "./gauge.js";
 import { createParticles, paintField } from "./wind.js";
 
@@ -52,6 +54,7 @@ const state = {
   extra: "", extraError: false, fire: null, municipalities: null, quakes: null,
   towns: [], town: "", townData: null, townError: false,
   reports: null, sums: null, spain: false, spainStations: null, spainAt: 0, dotsError: "", // more stations
+  estimate: false, elevation: null, estimateError: false, silent: [], // map between stations, and stations without data
   particles: !matchMedia("(prefers-reduced-motion:reduce)").matches,
 };
 const now = () => Date.now();
@@ -317,7 +320,7 @@ function drawInfo() {
   const p = sat.PRODUCTS[state.product];
   $("info").innerHTML = `<p><strong>${p.name}</strong></p><p>${p.read}</p>
     <p class="muted">${p.source}. ${p.daily ? "Uma imagem por dia, só com luz do dia." : `Uma imagem a cada ${p.step} min, publicada com cerca de meia hora de atraso.`}</p>
-    ${p.daily ? "" : `<p class="muted">Portugal fica longe do centro da imagem: a resolução real é pior do que a nominal, sobretudo nos Açores, e as nuvens altas surgem deslocadas da posição real.</p>`}${state.radar ? RADAR_INFO : ""}${forecastInfo()}${EXTRA_INFO[state.extra] ?? hm.INFO[state.extra] ?? ""}${DOTS_INFO[$("dots").value] ?? ""}`;
+    ${p.daily ? "" : `<p class="muted">Portugal fica longe do centro da imagem: a resolução real é pior do que a nominal, sobretudo nos Açores, e as nuvens altas surgem deslocadas da posição real.</p>`}${state.radar ? RADAR_INFO : ""}${forecastInfo()}${EXTRA_INFO[state.extra] ?? hm.INFO[state.extra] ?? ""}${DOTS_INFO[$("dots").value] ?? ""}${state.estimate && $("dots").value in em.METHOD ? ESTIMATE_INFO : ""}`;
 }
 
 // ------------------------------------------------------------------- warnings
@@ -537,11 +540,70 @@ function drawDots() {
     }
   }
   drawSpain(field, scale);
+  drawSilent(scale);
+  const hour = commonHour(hours), focus = ["spain", "estimate"].find((id) => document.activeElement?.id === id);
+  const estimated = drawEstimate(field, scale, future ? null : hour, (s) => (past ? at(s) : s));
   if (!scale) { setLegend("scale", ""); return; }
-  const hour = commonHour(hours), focus = document.activeElement?.id === "spain";
-  setLegend("scale", `${scale.name}, ${scale.unit}`, `${ramp(scale.colors.map((c, i) => [c, i ? fmt(scale.from[i - 1]) : `&lt;${fmt(scale.from[0])}`]))}<small>${future ? "Ainda não há medições para esta hora" : hour ? `Medido nas estações ${m.at(hour, now())}` : "Sem medições nessa hora"}</small>${spainLegend(field)}`);
-  if (focus) $("spain")?.focus();
+  setLegend("scale", `${scale.name}, ${scale.unit}`, `${ramp(scale.colors.map((c, i) => [c, i ? fmt(scale.from[i - 1]) : `&lt;${fmt(scale.from[0])}`]))}<small>${future ? "Ainda não há medições para esta hora" : hour ? `Medido nas estações ${m.at(hour, now())}` : "Sem medições nessa hora"}</small>${estimated}${spainLegend(field)}${silentLegend()}`);
+  if (focus) $(focus)?.focus();
 }
+
+/** Map estimated between the stations for one hour, on the main map. Returns its legend. */
+function drawEstimate(field, scale, hour, recordOf) {
+  const [main] = slots;
+  if (!(field in em.METHOD)) { dropLayer(main, "estimate"); return ""; }
+  const button = `<button type="button" class="link" id="estimate">${state.estimate ? "Ocultar mapa estimado" : "Mostrar mapa estimado"}</button>`;
+  if (!state.estimate || !hour || !state.elevation) {
+    dropLayer(main, "estimate");
+    return (!state.estimate ? "" : state.estimateError ? "<small>Altitudes em falta, sem mapa estimado</small>" : !state.elevation ? "<small>A preparar o mapa estimado…</small>" : "") + button;
+  }
+  const { stations, grids } = state.elevation, regions = wide(main.region) ? ["c", "a", "m"] : [main.region];
+  const values = [...state.stations.values()].map((s) => ({ s, r: recordOf(s) })).filter(({ r }) => r?.t === hour && r[field] !== null)
+    .map(({ s, r }) => ({ lat: s.lat, lon: s.lon, height: stations[s.id], v: r[field], region: s.lon < -20 ? "a" : s.lon < -10 ? "m" : "c" }));
+  const key = `${field} ${main.region} ${hour} ${values.length}`, old = main.layers.estimate;
+  if (old?.key !== key) {
+    dropLayer(main, "estimate");
+    const overlay = L.layerGroup(), said = [];
+    for (const region of regions) {
+      const use = em.prepare(values.filter((v) => v.region === region), field, region);
+      if (!use) continue;
+      const grid = grids[region], filled = em.fill(grid, use), box = [[grid.ys[0], grid.xs[0]], [grid.ys.at(-1), grid.xs.at(-1)]], canvas = document.createElement("canvas");
+      canvas.setAttribute("aria-hidden", "true");
+      paintField(canvas, grid, filled, em.halves(scale), box);
+      L.svgOverlay(canvas, box, { className: "field", pane: "field" }).addTo(overlay);
+      said.push([region, use]);
+      if (field !== "press") continue;
+      // Lines from the smooth estimate, sea included, so that the coast does not bend them
+      const xs = range(box[0][1], box[1][1], 0.1), ys = range(box[0][0], box[1][0], 0.1), all = em.estimator(use.stations, use.terms);
+      const lines = em.onLand(contours({ xs, ys, values: Float32Array.from(ys.flatMap((lat) => xs.map((lon) => all({ lat, lon })))) }, 1, 0.8), grid);
+      for (const { line } of lines) L.polyline(line, { pane: "isobars", interactive: false, color: "#0B1216", weight: 2, dashArray: "7 5" }).addTo(overlay);
+      for (const { lat, lon, level } of labels(lines, box, 1)) L.marker([lat, lon], { interactive: false, keyboard: false, icon: L.divIcon({ className: "isobar", iconSize: [0, 0], html: `<span>${level}</span>` }) }).addTo(overlay);
+    }
+    main.layers.estimate = { key, said, overlay: overlay.addTo(main.map) };
+  }
+  const { said } = main.layers.estimate, names = { c: "continente", a: "Açores", m: "Madeira" };
+  return `<small>${said.length ? `Mapa estimado entre estações${field === "temp" ? ", com a altitude" : ". Tracejado: de 1 em 1 hPa"}. Erro típico nesta hora: ${said.map(([r, x]) => `${fmt(x.error)} ${scale.unit} (${names[r]}, ${x.stations.length} estações)`).join("; ")}`
+    : "Estações a menos para estimar o mapa desta região"}</small>${button}`;
+}
+const range = (a, b, step) => Array.from({ length: Math.floor((b - a) / step) + 1 }, (_, i) => a + i * step);
+async function loadEstimate() {
+  drawDots();
+  if (!state.estimate || state.elevation) return;
+  try { state.elevation = await em.loadElevation(); state.estimateError = false; } catch (e) { console.error(e); state.estimateError = true; }
+  drawDots();
+}
+
+/** Stations of IPMA's list without any data for more than a day, from the archive. */
+function drawSilent(scale) {
+  const [slot] = slots;
+  if (!scale || small() || slot.region === "n") return;
+  for (const s of state.silent) {
+    if (state.stations.has(s.id)) continue;
+    L.circleMarker([s.lat, s.lon], { radius: Math.max(2, dotRadius(slot, false) - 1.5), color: "#8FA3AB", weight: 1, dashArray: "2 2", fillOpacity: 0.2, fillColor: "#0B1216", bubblingMouseEvents: false })
+      .bindTooltip(`${esc(s.name)}: ${st.since(s.last)}`).addTo(slot.dots);
+  }
+}
+const silentLegend = () => (state.silent.length ? `<small><a href="episodios.html#estacoes">${state.silent.length} estações do IPMA sem dados</a></small>` : "");
 
 // Gusts of aerodromes and rain of 7 and 30 days (files of the archive), and stations of Spain.
 // Each is read only after it is chosen.
@@ -553,6 +615,8 @@ const DOTS_INFO = {
     <p class="muted">As horas em falta não são estimadas. Quando faltam, o valor é um mínimo: pode ter chovido mais. O arquivo começou em 27 de dezembro de 2026. Os valores são só do local da estação.</p>`,
 };
 DOTS_INFO.rain30 = DOTS_INFO.rain7;
+const ESTIMATE_INFO = `<p><strong>Mapa estimado entre estações</strong></p><p>É um cálculo desta página, não uma medição. Parte dos valores medidos na mesma hora: ajusta a variação com a latitude, a longitude e a altitude, e aproxima-se das estações mais próximas.</p>
+    <p class="muted">O erro típico é medido na própria hora: cada estação é escondida e calculada a partir das outras. É maior de noite e com nevoeiro nos vales, quando o ar frio fica em baixo. A chuva, o vento e a humidade não têm mapa, porque nos testes o cálculo quase não melhorava a média das estações. Altitudes: Copernicus DEM, via Open-Meteo, e Terrain Tiles (Mapzen).</p>`;
 
 function drawArchived(field, scale) {
   const gust = field === "gust", future = cursor() > now() + 60e3, t = Math.min(cursor(), now()), hours = [], best = { v: 0 };
@@ -1527,7 +1591,7 @@ async function share() {
   const areas = selectedAreas();
   const url = `${location.origin}${location.pathname}#${m.toLink({ main: state.main, product: state.product, dots: $("dots").value,
     area: areas.length === 1 ? areas[0] : null, station: state.station,
-    forecast: state.forecast, isobars: state.isobars, fronts: state.fronts, radar: state.radar, extra: state.extra, town: state.town, t: state.playing ? null : state.t })}`;
+    forecast: state.forecast, isobars: state.isobars, fronts: state.fronts, estimate: state.estimate, radar: state.radar, extra: state.extra, town: state.town, t: state.playing ? null : state.t })}`;
   if (navigator.share && L.Browser.mobile) {
     try { await navigator.share({ title: document.title, url }); } catch { /* closed by the person */ }
     return;
@@ -1548,6 +1612,7 @@ function openLink() {
   if (link.forecast) state.forecast = link.forecast;
   if (link.isobars) state.isobars = true;
   if (link.fronts) state.fronts = true;
+  if (link.estimate && !link.forecast) state.estimate = true;
   if (link.radar) state.radar = true;
   if (link.extra) state.extra = link.extra;
   if (link.town) state.town = link.town;
@@ -1563,7 +1628,11 @@ function drawFields() {
 function listen() {
   $("layer").innerHTML = Object.entries(sat.PRODUCTS).map(([k, p]) => `<option value="${k}">${p.name}</option>`).join("");
   $("forecast").insertAdjacentHTML("beforeend", Object.entries(fc.LAYERS).map(([k, l]) => `<option value="${k}">${m.typeName(l.short ?? l.name)}</option>`).join(""));
-  $("forecast").onchange = (e) => { stop(); state.forecast = e.target.value; loadForecast(); drawRadar(); };
+  $("forecast").onchange = (e) => {
+    stop(); state.forecast = e.target.value;
+    if (state.forecast && state.estimate) { state.estimate = false; drawDots(); } // one coloured map at a time
+    loadForecast(); drawRadar();
+  };
   $("extra").insertAdjacentHTML("beforeend", Object.entries(EXTRA_GROUPS).map(([group, keys]) => `<optgroup label="${group}">${keys.map((k) => `<option value="${k}">${EXTRAS[k]}</option>`).join("")}</optgroup>`).join(""));
   $("extra").onchange = (e) => { state.extra = e.target.value; loadExtra(); };
   try { state.town = localStorage.getItem("town") ?? ""; } catch { /* storage blocked */ }
@@ -1624,6 +1693,7 @@ function listen() {
     if (b.dataset.group) select({ group: b.dataset.group });
     if (b.dataset.station) openStation(b.dataset.station);
     if (b.id === "particles") { state.particles = !state.particles; particles.move(state.particles); drawForecastScale(); }
+    if (b.id === "estimate") { state.estimate = !state.estimate; if (state.estimate && state.forecast) { state.forecast = $("forecast").value = ""; loadForecast(); drawFields(); } loadEstimate(); drawInfo(); }
     if (b.id === "spain") { state.spain = !state.spain; loadDots(); }
     if (b.id === "nearall") { state.nearAll = !state.nearAll; drawNear(); $("nearall").focus(); }
     if (b.id === "top3") { state.top3 = !state.top3; drawExtremes(); $("top3").focus(); }
@@ -1653,6 +1723,8 @@ particles.move(state.particles);
 render();
 drawFields();
 refresh();
+if (state.estimate) loadEstimate();
+st.loadStations(ARCHIVE).then((list) => { state.silent = st.silent(list); drawDots(); }).catch(console.error);
 ex.loadLines().then((lines) => { state.lines = lines; slots.forEach(drawLines); drawQuakes(); }).catch(console.error);
 try {
   state.towns = await tw.loadTowns();
