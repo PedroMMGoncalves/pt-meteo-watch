@@ -29,6 +29,11 @@ what was warned can be compared with what was measured.
 | `data/daily/YYYY.csv` | Daily summary per station | daily |
 | `data/series/` | Daily, monthly and annual series with marked gap filling, see [Time series](#time-series) | every 6 h |
 | `data/fronts.json` | Fronts of the current analysis and forecast charts, without history | when a chart is new |
+| `data/radar/YYYY-MM.csv` | Radar rain of the hour at the mainland stations, wet hours only, see [Other sources](#other-sources-kept) | every 6 h |
+| `data/radar/YYYY-MM-hours.csv` | Every radar hour read, dry ones included | every 6 h |
+| `data/fronts/YYYY-MM.jsonl` | History of the fronts: one line per chart, by month of publication | when a chart is new |
+| `data/criteria/<time>.txt` | Text of IPMA's warning criteria, one file per version | read daily, on change |
+| `data/fire/YYYY.csv` | IPMA's fire risk class of the 278 mainland municipalities | read every 6 h, one row per day |
 | `pressure.gz` in branch `model` | Sea level pressure of the newest ICON run, without history | when a run is new |
 | `data/runs/YYYY-MM.csv` | Log of every run, failures included | every run |
 
@@ -42,6 +47,70 @@ wind m/s (direction as a class: 1 or 9 = N, 2 = NE ... 8 = NW, 0 = none), hourly
 value. If a record was revised at the source it appears twice; use the row with
 the latest `fetched_at`. In the daily summary, `n_*` is the number of hours
 available: a total over few hours is not a daily total.
+
+### Other sources kept
+
+These sources replace their data and keep no public history that we know of, so an hour or
+a day that is not read is lost. `data/runs` also records each reading of the radar, criteria and fire risk.
+
+**Radar rain** (`scripts/radar_rain.py`): the 1 h total (ACRR) of the EUMETNET OPERA composite,
+in the 2 km pixel of each of the 177 mainland stations. It is an estimate, not a measurement
+at the ground.
+
+- `time` is the end of the hour, UTC, as in the station observations. `mm` is the pixel of the
+  station, `mm_max` the largest of the 3 x 3 pixels around it (6 km), and `quality` the index
+  of the producer (0 to 1). There is a row when `mm_max` is 0.1 mm or more.
+- **No row is not the same as dry.** An hour was read only if it is in `-hours.csv`. In that
+  hour a station without a row had less than 0.1 mm, except if it is listed under `no_radar`
+  (no coverage) or `rejected` (over 150 mm, not plausible; the value is kept there).
+  For a total, count the hours read: the others are unknown.
+- What the file means, compared pixel by pixel for two hours of 28 and 29 December 2026: the total is the
+  mean of four rain rates, at minutes 15, 30, 45 and 00. "Not a number" means no echo in any of
+  the four, zero an echo that rounds to 0.00 mm, and -9999000 that at least one of the four
+  had no radar there. A short shower between two images is missed.
+- `pt_radars` names the Portuguese radars in the composite and `es_radars` counts the Spanish
+  ones. When a radar is out of service the area can still count as covered, from further away
+  and higher above the ground: `ptlis` was absent at 12 and 13 h on 29 December 2026.
+- Not adjusted to rain gauges, false echoes included, and not yet compared with real rain here
+  (the first two days were dry). Madeira and the Azores are not included.
+- The store keeps between one and two days. Each reading looks for every hour still there.
+
+**Fronts** (`scripts/keep.py fronts`): `published`, `hours` (0 is an analysis of DWD, the others
+are forecasts of NOAA), `valid` and `lines`, as in `data/fronts.json`: kinds 1 cold, 2 warm,
+3 occluded; points are latitude and longitude, and symbols also have a direction. Lines have fewer points: none moves by more than 0.02°,
+less than half a pixel of the chart. A chart replaced between two runs is not seen.
+
+**Warning criteria** (`scripts/keep.py criteria`): the name of the file is the time when that
+version was first read, UTC, not when IPMA changed it. Cells that span several rows are repeated.
+
+**Fire risk** (`scripts/keep.py fire`): class 1 (reduced) to 5 (maximum) of the forecast for the day itself
+(`rcm-d0`), one column per municipality code. `run` is the day of the model run, `file_date` the
+date of IPMA's file as published, and `fetched_at` when it was read. If IPMA revises a day it has
+another row: use the latest `fetched_at`. A forecast of danger, not a record of fires.
+
+**Size per year**, estimated from the first files: radar 4 to 7 MB (hours 0.8 MB, the rest
+depends on the rain), fronts 12 MB for 12 charts a day (about a third of that compressed), fire
+risk 0.2 MB, criteria 11 kB per version.
+
+### Sea state criteria changed on 17 December 2026
+
+IPMA [announced on 16 December 2026](https://www.ipma.pt/pt/media/noticias/news.detail.jsp?y=2026&f=Criterios_avisos_agitacao_maritima.html)
+that from 17 December the warnings use wave power instead of only the significant height. IPMA
+calculates it as Hs² × T / 2 (Hs in m, peak period T in s). Warnings from before and after that day cannot be compared by level.
+This archive starts after the change. The older values are from the page of the criteria
+[as kept by the Internet Archive on 10 December 2026](https://web.archive.org/web/20261210030508/https://www.ipma.pt/pt/enciclopedia/otempo/sam/index.html?page=criterios.xml),
+the newer ones from [IPMA](https://www.ipma.pt/pt/enciclopedia/otempo/sam/index.html?page=criterios.xml) on 29 December 2026.
+
+| | Before: significant height, m (yellow, orange, red) | Now: wave power, kW/m (yellow, orange, red) |
+|---|---|---|
+| Mainland, west coast | 4 to 5, 5 to 7, > 7 | 80 to 150, 150 to 350, > 350 (300 with high tide) |
+| Mainland, sheltered coasts | 2 to 3, 3 to 5, > 5, only south Algarve with south-east swell | 30 to 50, 50 to 120, > 120 (100): south Algarve, Cabo Raso to the Tejo, Cabo Espichel to the Sado |
+| Madeira, north and west coasts; Porto Santo, north | 4 to 5, 5 to 7, > 7 | 80 to 150, 150 to 350, > 350 (300) |
+| Madeira, Praia Formosa to Ponta de São Lourenço; Porto Santo, south | 4 to 5, 5 to 7, > 7 | 30 to 50, 50 to 120, > 120 (100) |
+| Azores | 6 to 7, 7 to 9, > 9 | 150 to 250, 250 to 450, > 450 (400) |
+
+The lower red limit applies when the tide is above 3.5 m (Cascais), 2.3 m (Funchal) or 1.6 m
+(Azores). In these two copies of the page no other criterion changed.
 
 ## Dashboard
 
@@ -233,6 +302,8 @@ python scripts/archive.py stations
 python scripts/series.py update  # derived series
 python scripts/series.py check   # error of the gap filling
 python scripts/pressure.py pressure.gz
+python scripts/radar_rain.py     # --force reads before the 6 h have passed
+python scripts/keep.py fronts    # or criteria, or fire
 python -m unittest discover -s tests
 node --test tests/*.test.mjs
 python -m http.server -d site   # dashboard at http://localhost:8000
@@ -240,8 +311,10 @@ python -m http.server -d site   # dashboard at http://localhost:8000
 
 ## Sources and licence
 
-Warnings and observations: Instituto Português do Mar e da Atmosfera (IPMA),
-<https://api.ipma.pt>, under IPMA's terms of use. Satellite: contains modified
+Warnings, observations, criteria and fire risk: Instituto Português do Mar e da Atmosfera (IPMA),
+<https://api.ipma.pt> and <https://www.ipma.pt>, under IPMA's terms of use. Radar: EUMETNET OPERA, CC BY 4.0;
+`data/radar` holds values extracted from its composites. Fronts: Deutscher Wetterdienst, CC BY 4.0 (analyses, lines
+extracted from the images), and NOAA Ocean Prediction Center, public domain (forecasts). Satellite: contains modified
 EUMETSAT Meteosat data and Copernicus Sentinel data. Flood zones: Agência Portuguesa
 do Ambiente. Administrative limits: CAOP 2025, Direção-Geral do Território.
 Other countries: Natural Earth (public domain). Plate boundaries: Bird (2003),

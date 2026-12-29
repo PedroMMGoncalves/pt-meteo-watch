@@ -41,6 +41,32 @@ jobs:
         continue-on-error: true
         run: python3 scripts/series.py update
 
+      # Sources that keep no history. Each one is optional: it can fail or be slow without
+      # losing the archive of warnings, and the next run reads what is still available.
+      - name: Radar rain at the stations
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 1
+        run: python3 scripts/radar_rain.py
+
+      - name: History of the fronts
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 1
+        run: python3 scripts/keep.py fronts
+
+      - name: Warning criteria
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 1
+        run: python3 scripts/keep.py criteria
+
+      - name: Fire risk
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 1
+        run: python3 scripts/keep.py fire
+
       # Also after a failure: the log of failed runs is part of the archive.
       - name: Commit data
         if: ${{ !cancelled() }}
