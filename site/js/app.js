@@ -137,13 +137,12 @@ function fit(slot) {
   const inset = slot !== slots[0];
   const k = unit();
   // The land stays between the boxes on the left and the legends on the right, when there is room.
-  const left = wide(slot.region) ? (small() ? 10 : 20 * k) : small() ? 148 * k
-    : document.querySelector(".inset").offsetWidth + Math.max($("region").offsetWidth, 140 * k) + 36 * k;
+  const left = wide(slot.region) ? (small() ? 10 : 20 * k) : small() ? 148 * k : document.querySelector(".inset").offsetWidth + 28 * k;
   const right = small() ? 8 : slot.region === "n" ? 10 : slot.el.clientWidth > 780 * k ? 296 * k : slot.region === "p" ? 40 * k : slot.el.clientWidth * 0.2;
   slot.map.setMinZoom(0);
   slot.map.fitBounds(FIT[slot.region], {
     animate: false,
-    paddingTopLeft: inset ? [4, (small() ? 30 : 38) * k] : [left, wide(slot.region) && !small() ? 60 * k : 10],
+    paddingTopLeft: inset ? [4, (small() ? 30 : 38) * k] : [left, small() ? 10 : 60 * k],
     paddingBottomRight: inset ? [4, 4] : [right, 10],
   });
   if (!inset) {
@@ -205,9 +204,12 @@ function drawAreas() {
       // Only what is in force at the chosen time has a colour. Later warnings are in the
       // tooltip, on the timeline and behind the button of drawMapNow.
       const on = s.state === "on", none = !on;
+      // Islands are a few pixels wide in the wide views and insets: a thick outline in the
+      // colour of the level keeps their warning visible around the stations.
+      const tiny = on && m.regionOf(code) !== "c" && (inset || wide(slot.region));
       layer.setStyle({
-        color: sel ? "#fff" : none ? (calm ? COLOR.green : "#fff") : COLOR[s.level],
-        weight: sel ? 3 : none ? 1 : on && s.level === "red" ? 3 : 2,
+        color: sel && !tiny ? "#fff" : none ? (calm ? COLOR.green : "#fff") : COLOR[s.level],
+        weight: none ? (sel ? 3 : 1) : tiny ? 7 * unit() : sel || s.level === "red" ? 3 : 2,
         opacity: sel || !none || calm ? 1 : 0.65,
         fillColor: on ? COLOR[s.level] : "#fff",
         fillOpacity: state.extra === "incendio" && m.regionOf(code) === "c" ? 0 : on ? { yellow: 0.28, orange: 0.42, red: 0.62 }[s.level] : sel ? 0.14 : 0,
@@ -243,7 +245,7 @@ function drawAreas() {
     if (r === "n") return `<button type="button" data-region="n" aria-pressed="${r === state.main}">${name}</button>`;
     const s = region(r);
     return `<button type="button" data-region="${r}" aria-pressed="${r === state.main}" aria-label="${name}, ${s.text}"><span class="dot ${s.level} ${s.state}"></span>${name}</button>`;
-  }).join("") + `<button type="button" class="enlarge" data-view="${wide(state.main) ? "c" : "p"}">${wide(state.main) ? "Ampliar continente" : "Ver tudo"}</button>`;
+  }).join("") + `<button type="button" class="enlarge" data-view="${wide(state.main) ? "c" : "p"}" title="${wide(state.main) ? "Ampliar continente" : "Ver tudo"}"><span class="vh">${wide(state.main) ? "Ampliar continente" : "Ver tudo"}</span></button>`;
 }
 
 /** What the colours on the map mean at the chosen time, with a step to the next warning. */
@@ -307,6 +309,8 @@ function drawHeadline() {
     $("title").textContent = h.title;
     $("when").textContent = [`${state.t === null ? "Agora, " : ""}${m.fullClock(t)}`, h.later, note].filter(Boolean).join(". ");
   }
+  const worst = warnings && m.summary(warnings, t);
+  $("status").className = !warnings ? "" : worst.state === "on" ? worst.level : "green";
   $("read").textContent = state.readAt ? `Avisos lidos às ${m.clock(state.readAt)}` : "";
   const problems = [];
   if (state.warningsError && state.warnings) problems.push(`Não foi possível atualizar os avisos. Os mostrados foram lidos às ${m.clock(state.readAt)} e podem estar desatualizados.`);
@@ -369,7 +373,8 @@ function setZone(code) {
   render();
 }
 
-const STATE_NAME = { on: "Em vigor", future: "Por começar", past: "Terminado" };
+const STATE_NAME = { on: "Em vigor", future: "Por começar", past: "Terminados" };
+const ICON = { "agitação marítima": "sea", "precipitação": "rain", "vento": "wind", "trovoada": "storm", "neve": "snow", "nevoeiro": "fog", "tempo quente": "hot", "tempo frio": "cold" };
 
 function drawWarnings() {
   const chosen = state.selected, warnings = shown();
@@ -382,15 +387,18 @@ function drawWarnings() {
     $("warnings").innerHTML = `<p class="calm"><strong>${archived() ? "Sem avisos nessa hora, em vigor ou previstos." : "Sem avisos nos próximos 3 dias."}</strong><br>${archived() ? "Segundo o arquivo, nenhuma das 25 áreas tinha avisos." : "O IPMA não tem avisos amarelos, laranja ou vermelhos em nenhuma das 25 áreas."}</p>`;
     return;
   }
-  $("warnings").innerHTML = `<table><thead><tr><th scope="col">Nível</th><th scope="col">Aviso</th><th scope="col">Áreas</th><th scope="col">De</th><th scope="col">Até</th></tr></thead><tbody>${groups().map((g) => {
-    const open = chosen?.group === g.id;
-    const sel = open || g.areas.includes(area);
-    const cls = `${sel ? "sel" : ""} ${g.state === "past" ? "past" : ""} ${open ? "open" : ""}`;
-    return `<tr class="${cls}"><td><span class="chip ${g.level} ${g.state}">${m.typeName(m.LEVEL_NAME[g.level])}</span></td>
-      <th scope="row"><button type="button" data-group="${esc(g.id)}" aria-expanded="${open}">${esc(m.typeName(g.type))}</button><small>${STATE_NAME[g.state]}</small>${measuredShort(g)}</th>
-      <td>${esc(m.areaList(g.areas))}</td>${[g.start, g.end].map((t) => `<td class="when">${m.dayClock(t).replace(" ", "<br>")}</td>`).join("")}</tr>${
-      open ? `<tr class="sel"><td colspan="5" class="detail">${g.text ? `<p>${esc(g.text)}</p>` : ""}${measuredDetail(g)}</td></tr>` : ""}`;
-  }).join("")}</tbody></table>`;
+  const list = groups();
+  $("warnings").innerHTML = Object.entries(STATE_NAME).map(([key, name]) => {
+    const cards = list.filter((g) => g.state === key).map((g) => {
+      const open = chosen?.group === g.id, sel = open || g.areas.includes(area);
+      return `<li class="card ${sel ? "sel" : ""} ${key}"><button type="button" data-group="${esc(g.id)}" aria-expanded="${open}">
+        <span class="glyph ${ICON[g.type.toLowerCase()] ?? "other"} ${g.level} ${key}"></span>
+        <span class="text"><span class="top"><strong>${esc(m.typeName(g.type))}</strong><span class="when">${m.period(g.start, g.end)}</span></span>
+        <span class="areas"><strong class="${g.level}">${m.typeName(m.LEVEL_NAME[g.level])}</strong> ${esc(m.areaList(g.areas))}</span>${measuredShort(g)}</span></button>${
+        open ? `<div class="detail">${g.text ? `<p>${esc(g.text)}</p>` : ""}${measuredDetail(g)}</div>` : ""}</li>`;
+    });
+    return cards.length ? `<h3>${name}</h3><ul class="cards">${cards.join("")}</ul>` : "";
+  }).join("");
 }
 
 function drawTimeline() {
@@ -404,16 +412,20 @@ function drawTimeline() {
     const l = m.local(n), p = m.toPos(n, t0);
     return p < (small() ? 24 : 17.5) || p > 97 ? "" : `<span style="left:${p}%">${m.typeName(l.week)}<span class="d" style="position:static;padding:0"> ${l.day}</span></span>`;
   }).join("")}`;
-  const lane = (small() ? 30 : 24) / 16, chosen = selectedAreas();
+  const lane = (small() ? 30 : 26) / 16, chosen = selectedAreas();
   const rows = m.areaRows(shown() ?? []).sort((a, b) => (b.area === state.zone) - (a.area === state.zone)).map((r) => {
+    const at = m.lanes(r.warnings), count = Math.max(...at) + 1;
     const bars = r.warnings.map((w, i) => {
       const a = m.toPos(w.start, t0), b = m.toPos(w.end, t0);
-      const label = `${m.typeShort(w.type)}, ${m.LEVEL_NAME[w.level]}`;
-      const side = b > 82 ? `right:${100 - a}%;padding-right:5px` : `left:${b}%;padding-left:5px`;
-      return `<i class="${w.level} ${m.stateAt(w, t)}" style="left:${a}%;width:${Math.max(b - a, 0.5)}%;top:${i * lane + 0.1875}rem">${esc(label)}</i><b style="${side};top:${i * lane}rem">${esc(m.typeShort(w.type))}</b>`;
+      return `<i class="${w.level} ${m.stateAt(w, t)}" style="left:${a}%;width:${Math.max(b - a, 0.5)}%;top:${at[i] * lane + 0.1875}rem">${esc(`${m.typeShort(w.type)}, ${m.LEVEL_NAME[w.level]}`)}</i>`;
+    }).join("") + Array.from({ length: count }, (_, i) => {
+      // On a phone the bars are too short for text: one name for each lane, beside its bars.
+      const own = r.warnings.filter((w, j) => at[j] === i), a = m.toPos(own[0].start, t0), b = m.toPos(own.at(-1).end, t0);
+      const side = b <= 82 ? `left:${b}%;padding-left:5px` : a >= 18 ? `right:${100 - a}%;padding-right:5px` : `left:${a}%;padding-left:5px`;
+      return `<b class="${b > 82 && a < 18 ? `inside ${own[0].level} ${m.stateAt(own[0], t)}` : ""}" style="${side};top:${i * lane}rem">${esc(m.typeShort(own[0].type))}</b>`;
     }).join("");
     const spoken = r.warnings.map((w) => `${m.typeName(w.type)} ${m.LEVEL_NAME[w.level]}, de ${m.dayClock(w.start)} a ${m.dayClock(w.end)}`).join("; ");
-    return `<button type="button" class="row" data-area="${esc(r.area)}" aria-pressed="${chosen.includes(r.area)}" aria-label="${esc(`${m.areaName(r.area)}: ${spoken}`)}" style="height:${r.warnings.length * lane}rem"><span>${r.area === state.zone ? "★ " : ""}${esc(m.areaName(r.area))}</span><span class="lanes">${bars}</span></button>`;
+    return `<button type="button" class="row" data-area="${esc(r.area)}" aria-pressed="${chosen.includes(r.area)}" aria-label="${esc(`${m.areaName(r.area)}: ${spoken}`)}" style="height:${count * lane}rem"><span>${r.area === state.zone ? "★ " : ""}${esc(m.areaName(r.area))}</span><span class="lanes">${bars}</span></button>`;
   }).join("");
   const guides = nights.map((n) => `<u style="left:${m.toPos(n, t0)}%"></u>`).join("");
   const empty = shown() ? "Nenhuma área com avisos nos próximos 3 dias." : state.warningsError ? "Avisos indisponíveis." : "";
@@ -877,7 +889,7 @@ async function loadTown() {
 }
 function drawTown() {
   const el = $("townview"), town = townNow(), data = state.townData;
-  let html = "";
+  let html = town ? "" : '<p class="muted">Chuva, rajadas, ondas e marés para as próximas 72 h.</p>';
   if (town && !data) html = `<p class="muted">${state.townError ? "Não foi possível ler a previsão. Nova tentativa em breve." : "A ler a previsão…"}</p>`;
   else if (town) {
     const days = [0, 1].map((d) => [["Hoje", "amanhã"][d], ex.fireAt(state.fire, now() + d * 24 * m.HOUR)?.values.get(town.code)]).filter(([, v]) => v);
@@ -1161,7 +1173,12 @@ function listen() {
   $("extra").insertAdjacentHTML("beforeend", Object.entries(ex.EXTRAS).map(([k, name]) => `<option value="${k}">${name}</option>`).join(""));
   $("extra").onchange = (e) => { state.extra = e.target.value; loadExtra(); };
   try { state.town = localStorage.getItem("town") ?? ""; } catch { /* storage blocked */ }
-  $("town").onchange = (e) => setTown(e.target.value);
+  $("town").onchange = (e) => {
+    setTown(e.target.value);
+    // Someone who chose a municipality should not have to look for the district as well.
+    const areas = townNow()?.areas ?? [];
+    if (!state.zone && areas.length === 1) { [state.zone] = areas; $("zone").value = state.zone; try { localStorage.setItem("zone", state.zone); } catch { /* kept for this visit only */ } render(); }
+  };
   document.addEventListener("change", drawFields);
   let saved = "";
   try { saved = localStorage.getItem("legends") ?? ""; } catch { /* storage blocked */ }

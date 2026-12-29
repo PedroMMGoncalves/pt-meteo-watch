@@ -19,7 +19,7 @@
   <span class="tag">Página não oficial</span>
   <span id="read" class="muted"></span>
   <button type="button" id="share">Partilhar<span> esta vista</span></button>
-  <a href="https://www.ipma.pt/pt/otempo/prev-sam/">Ver avisos oficiais</a>
+  <a href="https://www.ipma.pt/pt/otempo/prev-sam/"><span>Ver avisos</span><b>Avisos</b> oficiais</a>
 </header>
 <p id="notice" role="status" hidden></p>
 <p id="problem" role="status" hidden></p>
@@ -27,8 +27,10 @@
 
 <main>
   <section id="headline" aria-label="Resumo">
-    <h2 id="title">A ler os avisos…</h2>
-    <p id="when" class="muted"></p>
+    <div id="status">
+      <h2 id="title">A ler os avisos…</h2>
+      <p id="when" class="muted"></p>
+    </div>
     <div id="myzone">
       <label for="zone">A minha zona</label>
       <select id="zone"><option value="">Escolher distrito ou ilha</option></select>
@@ -117,7 +119,7 @@
         <input id="slider" type="range" min="0" max="100" step="0.25" value="15" aria-label="Momento a mostrar no mapa"></div>
     </div>
     <div id="rows"></div>
-    <p class="muted legend">Cheio: em vigor no momento escolhido. Tracejado: por começar. Horas de Portugal continental (nos Açores, menos 1 h).</p>
+    <p class="muted legend">Preenchido: em vigor no momento escolhido. Só contorno: por começar. Horas de Portugal continental (nos Açores, menos 1 h).</p>
   </section>
 </main>
 

@@ -39,6 +39,13 @@ test("equal warnings are grouped and each area has one row", () => {
   assert.deepEqual(m.areaRows(w).map((r) => [r.area, r.warnings.length]), [["PTO", 2], ["AVR", 1], ["GDA", 1]]);
 });
 
+test("a phenomenon keeps one lane until two of its warnings overlap", () => {
+  const w = (type, start, end) => ({ type, start, end });
+  assert.deepEqual(m.lanes([w("Mar", 0, 6), w("Mar", 6, 12), w("Vento", 8, 9), w("Mar", 10, 14), w("Mar", 12, 20)]), [0, 0, 1, 2, 0]);
+  assert.equal(m.period(T, T + m.HOUR), "seg 13:00 às 14:00");
+  assert.equal(m.period(T, T + 24 * m.HOUR), "seg 13:00 a ter 13:00");
+});
+
 test("answer for one area in plain words", () => {
   const w = m.parseWarnings([raw("PTO", "yellow", ...A), raw("PTO", "orange", ...B, "Neve"), raw("AVR", "red", ...A)]);
   assert.deepEqual(m.areaAnswer(w, "PTO", T), { state: "on", level: "yellow", title: "Aviso amarelo em vigor",

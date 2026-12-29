@@ -105,6 +105,24 @@ export function areaRows(warnings) {
   })).sort((a, b) => b.top - a.top || a.warnings[0].start - b.warnings[0].start || areaOrder(a.area, b.area));
 }
 
+/** Lane of each warning on the timeline, in order of start: one lane for each phenomenon,
+ *  and another one only when two warnings of the same phenomenon overlap. */
+export function lanes(list) {
+  const used = []; // {type, end}
+  return list.map((w) => {
+    let i = used.findIndex((l) => l.type === w.type && l.end <= w.start);
+    if (i < 0) i = used.push({ type: w.type }) - 1;
+    used[i].end = w.end;
+    return i;
+  });
+}
+
+/** Period in few words; the day is not repeated. */
+export function period(a, b) {
+  const x = local(a), y = local(b);
+  return x.date === y.date ? `${x.week} ${x.time} às ${y.time}` : `${x.week} ${x.time} a ${y.week} ${y.time}`;
+}
+
 const plural = (n) => `${n} ${n === 1 ? "área" : "áreas"}`;
 export function headline(warnings, t) {
   const count = { red: 0, orange: 0, yellow: 0 };
