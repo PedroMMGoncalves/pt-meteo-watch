@@ -7,6 +7,9 @@ import { bounds, get, keep, mapBox } from "./satellite.js";
 const DWD = "https://maps.dwd.de/geoserver/dwd/";
 export const MODEL = { eu: "ICON-EU", global: "ICON", waves: "ECMWF WAM" };
 const STEP = 3 * HOUR; // interval of the maps and of the animation
+/** Pressure of the newest run in one file, made by scripts/pressure.py. */
+const PRESSURE_FILE = "https://raw.githubusercontent.com/PedroMMGoncalves/pt-meteo-watch/model/pressure.gz";
+const FILE_AGE = 18 * HOUR; // longest time after the start of its run
 
 /** kind "map" is an image made by DWD; kind "grid" is drawn here from values, which
  *  come from DWD one time at a time, or from Open-Meteo for all hours at once.
@@ -52,6 +55,7 @@ export function parseGrid(json, region, set) {
 /** Read the plain GeoTIFF of DWD's coverage service: 64-bit numbers in tiles, without
  *  compression, on a regular grid. Rows are returned from south to north. */
 export function parseTiff(buffer) {
+  if (!isTiff(buffer)) throw new Error("Previsão sem valores para esta hora");
   const view = new DataView(buffer), little = view.getUint16(0) === 0x4949, tags = {};
   const types = { 3: [2, "getUint16"], 4: [4, "getUint32"], 12: [8, "getFloat64"] };
   const dir = view.getUint32(4, little);
@@ -71,6 +75,28 @@ export function parseTiff(buffer) {
   }
   // The transform gives the corner of the first cell; values belong to the centres.
   return { bands, xs: Array.from({ length: W }, (_, i) => geo[3] + (i + 0.5) * geo[0]), ys: Array.from({ length: H }, (_, i) => geo[7] + (H - i - 0.5) * geo[5]) };
+}
+
+const isTiff = (buffer) => buffer.byteLength > 8 && [0x4949, 0x4d4d].includes(new DataView(buffer).getUint16(0));
+
+/** Read the file of scripts/pressure.py, which describes the format: start of the run and one
+ *  field for each time. A damaged file is an error. */
+export async function parsePressure(buffer) {
+  const bytes = new Uint8Array(await new Response(new Blob([buffer]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+  const end = bytes.indexOf(10), head = JSON.parse(new TextDecoder().decode(bytes.subarray(0, end)));
+  const { width: W, height: H, runs } = head, n = W * H, view = new DataView(bytes.buffer, end + 1);
+  if (head.format !== 1 || !n || view.byteLength !== n * runs.length * 2) throw new Error("Pressão com formato diferente");
+  const xs = Array.from({ length: W }, (_, i) => head.west + i * head.dx), ys = Array.from({ length: H }, (_, i) => head.south + i * head.dy);
+  const fields = new Map(), now = new Int32Array(n), change = new Int32Array(n), start = Date.parse(head.start);
+  runs.forEach((run, k) => {
+    for (let i = 0; i < n; i++) {
+      change[i] = view.getInt16((k * n + i) * 2, true) + (i % W ? change[i - 1] : i ? change[i - W] : 0);
+      now[i] += change[i];
+    }
+    const t = start + k * head.hours * HOUR;
+    fields.set(t, { t, run: Date.parse(run), xs, ys, values: Float32Array.from(now, (v) => v / 10) });
+  });
+  return { run: Date.parse(head.run), fields };
 }
 
 /** Position on an axis with unequal steps: [index, fraction], or null outside it. */
@@ -132,6 +158,13 @@ export function hourIndex(grid, t, period = false) {
 export const mapTime = (t) => (Math.floor(t / STEP) + 1) * STEP;
 /** Values of the model are for one time: the closest one. */
 export const pressureTime = (t) => Math.round(t / STEP) * STEP;
+
+/** Runs that can have values for a time, newest first. They start every 6 h, and the newest
+ *  one can still be arriving. */
+export function runsFor(newest, time) {
+  const run = Math.min(newest, Math.floor(time / (6 * HOUR)) * 6 * HOUR);
+  return [run, run - 6 * HOUR];
+}
 
 /** Times of the animation: one in each 3 h interval, from the current one to 72 h ahead. */
 export function steps(now) {
@@ -224,16 +257,47 @@ function coverage(set, region) {
   return { layer: set === "temp" ? TEMPERATURE : WIND, box: bounds(region), scale: region === "n" || region === "p" ? 0.5 : 1 };
 }
 const fieldKey = (set, region, t) => `dwd ${set} ${set === "pressure" ? "" : region} ${pressureTime(t)}`;
-/** Mean wind, temperature or pressure from DWD for the 3 h step closest to t. */
+
+let file = { at: -Infinity, promise: null, held: null };
+/** The file with the pressure of the newest run, or null when it is missing, damaged or too
+ *  old. It is asked for again after 10 min, and a newer run replaces all values. */
+export function loadPressure() {
+  if (Date.now() - file.at < HOUR / 6) return file.promise;
+  file.at = Date.now();
+  file.promise = (async () => {
+    let next = null;
+    try { next = await parsePressure(await (await get(PRESSURE_FILE, { signal: AbortSignal.timeout(8e3) })).arrayBuffer()); }
+    catch (e) { console.warn("Ficheiro da pressão indisponível, a pedir ao DWD:", e.message); }
+    const old = file.held, fresh = (f) => f && Date.now() - f.run < FILE_AGE;
+    if (!fresh(next) || (old && next.run <= old.run)) next = fresh(old) ? old : null;
+    if (next !== old) {
+      for (const t of old?.fields.keys() ?? []) cache.delete(fieldKey("pressure", "", t));
+      for (const [t, value] of next?.fields ?? []) cache.set(fieldKey("pressure", "", t), { at: Date.now(), promise: Promise.resolve(value), value });
+    }
+    return (file.held = next);
+  })();
+  return file.promise;
+}
+
+/** Mean wind, temperature or pressure for the 3 h step closest to t: pressure from the file
+ *  when it has that time, and the rest from DWD. */
 export const loadField = (set, region, t) => once(fieldKey(set, region, t), async () => {
+  const known = set === "pressure" && (await loadPressure())?.fields.get(pressureTime(t));
+  if (known) return known;
   const { layer, box: [[s, w], [n, e]], scale } = coverage(set, region), time = pressureTime(t);
-  const url = `${DWD}wcs?service=WCS&version=2.0.1&request=GetCoverage&coverageId=dwd__${layer}&subset=Long(${w},${e})&subset=Lat(${s},${n})`
-    + `&subset=time(%22${new Date(time).toISOString()}%22)&format=image/tiff${scale < 1 ? `&scaleFactor=${scale}` : ""}`;
-  const { bands, xs, ys } = parseTiff(await (await get(url)).arrayBuffer());
-  if (set === "pressure") return { t: time, xs, ys, values: bands[0] };
-  if (set === "temp") return { t: time, xs, ys, temp: bands[0] };
+  // Without the time of the run, this service answers with the oldest run that it keeps.
+  let buffer, run;
+  for (run of runsFor(await loadRun(set, region), time)) {
+    const url = `${DWD}wcs?service=WCS&version=2.0.1&request=GetCoverage&coverageId=dwd__${layer}&subset=Long(${w},${e})&subset=Lat(${s},${n})`
+      + `&subset=time(%22${new Date(time).toISOString()}%22)&subset=REFERENCE_TIME(%22${new Date(run).toISOString()}%22)&format=image/tiff${scale < 1 ? `&scaleFactor=${scale}` : ""}`;
+    buffer = await (await get(url)).arrayBuffer();
+    if (isTiff(buffer)) break; // otherwise it is a message: this run has no values for this time
+  }
+  const { bands, xs, ys } = parseTiff(buffer);
+  if (set === "pressure") return { t: time, run, xs, ys, values: bands[0] };
+  if (set === "temp") return { t: time, run, xs, ys, temp: bands[0] };
   const [u, v] = bands.map((b) => b.map((x) => x * 3.6)); // m/s to km/h
-  return { t: time, xs, ys, u, v, speed: u.map((x, i) => Math.hypot(x, v[i])) };
+  return { t: time, run, xs, ys, u, v, speed: u.map((x, i) => Math.hypot(x, v[i])) };
 });
 /** The same, only if it has already arrived. */
 export const readyField = (set, region, t) => cache.get(fieldKey(set, region, t))?.value ?? null;
@@ -249,7 +313,7 @@ export function pressureAt(t) {
   const [a, b] = around(t).map((x) => readyField("pressure", "", x));
   if (!a || !b) return null;
   const f = a === b ? 0 : (t - a.t) / (b.t - a.t);
-  return { ...a, t, values: f ? a.values.map((v, i) => v + (b.values[i] - v) * f) : a.values };
+  return { ...b, t, values: f ? a.values.map((v, i) => v + (b.values[i] - v) * f) : a.values };
 }
 
 /** Start time of the model run behind a layer. */

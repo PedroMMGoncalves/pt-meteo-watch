@@ -651,7 +651,7 @@ function drawForecast() {
  *  the values for another time are on their way. */
 function drawIsobars() {
   const [main] = slots, p = state.isobars ? pressureNow(cursor()) : null, step = wide(main.region) ? 5 : 2;
-  const key = p ? `${main.region} ${Math.round(p.t / 6e5)}` : "";
+  const key = p ? `${main.region} ${Math.round(p.t / 6e5)} ${p.run}` : "";
   if (main.isobarKey === key || (state.isobars && !p && main.isobarKey?.startsWith(`${main.region} `))) return;
   main.isobarKey = key;
   main.isobars ??= { back: L.polyline([], { pane: "isobars", interactive: false, color: "#0B1216", weight: 4, opacity: 0.45 }).addTo(main.map),
@@ -819,7 +819,9 @@ function drawForecastScale() {
   const failed = state.forecastError || (layer && state.fieldError) || (state.isobars && state.pressureError) || Object.values(slots[0].layers).some((x) => x.failed);
   const status = failed ? "Previsão em falta, nova tentativa em breve" : (!layer ? !fc.pressureAt(t) : layer.source === "dwd" ? !fc.readyField(layer.set, state.main, t) : layer.kind === "grid" ? !state.grid : slots[0].layers.rain?.pending) ? "A carregar a previsão…" : "";
   setNote("forecast", status, !failed);
-  const run = layer?.kind === "grid" && layer.source !== "dwd" ? (state.grid?.readAt ? `, lido às ${m.clock(state.grid.readAt)}` : "") : state.forecastRun?.key === key ? `, cálculo de ${m.dayClock(state.forecastRun.t)}` : "";
+  // Values of DWD know their run; for the others it is asked for apart.
+  const start = !layer ? fc.pressureAt(t)?.run : layer.source === "dwd" ? fc.readyField(layer.set, state.main, t)?.run : state.forecastRun?.key === key && state.forecastRun.t;
+  const run = layer?.kind === "grid" && layer.source !== "dwd" ? (state.grid?.readAt ? `, lido às ${m.clock(state.grid.readAt)}` : "") : start ? `, cálculo de ${m.dayClock(start)}` : "";
   const source = !layer || rain || layer.source === "dwd" ? '<a href="https://www.dwd.de/">Fonte: Deutscher Wetterdienst</a>' : '<a href="https://open-meteo.com/" lang="en">Weather data by Open-Meteo.com</a>';
   const colors = layer ? ramp(layer.colors.flatMap((c, i) => (c ? [[c, i ? fmt(layer.from[i - 1]) : `&lt;${fmt(layer.from[0])}`]] : []))) : "";
   const focus = document.activeElement?.id === "particles";
@@ -854,8 +856,9 @@ async function loadForecast() {
   drawFields();
   drawForecast();
   drawInfo();
+  if (state.isobars || state.fronts) fc.loadPressure().then(() => { if (id === asked) { drawForecast(); drawFronts(); } }).catch(console.error);
   if (!key) return;
-  fc.loadRun(key, state.main).then((t) => { if (id === asked && t) { state.forecastRun = { key, t }; drawForecastScale(); } }).catch(console.error);
+  if (layer && layer.source !== "dwd") fc.loadRun(key, state.main).then((t) => { if (id === asked && t) { state.forecastRun = { key, t }; drawForecastScale(); } }).catch(console.error);
   if (layer?.kind !== "grid" || layer.source === "dwd") return;
   try {
     const region = state.main, grid = await fc.loadGrid(region, layer.set);
