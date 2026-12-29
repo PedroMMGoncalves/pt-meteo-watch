@@ -7,7 +7,7 @@ Portugal, Madeira and the Azores.
 
 Website: <https://pedrommgoncalves.github.io/pt-meteo-watch/>
 
-> Independent project, not affiliated with IPMA, EUMETSAT, EUMETNET, DWD, Open-Meteo, APA or any civil
+> Independent project, not affiliated with IPMA, EUMETSAT, EUMETNET, DWD, NOAA, IOC, Open-Meteo, APA or any civil
 > protection authority. Do not use it for safety decisions. Official warnings:
 > <https://www.ipma.pt>.
 
@@ -28,6 +28,8 @@ what was warned can be compared with what was measured.
 | `data/stations/stations.csv` | Stations, with first and last date seen | every 6 h |
 | `data/daily/YYYY.csv` | Daily summary per station | daily |
 | `data/series/` | Daily, monthly and annual series with marked gap filling, see [Time series](#time-series) | every 6 h |
+| `data/series/rain.csv` | Rain of the last 7 and 30 days per station, with the hours measured, without history | every 6 h |
+| `data/metar/YYYY/YYYY-MM-DD.csv` | Weather reports of 21 aerodromes (METAR and SPECI): raw report, mean wind and gust in knots | every run |
 | `data/fronts.json` | Fronts of the current analysis and forecast charts, without history | when a chart is new |
 | `data/radar/YYYY-MM.csv` | Radar rain of the hour at the mainland stations, wet hours only, see [Other sources](#other-sources-kept) | every 6 h |
 | `data/radar/YYYY-MM-hours.csv` | Every radar hour read, dry ones included | every 6 h |
@@ -40,7 +42,7 @@ what was warned can be compared with what was measured.
 **Reading the warnings.** A snapshot holds until the next one. An empty list
 means that no warning was in force. Check `data/runs` before reading a gap as
 calm weather: no successful run means no information.
-Status `partial` means that the observations were saved but the station list was not updated.
+Status `partial` means that the observations were saved but the station list was not updated; for `metar`, that some reports could not be read.
 
 **Reading the observations.** Units as published by IPMA: temperature °C, humidity %,
 wind m/s (direction as a class: 1 or 9 = N, 2 = NE ... 8 = NW, 0 = none), hourly precipitation mm, pressure hPa, radiation kJ/m². A blank is a missing
@@ -130,6 +132,22 @@ comes from `data/warnings`.
 - Rain totals need every hour for 6 h and at least 22 hours for 24 h; otherwise the
   station is shown without data. Extremes leave out values that are physically
   implausible in Portugal (below -20 °C, above 50 °C, over 150 mm or 200 km/h).
+- Rain of 7 and 30 days: the sum of the measured hours up to the newest hour in the archive,
+  made by `scripts/rain.py`. Missing hours are never filled. A ring, instead of a filled circle, marks a
+  station with less than 22/24 of the hours: its total is a lower limit. Without rain in the
+  hours measured, such a station has no colour, because it could have rained. The legend says how many days
+  the archive covers. It is valid at the station only and says nothing about the soil.
+- Gusts at aerodromes: IPMA's stations publish only the mean wind, so `scripts/metar.py` stores the
+  reports of the 21 Portuguese aerodromes that answer at NOAA's Aviation Weather Center. That
+  source cannot be read by a browser, so the page is as late as the last archive run. A gust is
+  reported only when it stands out from the mean wind (in our data, always by 10 kt or more): a blank is
+  "sem rajada comunicada", never zero. Each report describes the 10 min before it. Gusts are
+  not compared with IPMA's criteria, because an aerodrome does not represent a district.
+  The files grow by about 70 kB per day, 26 MB per year before compression.
+- Stations of Spain: temperature, rain of 1 h and wind (mean of 10 min, IPMA uses 1 h) of about 20
+  stations up to 100 km from the border, from EUMETNET (E-SOH). They are read when the
+  person asks for them in the legend, drawn as diamonds, only on large windows, and never
+  enter the extremes or the comparison with the criteria. The rain of 12 UTC is often missing at the source.
 - Moving the time cursor to the past shows the warnings that the archive had recorded
   at that time, and the station values of that hour. Without an archive check in the
   previous 3 h, the page says so and shows the current warnings.
@@ -182,6 +200,16 @@ comes from `data/warnings`.
   interpolation. At the Cascais tide gauge, over 32 h (28 and 29 December 2026), the times differed by at
   most 7 min and the heights by 4 cm (RMS, mean offset removed). Other places were not
   checked. Not for navigation.
+- Measured sea level: for municipalities whose sea is at most 30 km from the tide gauge of
+  Cascais, Lagos or Ponta Delgada, the panel can read the last 25 h of the gauge (IOC, 0.2 to
+  1 MB, on request). `site/js/gauge.js` makes means of 10 min without spikes and removes the
+  median difference to the model at the gauge, because the zero of a gauge is arbitrary. A rise
+  that lasts longer than a day is therefore not seen. The rest is an estimate, not the storm surge: the model
+  already includes the effect of air pressure. On a calm day (29 December 2026) it varied
+  between -10 and +8 cm at Cascais and Ponta Delgada (standard deviation 4 cm).
+  The comparison is refused when the measured tide has another size (more than 25 %) or time
+  (more than 40 min) than the model. This is the case of **Lagos**: on that day its gauge showed 47 % of
+  the modelled tide, 115 min late, so the page says so and shows no difference.
 - Fire risk: IPMA's daily class for the 278 mainland municipalities. The colours are not
   the official ones, which would be confused with the warnings.
 - Earthquakes: IPMA, last 7 days, and those felt by the population in the last 30 days.
@@ -282,7 +310,7 @@ After a change of the rules, run `python scripts/series.py rebuild` and commit `
   of the `archive-wait` environment in the repository settings. An hourly schedule
   restarts the chain if it breaks.
   Stations recover after a gap of up to about 23 h; warnings do not recover.
-- Wind is the hourly mean. The feed has no gusts.
+- Wind at IPMA's stations is the hourly mean. The feed has no gusts: see the aerodromes above.
 - Warning times are read as UTC, as on IPMA's warnings page. The
   observations are in UTC too, and each value is for the hour that ends at its time: the
   solar radiation of 2026-12-28 is centred half an hour after solar noon.
@@ -304,6 +332,9 @@ python scripts/series.py check   # error of the gap filling
 python scripts/pressure.py pressure.gz
 python scripts/radar_rain.py     # --force reads before the 6 h have passed
 python scripts/keep.py fronts    # or criteria, or fire
+python scripts/rain.py           # rain of 7 and 30 days
+python scripts/metar.py          # reports of the aerodromes since the last run
+python scripts/metar.py --past LPPT 2025-03-19T22:00 2025-03-20T06:00  # old reports, one request
 python -m unittest discover -s tests
 node --test tests/*.test.mjs
 python -m http.server -d site   # dashboard at http://localhost:8000
@@ -320,6 +351,10 @@ do Ambiente. Administrative limits: CAOP 2025, Direção-Geral do Território.
 Other countries: Natural Earth (public domain). Plate boundaries: Bird (2003),
 doi:10.1029/2001GC000252, data by Hugo Ahlenius, Nordpil (ODC-BY 1.0). Forecast: Deutscher Wetterdienst
 and [Open-Meteo.com](https://open-meteo.com/), CC BY 4.0. Reanalysis: ERA5 and ERA5-Land,
-Copernicus Climate Change Service, through Open-Meteo. Climate normals: IPMA. Open-Meteo's free service is
+Copernicus Climate Change Service, through Open-Meteo. Climate normals: IPMA. Aerodrome
+reports: NOAA Aviation Weather Center, and [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/)
+for old ones. Stations of Spain: EUMETNET, CC BY 4.0. Tide gauges: Flanders Marine Institute (VLIZ) and
+Intergovernmental Oceanographic Commission (IOC), Sea level station monitoring facility,
+<https://www.ioc-sealevelmonitoring.org>, doi:10.14284/482, for non-commercial use and without quality control. Open-Meteo's free service is
 for non-commercial use. The MIT licence covers the
 code only, not the data.
