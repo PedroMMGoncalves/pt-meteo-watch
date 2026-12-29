@@ -1,4 +1,4 @@
-{"source": "AEMET, via MeteoAlarm (EUMETNET), CC BY 4.0; only zones next to Portugal", "read_at": "2026-12-29T20:56Z", "until": "2026-12-31T22:59:59Z", "warnings": [
+{"source": "AEMET, via MeteoAlarm (EUMETNET), CC BY 4.0; only zones next to Portugal", "read_at": "2026-12-29T21:52Z", "until": "2026-12-31T22:59:59Z", "warnings": [
 {"zone":"ES145","type":2,"level":"yellow","start":"2026-12-31T06:00:00Z","end":"2026-12-31T16:59:59Z","sent":"2026-12-29T18:06:08Z"},
 {"zone":"ES159","type":6,"level":"yellow","start":"2026-12-29T23:00:00Z","end":"2026-12-30T07:59:59Z","sent":"2026-12-29T10:20:09Z"},
 {"zone":"ES160","type":4,"level":"yellow","start":"2026-12-29T21:00:00Z","end":"2026-12-30T10:59:59Z","sent":"2026-12-29T10:20:09Z"},

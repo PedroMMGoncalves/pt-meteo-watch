@@ -47,3 +47,6 @@ fetched_at,dataset,status,source_last_modified,n_records,n_kept,changed,message
 2026-12-29T20:56:26Z,warnings,ok,"Tue, 29 Dec 2026 20:15:01 GMT",226,26,1,
 2026-12-29T20:56:31Z,metar,ok,,95,30,1,
 2026-12-29T20:56:37Z,occurrences,ok,,4,2,1,
+2026-12-29T21:52:09Z,warnings,ok,"Tue, 29 Dec 2026 21:15:02 GMT",226,26,0,
+2026-12-29T21:52:17Z,metar,ok,,89,27,1,
+2026-12-29T21:52:24Z,occurrences,ok,,4,0,0,
