@@ -113,5 +113,13 @@
 .plain{columns:18rem;margin:.375rem 0 0;padding:0;list-style:none}
 .plain li{break-inside:avoid;padding:.25rem 0}
 .plain small{display:block;color:var(--muted)}
+.stationmap.history circle{fill:#3E9FCF}
+.stationmap.history circle.IPMA,.keys2 .IPMA{fill:#fff;background:#fff}
+.stationmap.history a:hover circle{stroke:#fff;stroke-width:2}
+.keys2{display:flex;flex-wrap:wrap;justify-content:center;gap:.25rem 1.25rem;margin:0 0 .75rem;padding:0;list-style:none;color:var(--muted);font-size:.875rem}
+.keys2 i{display:inline-block;width:.625rem;height:.625rem;margin-right:.375rem;border-radius:50%;background:#3E9FCF}
+.statbar .step{display:flex;align-items:center;min-height:2.75rem;padding:0 .5rem}
+.stats td{vertical-align:baseline}
+.stats td a{display:inline-block;padding:.25rem 0}
 @media (max-width:53.6875em){.statbar label,.statbar select{width:100%}.statbar .kinds{width:100%}.statbar .kinds a{flex:1;justify-content:center}}
 @media print{.statbar{display:none}.tall{max-height:none}}

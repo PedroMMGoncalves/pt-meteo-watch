@@ -124,6 +124,10 @@ export function route(hash) {
   if (q.has("relatorio")) return { view: "report", month: month.test(q.get("relatorio")) ? q.get("relatorio") : null };
   if (q.has("comparacao")) return { view: "compare" };
   if (q.has("estacoes")) return { view: "stations" };
+  if (q.has("historico")) {
+    const id = q.get("historico"), at = q.get("em"), area = q.get("area");
+    return { view: "history", id: /^(snirh-\d+|ipma-\w+)$/.test(id) ? id : null, at: /^\d{4}(-(0[1-9]|1[0-2]))?$/.test(at ?? "") ? at : "", area: /^([A-Z]{3}|[cma])$/.test(area ?? "") ? area : "c" };
+  }
   if (q.has("estatisticas")) {
     const period = q.get("estatisticas"), area = q.get("area");
     return { view: "stats", period: /^\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?)?$/.test(period) ? period : null, area: /^([A-Z]{3}|[cma])$/.test(area ?? "") ? area : "c", by: q.get("por") };

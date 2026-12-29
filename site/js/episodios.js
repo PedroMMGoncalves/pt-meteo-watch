@@ -3,11 +3,13 @@
 // Open-Meteo when its sheet is opened.
 import * as x from "./episodes.js";
 import * as st from "./stats.js";
+import * as hs from "./history.js";
 import { chart } from "./series.js";
 import { AREAS, areaName, clock, esc, fmt, HOUR, LEVEL_NAME, LEVELS, local, regionOf, typeName } from "./model.js";
 import { get } from "./satellite.js";
 
 const ARCHIVE = "https://raw.githubusercontent.com/PedroMMGoncalves/pt-meteo-watch/main/data/";
+const HISTORY = "https://raw.githubusercontent.com/PedroMMGoncalves/pt-meteo-watch/history/";
 const ICON = { "agitação marítima": "sea", "precipitação": "rain", "vento": "wind", "trovoada": "storm", "neve": "snow", "nevoeiro": "fog", "tempo quente": "hot", "tempo frio": "cold" };
 const SEA = "agitação marítima";
 const view = document.getElementById("view"), nav = [...document.querySelectorAll("nav a")];
@@ -15,9 +17,9 @@ const kept = new Map();
 let turn = 0; // a slow answer must not replace a newer view
 
 /** A file of the archive, read once; null when it does not exist yet. */
-function read(path, parse) {
+function read(path, parse, from = ARCHIVE) {
   if (!kept.has(path)) {
-    kept.set(path, get(ARCHIVE + path, { cache: "no-cache" }).then(async (r) => parse(await r.text()))
+    kept.set(path, get(from + path, { cache: "no-cache" }).then(async (r) => parse(await r.text()))
       .catch((e) => { if (e.status === 404) return null; kept.delete(path); throw e; }));
   }
   return kept.get(path);
@@ -293,9 +295,23 @@ async function stationsView() {
     <p class="caption">Dados: ${link("stats/stations.csv", "estações")} e ${link("series/quality/open.csv", "controlo de qualidade")} (CSV). <a href="https://github.com/PedroMMGoncalves/pt-meteo-watch#quality-control">Regras</a></p>`;
 }
 
+// -------------------------------------------------------------------- history
+
+async function history(_, { id, at, area }) {
+  const old = (path, parse) => read(path, parse, HISTORY), [list, made, features] = await Promise.all([old("stations.csv", hs.parseRows), old("index.json", JSON.parse), local$("data/areas.json")]);
+  const source = `<p class="caption">Fontes: <a href="https://snirh.apambiente.pt/">SNIRH, Agência Portuguesa do Ambiente</a>, e <a href="https://api.ipma.pt/">IPMA</a>. ${made ? `Cópia de ${st.periodName(made.made)}, que não se atualiza sozinha: o SNIRH não responde ao GitHub. ` : ""}`;
+  if (!list) return `${heading("Histórico")}<section><p>O histórico ainda não foi publicado.</p></section>`;
+  const s = list.find((r) => r.id === id);
+  if (!s) return `${heading("Histórico das estações")}<p class="muted">Séries antigas de chuva, temperatura e vento. São medições de cada estação, sem modelos.</p>${id ? "<p>Essa série não existe. Escolha outra.</p>" : ""}
+    ${hs.listHtml(list, area, features.features)}${source}<a href="${HISTORY}stations.csv">Lista em CSV</a>.</p>`;
+  const periods = (await old(`months/${s.id}.csv`, hs.parseRows)) ?? [], years = periods.filter((r) => r.period.length === 4).map((r) => r.period).sort(), when = years.includes(at.slice(0, 4)) && (at.length === 4 || s.daily) ? at : "";
+  const rows = when.length === 7 ? (await old(`days/${s.id}.csv`, hs.parseRows)) ?? [] : periods;
+  return `${heading(s.name)}${hs.stationHtml(s, rows, when, years)}${source}<a href="${HISTORY}months/${s.id}.csv">Meses e anos</a>${s.daily ? ` e <a href="${HISTORY}days/${s.id}.csv">dias</a>` : ""} em CSV, com o vento em m/s.</p>`;
+}
+
 // ----------------------------------------------------------------------- start
 
-const VIEWS = { list, episode: sheet, report, compare, stats, stations: stationsView };
+const VIEWS = { list, episode: sheet, report, compare, stats, stations: stationsView, history };
 async function draw(focus) {
   const to = x.route(location.hash), mine = ++turn, now = Date.now();
   for (const a of nav) {
@@ -322,6 +338,8 @@ document.querySelector(".skip").addEventListener("click", (e) => { e.preventDefa
 view.addEventListener("change", (e) => {
   const now = x.route(location.hash);
   if (e.target.id === "period") location.hash = statsLink(e.target.value, now.area);
+  if (e.target.id === "histarea") location.hash = `historico&area=${e.target.value}`;
+  if (e.target.id === "histyear") location.hash = hs.link(e.target.dataset.id, e.target.value);
   if (e.target.id === "statarea") location.hash = statsLink(document.getElementById("period").value, e.target.value);
   if (e.target.id === "column") { Object.assign(sort, { column: e.target.value, up: e.target.value === "tmin" }); redraw("#column"); }
   if (e.target.id !== "month") return;

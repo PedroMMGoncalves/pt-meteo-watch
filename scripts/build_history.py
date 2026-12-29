@@ -1,0 +1,557 @@
+#!/usr/bin/env python3
+"""Historical series of SNIRH and IPMA, for the branch "history". Run by hand.
+
+SNIRH refuses requests from outside Portugal, so GitHub Actions cannot do this. The result
+is therefore a copy with a date, not a series that is kept up to date.
+
+Usage:
+    python scripts/build_history.py fetch RAW        # download what is missing in the folder RAW
+    python scripts/build_history.py build RAW OUT    # tests, daily and monthly files in OUT
+
+Sources
+- SNIRH (Agencia Portuguesa do Ambiente): daily rain, temperature read once a day, and hourly
+  temperature and wind of its three weather networks. A daily value has the date of its reading
+  at 09:00 and belongs to the 24 h before (compared with the hourly rain of 3 stations: equal in
+  more than 99 % of 4200 days). Hourly values become a day from 00 to 23 h, as published, with 18 h or more.
+- IPMA: long monthly series of 17 stations and of the mainland, and the days of Lisbon.
+
+Dependencies: Python >= 3.11 and, for the old Excel file of Lisbon, xlrd.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import datetime as dt
+import gzip
+import html
+import http.cookiejar
+import io
+import json
+import math
+import re
+import statistics
+import sys
+import time
+import urllib.parse
+import urllib.request
+import zipfile
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from pathlib import Path
+
+from archive import to_csv
+from episodes import FAR as FAR_DEGREES, in_ring
+
+AREAS = Path(__file__).resolve().parents[1] / "site/data/areas.json"
+
+SNIRH = "https://snirh.apambiente.pt"
+SITE = f"{SNIRH}/snirh/_dadosbase/site"
+IPMA = "https://api.ipma.pt/open-data/observation/climate/monthly-long-series"
+NETWORKS = {"c": "920123704", "a": "111307213", "m": "100406020"}
+SERIES = {"rain": "413026594", "tavg": "490270830", "tmax": "1852", "tmin": "1853", "temp_h": "100745177", "wind_h": "100750606"}
+WORKERS = 4              # requests at the same time: a public service
+# Position, from the description in each file. Ponta Delgada has the position of another station
+# there, so its own is used. `now` is the station of today that continues the same series.
+LONG = {"11": ("Montalegre", 41.82, -7.78, 1005, ""), "107": ("Coimbra, Bencanta", 40.20, -8.45, 35, ""),
+        "132": ("Santarém, Fonte Boa", 39.20, -8.73, 73, ""), "170": ("Setúbal", 38.53, -8.88, 35, ""),
+        "205": ("Castelo Branco", 39.84, -7.48, 386, "1200570"), "320": ("Angra do Heroísmo", 38.66, -27.23, 52, ""),
+        "360": ("Ponta Delgada", 37.74, -25.67, 36, ""), "522": ("Funchal", 32.63, -16.88, 58, "1200522"),
+        "535": ("Lisboa, Geofísico", 38.717, -9.149, 77, "1200535"), "546": ("Porto, Serra do Pilar", 41.13, -8.60, 93, ""),
+        "549": ("Coimbra, Geofísico", 40.207, -8.417, 141, ""), "554": ("Faro", 37.017, -7.967, 8, "1200554"),
+        "557": ("Évora", 38.57, -7.90, 309, ""), "562": ("Beja", 38.02, -7.87, 246, "1200562"),
+        "568": ("Penhas Douradas", 40.42, -7.55, 1380, "1200568"), "571": ("Portalegre", 39.294, -7.421, 597, "1200571"),
+        "575": ("Bragança", 41.80, -6.73, 690, "1200575"), "PT100": ("Portugal continental, média de cerca de 50 estações", None, None, None, "")}
+LISBON = ("tmintmaxdaily_1855-2018_Lisbon-Geofisico.xlsx", "precdaily_1863-2018_Lisbon-Geofisico_28072020.xls")
+
+TEMP, WIND, RAIN = (-20, 50), (0, 200 / 3.6), (0, 500)   # possible hourly °C and m/s, daily mm
+SPIKE = 8                # °C in one hour, from both the hour before and the hour after
+STUCK = 12               # hours with the same value
+CALM = 72                # hours of wind zero: a blocked sensor
+HOURS = 18               # hours of a daily mean
+LAPSE = 0.0065           # °C per m
+FAR = 12                 # °C between the mean of a day and the neighbours
+FAR_EXTREME = 15         # °C, minimum or maximum
+CLIMATE = (4, 2, 90)     # times the quartile range (at least 2 °C) from the median of the month, with 90 days or more
+DRY = 60                 # mm in a month at the neighbours, with zero at the station
+ALONE = (100, 10)        # mm in a day, and the most at the neighbours around it
+NEAR_KM, LEAST, MOST = 30, 3, 8
+
+DAY = ("date", "rain", "temp", "tmin", "tmax", "wind")
+MONTH = ("period", "rain", "days_rain", "temp", "tmin", "tmax", "days_temp", "wind", "days_wind")
+STATION = ("id", "source", "code", "name", "area", "lat", "lon", "altitude", "status", "now", "from", "to", "days_rain", "days_temp", "days_wind",
+           "rain_year", "years", "rain_max", "rain_max_day", "tmax", "tmax_day", "tmin", "tmin_day", "excluded", "daily")
+FLAG = ("id", "variable", "from", "to", "values", "test", "action")
+
+
+# --------------------------------------------------------------------- fetch
+
+def ask(url: str, data: bytes | None = None, opener=None, tries: int = 4) -> bytes:
+    for k in range(tries):
+        try:
+            r = (opener.open if opener else urllib.request.urlopen)(req(url, data), timeout=120)
+            body = r.read()
+            return gzip.decompress(body) if r.headers.get("Content-Encoding") == "gzip" else body
+        except OSError:
+            if k == tries - 1:
+                raise
+            time.sleep(5 * (k + 1))
+    raise AssertionError
+
+
+def req(url, data=None):
+    return urllib.request.Request(url, data, {"User-Agent": "Mozilla/5.0", "Accept-Encoding": "gzip"})
+
+
+def data_url(uid: str, series: str, a: str, b: str) -> str:
+    return f"{SITE}/paraCSV/dados_csv.php?sites={uid}&pars={SERIES[series]}&tmin={a}&tmax={b}&formato=csv"
+
+
+def series_text(uid: str, series: str, today: dt.date) -> bytes:
+    """The whole series. The server fails with some long ones, which are read in parts."""
+    end = f"{today:%d/%m/%Y}"
+    try:
+        out = ask(data_url(uid, series, "01/01/1850", end), tries=2)
+    except OSError:
+        cuts = [2000, 2004, 2008, 2012, 2016, 2020, 2024, today.year + 1]
+        out = b"".join(ask(data_url(uid, series, f"01/01/{a}", f"31/12/{b - 1}")) for a, b in zip([1850, *cuts], cuts))
+    if b"DATA," not in out:
+        raise ValueError(f"no table for {uid} {series}")
+    return out
+
+
+def fetch(raw: Path) -> None:
+    raw.mkdir(parents=True, exist_ok=True)
+    today = dt.date.today()
+    jobs = []
+    for net, code in NETWORKS.items():
+        cookies = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        home = f"{SNIRH}/index.php?idMain=2&idItem=1"
+        ask(home, opener=cookies)
+        ask(home, urllib.parse.urlencode({"f_redes_seleccao[]": code, "aplicar_filtro": 1}).encode(), cookies)
+        (raw / f"markers_{net}.xml").write_bytes(ask(f"{SITE}/xml/xml_listaestacoes.php", opener=cookies))
+        (raw / f"list_{net}.csv").write_bytes(ask(f"{SITE}/paraCSV/lista_csv.php?obj_janela=INFO_ESTACOES&s_cover={code}&tp_lista=&completa=1&formato=csv"))
+    for s in stations(raw):
+        jobs.append((s["uid"], s["hourly"]))
+
+    def one(job):
+        uid, hourly = job
+        for name in SERIES:
+            path = raw / f"{uid}_{name}.gz"
+            if path.exists() or (name == "wind_h" and not hourly) or (name == "temp_h" and not hourly and not values(raw, uid, "tavg")):
+                continue
+            try:
+                path.write_bytes(gzip.compress(series_text(uid, name, today)))
+            except (OSError, ValueError) as e:
+                print("failed", uid, name, e, flush=True)
+
+    with ThreadPoolExecutor(WORKERS) as pool:
+        list(pool.map(one, jobs))
+    for name in (*(f"{k}-tx-tn-prec.xlsx" for k in LONG if k != "535"), "535-tx-tn-prec-press-hom.xlsx", *LISBON):
+        if not (raw / name).exists():
+            (raw / name).write_bytes(ask(f"{IPMA}/{name}"))
+
+
+# ---------------------------------------------------------------------- read
+
+def number(v: str) -> float | None:
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def title(name: str) -> str:
+    """SNIRH writes names in capitals."""
+    words = re.sub(r"[^\W\d_]+", lambda m: m[0].capitalize(), name)
+    words = re.sub(r"(?<=\s)(D[aeo]s?|E|À|Ao)(?=\s)", lambda m: m[0].lower(), words)
+    return re.sub(r"\((Edia|Drapc|Eta)\)", lambda m: m[0].upper(), words)
+
+
+def stations(raw: Path) -> list[dict]:
+    """Stations of SNIRH: the numbers and positions of the map joined with the list, by code."""
+    out = []
+    for net in NETWORKS:
+        text = (raw / f"list_{net}.csv").read_bytes().decode("latin-1").splitlines()
+        head = next(i for i, line in enumerate(text) if line.startswith("CÓDIGO,"))
+        listed = {}
+        for r in csv.reader(text[head:]):
+            if r and r[0] == "CÓDIGO":
+                names = r
+            elif len(r) >= len(names) - 1 and "/" in r[0]:
+                listed[r[0].strip()] = dict(zip(names, r))
+        marks = (raw / f"markers_{net}.xml").read_text(encoding="utf-8")
+        for m in re.findall(r"<marker\s([^>]*)/?>", marks):
+            a = dict(re.findall(r'(\w+)="([^"]*)"', m))
+            label = html.unescape(html.unescape(a.get("estacao") or a.get("estacao3") or "")).replace("■", "").strip()
+            found = re.fullmatch(r"(.*)\(([^()]+)\)", label)
+            code = (found[2] if found else label).strip()
+            r = listed.get(code, {})
+            lat, lon = number(a.get("lat")), number(a.get("lng"))
+            out.append({"uid": a["site"], "code": code, "name": title((r.get("NOME") or (found[1] if found else label)).strip()), "lat": lat, "lon": lon,
+                        "altitude": number(r.get("ALTITUDE (M)")), "status": r.get("ESTADO", "").strip("- ").lower(),
+                        "hourly": net != "c" or r.get("TIPO ESTAÇÃO (AUTOMÁTICA)", "-") != "-" or r.get("ENTRADA FUNCIONAMENTO (AUTOMÁTICA)", "-") != "-"})
+    return out
+
+
+LINE = re.compile(rb"(?m)^(\d\d)/(\d\d)/(\d{4}) (\d\d):\d\d,(-?[\d.]+)")
+
+
+def values(raw: Path, uid: str, series: str) -> dict:
+    """{hour or date: value} of a downloaded file; hours count from the year 1."""
+    path = raw / f"{uid}_{series}.gz"
+    if not path.exists():
+        return {}
+    out, days, hourly = {}, {}, series.endswith("_h")
+    for d, m, y, h, v in LINE.findall(gzip.decompress(path.read_bytes())):
+        key = days.get((y, m, d))
+        if key is None:
+            key = days[(y, m, d)] = dt.date(int(y), int(m), int(d)).toordinal()
+        out[key * 24 + int(h) if hourly else key] = float(v)
+    return out
+
+
+# --------------------------------------------------------------------- tests
+
+def runs(keys: list[int]):
+    """Consecutive numbers as (first, last)."""
+    out = []
+    for k in keys:
+        if out and k == out[-1][1] + 1:
+            out[-1][1] = k
+        else:
+            out.append([k, k])
+    return out
+
+
+def test_hours(series: dict[int, float], kind: str) -> dict[int, str]:
+    """Hours to leave out: {hour: test}."""
+    lo, hi = TEMP if kind == "temp" else WIND
+    bad = {h: "range" for h, v in series.items() if not lo <= v <= hi}
+    good = {h: series[h] for h in sorted(series) if h not in bad}
+    run: list[int] = []
+
+    def close():
+        if len(run) >= (CALM if kind == "wind" and good[run[0]] == 0 else STUCK):
+            bad.update(dict.fromkeys(run, "stuck"))
+
+    for h, v in good.items():
+        if run and h == run[-1] + 1 and v == good[run[-1]]:
+            run.append(h)
+        else:
+            if run:
+                close()
+            run = [h]
+        if kind == "temp" and h - 1 in good and h + 1 in good:
+            a, b = v - good[h - 1], v - good[h + 1]
+            if a * b > 0 and min(abs(a), abs(b)) > SPIKE:
+                bad[h] = "spike"
+    if run:
+        close()
+    return bad
+
+
+def by_day(series: dict[int, float], bad) -> dict[int, list[float]]:
+    out: dict[int, list[float]] = {}
+    for h, v in series.items():
+        if h not in bad:
+            out.setdefault(h // 24, []).append(v)
+    return {d: v for d, v in out.items() if len(v) >= HOURS}
+
+
+def station_days(raw: Path, uid: str) -> tuple[dict[int, dict], list[tuple]]:
+    """Days of one station {ordinal: {rain, temp, tmin, tmax, wind}} and what was left out."""
+    days: dict[int, dict] = {}
+    flags = []
+    for d, v in values(raw, uid, "rain").items():
+        if RAIN[0] <= v <= RAIN[1]:
+            days.setdefault(d, {})["rain"] = v
+        else:
+            flags.append(("rain", d, d, 1, "range", "excluded"))
+    # Read once a day: used where there are no hourly values
+    once = {k: values(raw, uid, k) for k in ("tavg", "tmin", "tmax")}
+    for d in {*once["tmin"], *once["tmax"], *once["tavg"]}:
+        got = {k: once[k].get(d) for k in once}
+        lo, hi, mid = got["tmin"], got["tmax"], got["tavg"]
+        if any(v is not None and not TEMP[0] <= v <= TEMP[1] for v in got.values()):
+            flags.append(("temp", d, d, 1, "range", "excluded"))
+        elif None not in (lo, hi) and lo > hi:
+            flags.append(("temp", d, d, 1, "order", "excluded"))
+        else:
+            days.setdefault(d, {}).update({n: v for n, v in (("temp", mid), ("tmin", lo), ("tmax", hi)) if v is not None})
+    for name in ("temp", "wind"):
+        series = values(raw, uid, f"{name}_h")
+        bad = test_hours(series, name)
+        for test in sorted(set(bad.values())):
+            flags += [(name, a // 24, b // 24, b - a + 1, test, "excluded") for a, b in runs(sorted(h for h, t in bad.items() if t == test))]
+        for d in {h // 24 for h in bad}:  # the value read once a day came from the same sensor
+            if name == "temp" and d in days:
+                for k in ("temp", "tmin", "tmax"):
+                    days[d].pop(k, None)
+        for d, v in by_day(series, bad).items():
+            row = days.setdefault(d, {})
+            row[name] = round(statistics.fmean(v), 1)
+            if name == "temp":
+                row.update(tmin=min(v), tmax=max(v))
+    for d in unusual(days):
+        flags.append(("temp", d, d, 1, "climate", "excluded"))
+        for k in ("temp", "tmin", "tmax"):
+            days[d].pop(k, None)
+    return days, flags
+
+
+def unusual(days: dict[int, dict]) -> list[int]:
+    """Days with a minimum or maximum far from all others of the same month at the station."""
+    out = set()
+    for key in ("tmin", "tmax"):
+        months: dict[int, list[tuple]] = {}
+        for d, row in days.items():
+            if key in row:
+                months.setdefault(dt.date.fromordinal(d).month, []).append((row[key], d))
+        for list_ in months.values():
+            if len(list_) >= CLIMATE[2]:
+                a, mid, b = statistics.quantiles([v for v, _ in list_], n=4)
+                out |= {d for v, d in list_ if abs(v - mid) > CLIMATE[0] * max(b - a, CLIMATE[1])}
+    return sorted(out)
+
+
+def km(a: dict, b: dict) -> float:
+    return 111.2 * math.hypot(a["lat"] - b["lat"], (a["lon"] - b["lon"]) * math.cos(math.radians((a["lat"] + b["lat"]) / 2)))
+
+
+def neighbours(s: dict, all_: list[dict]) -> list[dict]:
+    if s["lat"] is None:
+        return []
+    near = sorted((d, o["uid"], o) for o in all_ if o is not s and o["lat"] is not None and (d := km(s, o)) <= NEAR_KM)
+    return [o for *_, o in near]
+
+
+def middle(v: list[float]) -> float | None:
+    return statistics.median(v) if len(v) >= LEAST else None
+
+
+def compare(days: dict[int, dict], near: list[tuple[dict[int, dict], float | None]], height: float | None) -> list[tuple]:
+    """Tests against the neighbours, all with values as they came: (variable, from, to, values, test, action)."""
+    out = []
+    months: dict[int, list[int]] = {}
+    for d, row in days.items():
+        for k, limit in (("temp", FAR), ("tmin", FAR_EXTREME), ("tmax", FAR_EXTREME)) if height is not None else ():
+            if k in row:
+                m = middle([o[d][k] + LAPSE * (z - height) for o, z in near if z is not None and k in o.get(d, ())][:MOST])
+                if m is not None and abs(row[k] - m) > limit:
+                    out.append(("temp", d, d, 1, "spatial", "excluded"))
+                    break
+        if "rain" in row:
+            day = dt.date.fromordinal(d)
+            months.setdefault(day.year * 12 + day.month - 1, []).append(d)
+            if row["rain"] >= ALONE[0]:
+                around = [max((o[k]["rain"] for k in (d - 1, d, d + 1) if "rain" in o.get(k, ())), default=None) for o, _ in near]
+                around = [v for v in around if v is not None][:MOST]
+                if len(around) >= LEAST and max(around) < ALONE[1]:
+                    out.append(("rain", d, d, 1, "alone", "excluded"))
+    for list_ in months.values():
+        if len(list_) >= 25 and not any(days[d]["rain"] for d in list_):
+            sums = [sum(o[d]["rain"] for d in list_ if "rain" in o.get(d, ())) for o, _ in near if sum("rain" in o.get(d, ()) for d in list_) >= 25][:MOST]
+            if (middle(sums) or 0) >= DRY:
+                out.append(("rain", min(list_), max(list_), len(list_), "dry", "excluded"))
+    return out
+
+
+# --------------------------------------------------------------------- write
+
+def summary(days: dict[int, dict]) -> list[tuple]:
+    """Months and years. Rain is the sum of the days with a value, with their number. A monthly
+    mean needs at most 10 missing days, and an annual mean its 12 months."""
+    groups: dict[str, list[dict]] = {}
+    for d, row in sorted(days.items()):
+        groups.setdefault(dt.date.fromordinal(d).isoformat()[:7], []).append(row)
+    out, years = [], {}
+    for month, rows in groups.items():
+        y, m = map(int, month.split("-"))
+        size = (dt.date(y + m // 12, m % 12 + 1, 1) - dt.date(y, m, 1)).days
+        got = {k: [r[k] for r in rows if k in r] for k in DAY[1:]}
+        mean = {k: statistics.fmean(got[k]) if len(got[k]) >= size - 10 else None for k in DAY[2:]}
+        n = [len(got["rain"]), max(len(got["temp"]), min(len(got["tmin"]), len(got["tmax"]))), len(got["wind"])]
+        years.setdefault(month[:4], []).append((sum(got["rain"]), n, mean))
+        out.append(line(month, sum(got["rain"]), n, mean))
+    for year, list_ in years.items():
+        mean = {k: statistics.fmean(m[k] for *_, m in list_) if len(list_) == 12 and all(m[k] is not None for *_, m in list_) else None for k in DAY[2:]}
+        out.append(line(year, sum(r for r, *_ in list_), [sum(n[i] for _, n, _ in list_) for i in range(3)], mean))
+    return out
+
+
+def text(v, digits=1) -> str:
+    return "" if v is None else f"{round(v, digits):g}"
+
+
+def line(period, rain, n, mean) -> tuple:
+    return (period, text(rain) if n[0] else "", n[0], text(mean["temp"]), text(mean["tmin"]), text(mean["tmax"]), n[1], text(mean["wind"]), n[2])
+
+
+def facts(days: dict[int, dict], periods: list[tuple]) -> dict:
+    """What the list of stations says about a series."""
+    iso = lambda d: dt.date.fromordinal(d).isoformat()
+    whole = [float(r[1]) for r in periods if len(r[0]) == 4 and r[2] >= 365]
+    out = {"from": iso(min(days)), "to": iso(max(days)), "years": len(whole), "rain_year": text(statistics.fmean(whole), 0) if len(whole) >= 10 else ""}
+    for k in ("rain", "temp", "wind"):
+        out[f"days_{k}"] = sum(k in r or (k == "temp" and "tmin" in r) for r in days.values())
+    for name, key, pick in (("rain_max", "rain", max), ("tmax", "tmax", max), ("tmin", "tmin", min)):
+        got = [(r[key], -d if pick is max else d) for d, r in days.items() if key in r]
+        if got:
+            v, d = pick(got)
+            out |= {name: text(v), f"{name}_day": iso(abs(d))}
+    return out
+
+
+def write(path: Path, header, rows) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(to_csv(header, rows))
+
+
+def day_rows(days: dict[int, dict]):
+    return [(dt.date.fromordinal(d).isoformat(), *(text(days[d].get(k)) for k in DAY[1:])) for d in sorted(days) if days[d]]
+
+
+# ---------------------------------------------------------------------- IPMA
+
+def sheet(path: Path, name: str | None) -> list[dict[str, str]]:
+    """Cells of a sheet of an .xlsx file, by column."""
+    z = zipfile.ZipFile(path)
+    read = lambda n: z.read(n).decode("utf-8")
+    words = []
+    if "xl/sharedStrings.xml" in z.namelist():
+        words = ["".join(re.findall(r"<t[^>]*>([^<]*)</t>", x)) for x in re.findall(r"<si>(.*?)</si>", read("xl/sharedStrings.xml"), re.S)]
+    names = re.findall(r'<sheet [^>]*name="([^"]*)"', read("xl/workbook.xml"))
+    body = read(f"xl/worksheets/sheet{names.index(name) + 1 if name else 1}.xml")
+    cell = re.compile(r'<c r="([A-Z]+)\d+"([^>/]*)>(?:<f[^>]*/>|<f[^>]*>.*?</f>)?<v>([^<]*)</v>', re.S)
+    return [{c: words[int(v)] if 't="s"' in a else v for c, a, v in cell.findall(r)} for r in re.findall(r"<row [^>]*?(?:/>|>(.*?)</row>)", body, re.S)]
+
+
+def long_months(path: Path) -> list[tuple]:
+    got: dict[str, dict] = {}
+    for name in ("tmin", "tmax", "prec"):
+        for r in sheet(path, name):
+            if re.fullmatch(r"(1[89]|20)\d\d(\.0)?", r.get("A", "")):
+                for i, c in enumerate("BCDEFGHIJKLM", 1):
+                    if (v := number(r.get(c))) is not None:
+                        got.setdefault(f"{r['A'][:4]}-{i:02}", {})[name] = v
+    out, years = [], {}
+    for month in sorted(got):
+        g = got[month]
+        lo, hi = g.get("tmin"), g.get("tmax")
+        size = (dt.date(int(month[:4]) + int(month[5:]) // 12, int(month[5:]) % 12 + 1, 1) - dt.date(int(month[:4]), int(month[5:]), 1)).days
+        mean = {"tmin": lo, "tmax": hi, "temp": (lo + hi) / 2 if None not in (lo, hi) else None, "wind": None}
+        n = [size if "prec" in g else 0, size if mean["temp"] is not None else 0, 0]
+        years.setdefault(month[:4], []).append((g.get("prec", 0), n, mean))
+        out.append(line(month, g.get("prec", 0), n, mean))
+    for year, list_ in years.items():
+        mean = {k: statistics.fmean(m[k] for *_, m in list_) if len(list_) == 12 and all(m[k] is not None for *_, m in list_) else None for k in DAY[2:]}
+        out.append(line(year, sum(r for r, *_ in list_), [sum(n[i] for _, n, _ in list_) for i in range(3)], mean))
+    return out
+
+
+def lisbon(raw: Path) -> dict[int, dict]:
+    import xlrd
+    days: dict[int, dict] = {}
+    for r in sheet(raw / LISBON[0], None):
+        if (y := number(r.get("A"))) and r.get("C"):
+            d, lo, hi = dt.date(int(y), int(float(r["B"])), int(float(r["C"]))).toordinal(), number(r.get("D")), number(r.get("E"))
+            if lo is not None and hi is not None and TEMP[0] <= lo <= hi <= TEMP[1]:
+                days[d] = {"tmin": lo, "tmax": hi, "temp": (lo + hi) / 2}
+    book = xlrd.open_workbook(raw / LISBON[1]).sheet_by_index(0)
+    for i in range(book.nrows):
+        y, m, d, v = book.row_values(i)[:4]
+        if isinstance(y, float) and isinstance(v, float) and RAIN[0] <= v <= RAIN[1]:
+            days.setdefault(dt.date(int(y), int(m), int(d)).toordinal(), {})["rain"] = v
+    return days
+
+
+def area_of(x: float, y: float, shapes: list) -> str:
+    """District or island: the polygon around the point, or the nearest on the coast."""
+    for code, parts in shapes:
+        if any(in_ring(x, y, p[0]) for p in parts):
+            return code
+    d, code = min((math.hypot((a - x) * 0.78, b - y), c) for c, parts in shapes for p in parts for a, b, *_ in p[0])
+    return code if d <= FAR_DEGREES else ""
+
+
+def _days(args):
+    return station_days(*args)
+
+
+def _write(args):
+    out, id_, days = args
+    periods = summary(days)
+    write(out / f"days/{id_}.csv", DAY, day_rows(days))
+    write(out / f"months/{id_}.csv", MONTH, periods)
+    return facts(days, periods)
+
+
+def _compare(args):
+    return compare(*args)
+
+
+def build(raw: Path, out: Path) -> None:
+    all_ = stations(raw)
+    listed, flags = [], []
+    with ProcessPoolExecutor(6) as pool:
+        got = dict(zip((s["uid"] for s in all_), pool.map(_days, [(raw, s["uid"]) for s in all_], chunksize=4)))
+        some = [s for s in all_ if got[s["uid"]][0]]
+        jobs = []
+        for s in some:
+            near = [(got[o["uid"]][0], o["altitude"]) for o in neighbours(s, some)[:2 * MOST]]
+            jobs.append((got[s["uid"]][0], near, s["altitude"]))
+        for s, more in zip(some, pool.map(_compare, jobs, chunksize=2)):
+            days, own = got[s["uid"]]
+            for name, a, b, *_ in more:
+                for d in range(a, b + 1):
+                    for k in ("temp", "tmin", "tmax") if name == "temp" else (name,):
+                        days.get(d, {}).pop(k, None)
+            s["flags"] = own + more
+            s["days"] = {d: r for d, r in days.items() if r}
+        some = [s for s in some if s["days"]]
+        for s, f in zip(some, pool.map(_write, [(out, f"snirh-{s['uid']}", s["days"]) for s in some], chunksize=4)):
+            id_ = f"snirh-{s['uid']}"
+            iso = lambda d: dt.date.fromordinal(d).isoformat()
+            flags += [(id_, n, iso(a), iso(b), *rest) for n, a, b, *rest in sorted(s["flags"])]
+            listed.append(f | {"id": id_, "source": "SNIRH", "now": "", "daily": 1, "excluded": sum(x[3] for x in s["flags"]), **{k: s[k] for k in ("code", "name", "lat", "lon", "altitude", "status")}})
+    for code, (name, lat, lon, height, now) in LONG.items():
+        id_ = f"ipma-{code}"
+        periods = long_months(raw / (f"{code}-tx-tn-prec.xlsx" if code != "535" else "535-tx-tn-prec-press-hom.xlsx"))
+        write(out / f"months/{id_}.csv", MONTH, periods)
+        months, whole = [r for r in periods if len(r[0]) == 7], [float(r[1]) for r in periods if len(r[0]) == 4 and r[2] >= 365]
+        row = {"id": id_, "source": "IPMA", "code": code, "name": name, "lat": lat, "lon": lon, "altitude": height, "status": "", "now": now, "daily": 0, "excluded": 0,
+               "from": months[0][0], "to": months[-1][0], "days_rain": sum(r[2] for r in months), "days_temp": sum(r[6] for r in months), "days_wind": 0,
+               "years": len(whole), "rain_year": text(statistics.fmean(whole), 0) if len(whole) >= 10 else ""}
+        if code == "535":
+            days = lisbon(raw)
+            write(out / f"days/{id_}.csv", DAY, day_rows(days))
+            f = facts(days, [])
+            row |= {k: v for k, v in f.items() if re.match(r"rain_max|tm", k)} | {"daily": 1}
+        listed.append(row)
+    listed.sort(key=lambda r: (r["source"], r["name"]))
+    shapes = [(f["properties"]["code"], f["geometry"]["coordinates"] if f["geometry"]["type"] == "MultiPolygon" else [f["geometry"]["coordinates"]])
+              for f in json.loads(AREAS.read_text("utf-8"))["features"]]
+    for r in listed:
+        r["area"] = area_of(r["lon"], r["lat"], shapes) if r["lat"] is not None else ""
+    write(out / "stations.csv", STATION, [tuple("" if r.get(k) is None else r.get(k, "") for k in STATION) for r in listed])
+    write(out / "quality.csv", FLAG, flags)
+    (out / "index.json").write_text(json.dumps({"made": dt.date.today().isoformat(), "stations": len(listed)}) + "\n", encoding="utf-8")
+    print(f"ok history: {len(listed)} series, {sum(r['excluded'] for r in listed)} values left out")
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("action", choices=("fetch", "build"))
+    ap.add_argument("raw", type=Path)
+    ap.add_argument("out", type=Path, nargs="?")
+    a = ap.parse_args(argv)
+    if a.action == "fetch":
+        fetch(a.raw)
+    elif a.out is None:
+        ap.error("build needs the folder OUT")
+    else:
+        build(a.raw, a.out)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

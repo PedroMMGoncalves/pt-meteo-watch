@@ -364,6 +364,33 @@ only 6 offsets of 8 °C: a sensor that is wrong by a few degrees can pass.
 gives the last 24 h. Later than that the hours are lost and stay empty (`hours_without_data`).
 After a change of the rules, run `python scripts/series.py rebuild` and commit `data/series`.
 
+### Historical series
+
+The page "Histórico" shows the old series of each station by year, month and day, only with
+values measured there. The files are in the branch [`history`](https://github.com/PedroMMGoncalves/pt-meteo-watch/tree/history),
+so that the archive runs do not have to read them:
+
+| Path | Content |
+|---|---|
+| `stations.csv` | Series, position, period, days with values, mean rain of the complete years, extremes |
+| `months/<id>.csv` | Months and years: sum of the rain with the number of days, means |
+| `days/<id>.csv` | Days (SNIRH, and Lisbon of IPMA) |
+| `quality.csv` | Values left out, with the test |
+
+- **SNIRH** (Agência Portuguesa do Ambiente): rain, temperature and wind of its weather
+  networks. The date of a daily value is that of the reading at 09:00, so it belongs to the
+  24 h before. Hourly temperature and wind become days of 00 to 23 h with 18 h or more.
+- **IPMA**: 17 long monthly series, the mean of the mainland, and the days of Lisbon.
+
+`python scripts/build_history.py` makes them by hand: SNIRH answers 403 to GitHub Actions
+(tested on 29 December 2026), so this is a copy with a date and is not updated by itself.
+Tests of the daily series: impossible values, minimum above maximum, one hour 8 °C away from
+both sides, the same value for 12 h, wind of zero for 72 h, a minimum or maximum more than
+4 quartile ranges from the median of the month, temperature 12 °C (mean) or 15 °C (extremes)
+from the median of 3 or more stations within 30 km, a month without rain when they had 60 mm,
+and 100 mm in a day when none had 10 mm. All of these values are left out. Small offsets and
+changes of instrument or place are not corrected.
+
 ## Statistics
 
 `scripts/stats.py` makes `data/stats` from the series, for the pages

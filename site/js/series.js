@@ -121,7 +121,7 @@ export function chart(list, variable, label) {
   let lo = variable === "temp" ? Math.min(...all) : 0, hi = Math.max(...all);
   const step = [0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500].find((s) => s >= (hi - lo) / 4) ?? 1000;
   lo = Math.floor(lo / step) * step; hi = Math.max(Math.ceil(hi / step) * step, lo + step * 2);
-  const x = (i) => +slotX(i, n).toFixed(1), y = (v) => +(BASE - ((v - lo) / (hi - lo)) * (BASE - TOP)).toFixed(1), r = n > 12 ? 2.5 : 4;
+  const x = (i) => +slotX(i, n).toFixed(1), y = (v) => +(BASE - ((v - lo) / (hi - lo)) * (BASE - TOP)).toFixed(1), r = n > 60 ? 1.2 : n > 12 ? 2.5 : 4;
   let out = "";
   for (let v = lo; v <= hi + 1e-9; v += step) out += `<line x1="${LEFT}" x2="${W - RIGHT}" y1="${y(v)}" y2="${y(v)}" stroke="#33444C"/><text x="${LEFT - 5}" y="${y(v) + 4}" text-anchor="end">${fmt(v)}</text>`;
   const every = Math.ceil(n / (n > 12 ? 5 : 12));
@@ -183,6 +183,8 @@ export function nearest([lat, lon], stations) {
 // -------------------------------------------------------------------- loading
 
 const KEEP = 10 * 60e3;
+// Stations of today that continue a long series of IPMA (scripts/build_history.py), and its first year
+export const LONG = { 1200522: ["522", 1865], 1200535: ["535", 1856], 1200554: ["554", 1966], 1200562: ["562", 1901], 1200568: ["568", 1883], 1200570: ["205", 1950], 1200571: ["571", 1950], 1200575: ["575", 1950] };
 const config = { archive: "", redraw() {} };
 const loaded = new Map(); // station: {t, data} or {t, loading}
 let official = null; // normals of IPMA
@@ -258,6 +260,7 @@ export function html(s, variable) {
     ${picture ? `<p class="readout muted" data-text="${esc(text)}">${text}</p>${legend(drawn, variable, "Habitual 1991-2020 (normal do IPMA)", period)}` : ""}
     ${entry.archiveError ? '<p class="muted">Não foi possível ler o arquivo das estações.</p>' : ""}
     ${picture ? `<details${open ? " open" : ""}><summary>Ver em tabela</summary>${table(drawn, variable, period)}</details>` : ""}
+    ${LONG[s.id] ? `<p><a href="episodios.html#historico=ipma-${LONG[s.id][0]}">Valores desde ${LONG[s.id][1]} (IPMA)</a></p>` : ""}
     <p class="muted">Só valores desta estação. ${ipma && variable === "temp" ? "A normal é o meio entre a mínima e a máxima, em geral um pouco acima da média das 24 h. " : ""}Dias em hora UTC. ${ipma ? `<a href="${esc(official.source)}">Normais do IPMA</a>. ` : ""}<a href="https://github.com/PedroMMGoncalves/pt-meteo-watch#time-series">Como se tapam as falhas</a></p></div>`;
 }
 
