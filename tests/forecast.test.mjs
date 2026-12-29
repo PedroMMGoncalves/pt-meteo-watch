@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 globalThis.window = { innerWidth: 1440 };
 globalThis.devicePixelRatio = 1;
-const { gridPoints, hourIndex, LAYERS, mapTime, parseGrid, pressureTime, rainUrl, sample, steps } = await import("../site/js/forecast.js");
+const { centres, gridPoints, hourIndex, LAYERS, mapTime, parseGrid, parseTiff, pressureTime, rainUrl, sample, steps } = await import("../site/js/forecast.js");
 const { frameAt, frames, PRODUCTS } = await import("../site/js/satellite.js");
+const { analysisTime, COLD, covers, fits, frontAt, OCCLUDED, toChart, WARM } = await import("../site/js/fronts.js");
 const { nearCriteria } = await import("../site/js/measured.js");
 const { HOUR, fromLink, toLink } = await import("../site/js/model.js");
 
@@ -20,14 +21,56 @@ test("every region stays within the limits of the free service", () => {
   }
 });
 
-test("wind direction is where it blows from, and values are interpolated", () => {
-  const g = parseGrid(answer("m", (lat, lon) => ({ wind_speed_10m: [20, 20], wind_direction_10m: [270, 0], wind_gusts_10m: [lon, lat] })), "m", "wind");
-  assert.ok(Math.abs(sample(g, g.u[0], -17.2, 32.7) - 20) < 1e-4); // west wind moves east
-  assert.ok(Math.abs(sample(g, g.v[1], -17.2, 32.7) + 20) < 1e-4); // north wind moves south
+test("values are interpolated between points, and only inside the forecast", () => {
+  const g = parseGrid(answer("m", (lat, lon) => ({ wind_gusts_10m: [lon, lat] })), "m", "gusts");
   assert.ok(Math.abs(sample(g, g.gusts[0], -17.2, 32.7) + 17.2) < 1e-4);
   assert.ok(Math.abs(sample(g, g.gusts[1], -17.2, 32.7) - 32.7) < 1e-4);
-  assert.ok(Number.isNaN(sample(g, g.u[0], 5, 32.7)));
+  assert.ok(Number.isNaN(sample(g, g.gusts[0], 5, 32.7)));
   assert.deepEqual([hourIndex(g, T + 20 * 60e3), hourIndex(g, T + 40 * 60e3), hourIndex(g, T + 3 * HOUR), hourIndex(g, T - HOUR)], [0, 1, -1, -1]);
+});
+
+/** Tiled GeoTIFF as sent by GeoServer: 3 x 2 cells of 1°, tiles of 2 x 2, two bands. */
+function tiff({ bits = 64 } = {}) {
+  const v = new DataView(new ArrayBuffer(1024)), tags = [[256, 3, [3]], [257, 3, [2]], [258, 3, [bits, bits]], [259, 3, [1]], [277, 3, [2]],
+    [322, 3, [2]], [323, 3, [2]], [324, 4, [512, 576]], [34264, 12, [1, 0, 0, -10, 0, -1, 0, 40, 0, 0, 0, 0, 0, 0, 0, 1]]];
+  v.setUint16(0, 0x4d4d); v.setUint16(2, 42); v.setUint32(4, 8); v.setUint16(8, tags.length);
+  let free = 200;
+  tags.forEach(([tag, type, list], i) => {
+    const p = 10 + i * 12, size = { 3: 2, 4: 4, 12: 8 }[type], set = { 3: "setUint16", 4: "setUint32", 12: "setFloat64" }[type];
+    v.setUint16(p, tag); v.setUint16(p + 2, type); v.setUint32(p + 4, list.length);
+    let at = p + 8;
+    if (list.length * size > 4) { v.setUint32(at, free); at = free; free += list.length * size; }
+    list.forEach((x, k) => v[set](at + k * size, x));
+  });
+  for (let y = 0; y < 2; y++) for (let x = 0; x < 3; x++) for (let c = 0; c < 2; c++) {
+    v.setFloat64([512, 576][Math.floor(x / 2)] + ((y * 2 + (x % 2)) * 2 + c) * 8, x === 2 && y === 1 ? 1e9 : (c ? -1 : 1) * (y * 10 + x));
+  }
+  return v.buffer;
+}
+test("DWD values: position, order of rows, tiles and missing values", () => {
+  const { bands: [u, w], xs, ys } = parseTiff(tiff());
+  assert.deepEqual([xs, ys], [[-9.5, -8.5, -7.5], [38.5, 39.5]]);
+  assert.deepEqual([...u], [10, 11, NaN, 0, 1, 2]); // south first
+  assert.equal(w[1], -11);
+  assert.throws(() => parseTiff(tiff({ bits: 32 })));
+});
+
+test("pressure centres: one high and one low, no letters on flat pressure", () => {
+  const xs = Array.from({ length: 60 }, (_, i) => -60 + i), ys = Array.from({ length: 40 }, (_, i) => 25 + i);
+  const bump = (lon, lat, x, y, a) => a * Math.exp(-((x - lon) ** 2 + (y - lat) ** 2) / 60);
+  const field = (a) => Float32Array.from(ys.flatMap((y) => xs.map((x) => 1015 + bump(-40, 50, x, y, -a) + bump(-20, 38, x, y, a))));
+  assert.deepEqual(centres({ xs, ys }, field(25)).map((c) => [c.high, c.lon, c.lat, c.value]), [[true, -20, 38, 1040], [false, -40, 50, 990]]);
+  assert.deepEqual(centres({ xs, ys }, field(1)), []);
+  assert.deepEqual(centres({ xs, ys }, field(0)), []);
+});
+
+test("fronts: colours, projection check and validity", () => {
+  assert.deepEqual([[0, 0, 255], [255, 0, 0], [238, 130, 238], [133, 146, 163], [200, 200, 200], [0, 0, 0]].map((c) => frontAt(...c)), [COLD, WARM, OCCLUDED, 0, 0, 0]);
+  const [x, y] = toChart(10, 90);
+  assert.ok(Math.abs(x - 2791.4) < 0.1 && Math.abs(y + 617.2) < 0.1); // the pole
+  assert.equal(fits(() => [133, 146, 163]), false); // no land where it should be
+  assert.equal(analysisTime(Date.parse("2026-12-28T10:40:04Z")), Date.parse("2026-12-28T06:00:00Z"));
+  assert.deepEqual([covers(T, T + 4 * HOUR, T + 4 * HOUR), covers(T, T + 6 * HOUR, T + 4 * HOUR), covers(T, T + 13 * HOUR, T + 13 * HOUR)], [true, false, false]);
 });
 
 test("waves have no value on land, and an incomplete answer is an error", () => {
@@ -71,7 +114,7 @@ test("stations close to a criterion: without a warning first, sensor errors left
 });
 
 test("a shared link keeps the forecast", () => {
-  const view = { main: "n", product: "ir", dots: "off", forecast: "gusts", isobars: true, t: null };
-  assert.deepEqual(fromLink(`#${toLink(view)}`, { ir: 1 }, T, LAYERS), { main: "n", product: "ir", dots: "off", forecast: "gusts", isobars: true });
+  const view = { main: "n", product: "ir", dots: "off", forecast: "gusts", isobars: true, fronts: true, t: null };
+  assert.deepEqual(fromLink(`#${toLink(view)}`, { ir: 1 }, T, LAYERS), { main: "n", product: "ir", dots: "off", forecast: "gusts", isobars: true, fronts: true });
   assert.deepEqual(fromLink("#previsao=constructor&isobaras=x", {}, T, LAYERS), {});
 });

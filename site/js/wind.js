@@ -1,6 +1,6 @@
 // Drawing of the forecast grids: colour field and moving particles.
 import { colorOf } from "./model.js";
-import { sample } from "./forecast.js";
+import { blend, locate, sample } from "./forecast.js";
 
 const merc = (lat) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
 const unmerc = (y) => (Math.atan(Math.exp(y)) * 360) / Math.PI - 90;
@@ -11,10 +11,11 @@ export function paintField(canvas, grid, values, scale, [[s, w], [n, e]]) {
   if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
   const rgb = new Map(scale.colors.map((c) => [c, [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16))]));
   const ctx = canvas.getContext("2d"), image = ctx.createImageData(W, H);
+  const columns = Array.from({ length: W }, (_, x) => locate(grid.xs, w + ((x + 0.5) / W) * (e - w)));
   for (let y = 0, k = 0; y < H; y++) {
-    const lat = unmerc(top - ((y + 0.5) / H) * (top - merc(s)));
+    const row = locate(grid.ys, unmerc(top - ((y + 0.5) / H) * (top - merc(s))));
     for (let x = 0; x < W; x++, k += 4) {
-      const v = sample(grid, values, w + ((x + 0.5) / W) * (e - w), lat);
+      const v = row && columns[x] ? blend(values, grid.xs.length, columns[x], row) : NaN;
       if (Number.isNaN(v)) continue;
       const [r, g, b] = rgb.get(colorOf(scale, v));
       image.data[k] = r; image.data[k + 1] = g; image.data[k + 2] = b; image.data[k + 3] = 255;

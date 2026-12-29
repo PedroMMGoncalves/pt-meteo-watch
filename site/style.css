@@ -49,6 +49,10 @@ aside{grid-area:side;padding:0 20px 0 18px;overflow:auto;height:0;min-height:100
 .future .sat{filter:brightness(.78) saturate(.75)}
 .field{opacity:.62}
 .rainmap{opacity:.8}
+.fronts{filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000)}
+.centre{display:flex;flex-direction:column;align-items:center;justify-content:center;font:600 22px/20px Barlow,sans-serif;text-shadow:0 0 3px #000,0 0 3px #000,0 0 2px #000;pointer-events:none}
+.centre small{font-size:12px;line-height:13px;color:#fff}
+.centre.high{color:#A9D4FF}.centre.low{color:#FFB9BE}
 .particles{position:absolute;inset:0;width:100%;height:100%;z-index:401;pointer-events:none}
 .leaflet-tooltip.name{padding:1px 7px;border:0;border-radius:4px;background:#0B1216E0;color:var(--text);font-weight:600;font-size:14px;box-shadow:none}
 .leaflet-tooltip.name::before{display:none}
@@ -67,9 +71,9 @@ aside{grid-area:side;padding:0 20px 0 18px;overflow:auto;height:0;min-height:100
 .whole #insets{display:none}
 .whole #region{left:12px}
 #controls{position:absolute;right:12px;top:12px;z-index:600;width:212px;display:grid;grid-template-columns:1fr 1fr;gap:6px}
-#controls select,#about{grid-column:1/-1}
+#controls select{grid-column:1/-1}
 #controls>*{height:40px;width:100%;padding:0 12px;border:0;border-radius:6px;background:var(--panel)}
-#controls button{color:var(--link)}
+#controls button{padding:0 9px;font-size:14px;color:var(--link)}
 #controls button[aria-pressed=true]{background:var(--sel);color:#fff;box-shadow:inset 0 0 0 1px #6E8088}
 #controls button:disabled{color:#8FA3AB;cursor:default}
 option{background:var(--bg)}
@@ -83,6 +87,8 @@ option{background:var(--bg)}
 .scalebox div span{width:25px;font-size:12px;color:var(--muted)}
 .scalebox div span::before{content:"";display:block;height:9px;margin-bottom:1px;background:var(--c)}
 
+.kinds span{display:inline-flex;align-items:center;gap:5px;margin-right:12px}
+.kinds span::before{content:"";width:16px;height:4px;border-radius:2px;background:var(--c)}
 .scalebox small{display:block;font-size:12px;color:var(--muted)}
 .scalebox button{min-height:24px}
 
@@ -196,7 +202,8 @@ footer p+p{margin-top:4px}
   #region button{flex:1 1 auto;height:44px;justify-content:center;padding:0 3px;gap:4px}
   .leaflet-control-zoom{display:none}
   #controls{position:static;width:auto;padding:8px 14px 0}
-  #controls>*,#controls select,#about{height:44px;grid-column:auto}
+  #controls>*,#controls select{height:44px;grid-column:auto}
+  #controls #about{grid-column:1/-1}
   #controls>*{background:var(--raised)}
   #info{position:static;width:auto;margin:8px 14px 0;max-height:none}
   #scales{position:static;max-width:none;align-items:stretch;margin:8px 14px 0}

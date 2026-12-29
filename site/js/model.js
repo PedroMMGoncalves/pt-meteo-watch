@@ -180,12 +180,13 @@ export function midnights(now) {
 // ------------------------------------------------------------------ shared link
 
 /** Text after "#" that reopens the page in the same state. */
-export function toLink({ main, product, dots, area, station, forecast, isobars, t }) {
+export function toLink({ main, product, dots, area, station, forecast, isobars, fronts, t }) {
   const q = new URLSearchParams({ regiao: main, imagem: product, estacoes: dots });
   if (area) q.set("area", area);
   if (station) q.set("estacao", station);
   if (forecast) q.set("previsao", forecast);
   if (isobars) q.set("isobaras", "1");
+  if (fronts) q.set("frentes", "1");
   if (t !== null) q.set("hora", new Date(t).toISOString().slice(0, 16) + "Z");
   return q.toString();
 }
@@ -202,6 +203,7 @@ export function fromLink(hash, products, now, layers = {}) {
   take("station", "estacao", (v) => /^\d{1,12}$/.test(v));
   take("forecast", "previsao", (v) => Object.hasOwn(layers, v));
   if (q.get("isobaras") === "1") out.isobars = true;
+  if (q.get("frentes") === "1") out.fronts = true;
   const t = Date.parse(q.get("hora") ?? "");
   if (!Number.isNaN(t)) {
     out.expired = t < now - PAST_H * HOUR || t > now + FUTURE_H * HOUR;

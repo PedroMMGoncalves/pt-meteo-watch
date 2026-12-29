@@ -1,28 +1,30 @@
-// Model forecast: DWD maps (rain, pressure) and Open-Meteo values (wind, gusts, waves).
+// Model forecast. DWD: maps of rain and pressure, values of mean wind and pressure.
+// Open-Meteo: values of gusts and waves.
 // The functions above "loading" are pure and tested in tests/.
 import { HOUR } from "./model.js";
-import { get, mapBox } from "./satellite.js";
+import { bounds, get, mapBox } from "./satellite.js";
 
 const DWD = "https://maps.dwd.de/geoserver/dwd/";
 export const MODEL = { eu: "ICON-EU", global: "ICON", waves: "ECMWF WAM" };
 const STEP = 3 * HOUR; // interval of the maps and of the animation
 
-/** kind "map" is an image made by DWD; kind "grid" is drawn here from values.
+/** kind "map" is an image made by DWD; kind "grid" is drawn here from values, which
+ *  come from DWD one time at a time, or from Open-Meteo for all hours at once.
  *  The yellow, orange and red of the warnings are used only where DWD paints the map. */
 export const LAYERS = {
   rain: { name: "Chuva em 3 h", unit: "mm", kind: "map", from: [0.1, 2, 5, 10, 15, 20, 25, 30, 40],
     colors: [null, "#C0C0C0", "#FEFEC0", "#FEFE5B", "#CFF200", "#A0D625", "#36C969", "#00D7D7", "#00A6DD", "#0000FE"] },
-  wind: { name: "Vento médio", unit: "km/h", kind: "grid", set: "wind", field: "speed", from: [10, 20, 35, 50, 65],
+  wind: { name: "Vento médio", unit: "km/h", kind: "grid", source: "dwd", set: "wind", field: "speed", from: [10, 20, 35, 50, 65],
     colors: ["#5E7078", "#BDEBDD", "#6FD3B5", "#22B08D", "#8A5CF0", "#E05AE0"] },
-  gusts: { name: "Rajadas", unit: "km/h", kind: "grid", set: "wind", field: "gusts", from: [20, 35, 50, 70, 90, 110],
+  gusts: { name: "Rajadas", unit: "km/h", kind: "grid", set: "gusts", field: "gusts", from: [20, 35, 50, 70, 90, 110],
     colors: ["#5E7078", "#BDEBDD", "#6FD3B5", "#22B08D", "#6C8CF5", "#8A5CF0", "#E05AE0"] },
   waves: { name: "Altura das ondas", short: "ondas", unit: "m", kind: "grid", set: "waves", field: "height", from: [1, 2, 3, 4, 5, 7],
     colors: ["#2F5F78", "#4C8DB5", "#6FC3F0", "#B5E6F2", "#F4F1F7", "#B98CF0", "#E05AE0"] },
 };
 
 const range = (a, b, step) => Array.from({ length: Math.round((b - a) / step) + 1 }, (_, i) => a + i * step);
-/** Points asked for in each region, at most about 300: the free service counts requests
- *  per minute. Over the mainland they are 0.5° apart, and wider over the sea. */
+/** Points asked for at Open-Meteo in each region. Every point counts for its limits (600 per
+ *  minute, 5000 per hour and address), so there are about 300 at most. Over the mainland they are 0.5° apart, and wider over the sea. */
 const GRID = {
   c: [[-18, -15, -13, -11.5, ...range(-10.5, -6, 0.5), -5, -3, -1, 2], [35, ...range(36, 43, 0.5), 44]],
   m: [range(-20.5, -13.5, 0.5), range(30.5, 35, 0.5)],
@@ -35,24 +37,41 @@ export function gridPoints(region) {
   return { xs, ys, points: ys.flatMap((y) => xs.map((x) => [y, x])) };
 }
 
-/** Turn the answer for a list of points into one array of values per hour.
- *  Wind is stored as components, because directions cannot be averaged. */
+/** Turn the answer for a list of points into one array of values per hour. */
 export function parseGrid(json, region, set) {
   const { xs, ys, points } = gridPoints(region);
   if (!Array.isArray(json) || json.length !== points.length) throw new Error("Previsão incompleta");
   const times = json[0].hourly.time.map((t) => Date.parse(`${t}Z`));
-  const table = (value) => times.map((_, h) => Float32Array.from(json, (p) => value(p.hourly, h) ?? NaN));
-  if (set === "waves") return { xs, ys, times, height: table((p, h) => p.wave_height[h]) };
-  const part = (f) => table((p, h) => {
-    const v = p.wind_speed_10m[h], d = p.wind_direction_10m[h];
-    return v === null || d === null ? NaN : -v * f((d * Math.PI) / 180);
-  });
-  return { xs, ys, times, u: part(Math.sin), v: part(Math.cos),
-    speed: table((p, h) => p.wind_speed_10m[h]), gusts: table((p, h) => p.wind_gusts_10m[h]) };
+  const name = set === "waves" ? "wave_height" : "wind_gusts_10m";
+  return { xs, ys, times, [LAYERS[set].field]: times.map((_, h) => Float32Array.from(json, (p) => p.hourly[name][h] ?? NaN)) };
+}
+
+/** Read the plain GeoTIFF of DWD's coverage service: 64-bit numbers in tiles, without
+ *  compression, on a regular grid. Rows are returned from south to north. */
+export function parseTiff(buffer) {
+  const view = new DataView(buffer), little = view.getUint16(0) === 0x4949, tags = {};
+  const types = { 3: [2, "getUint16"], 4: [4, "getUint32"], 12: [8, "getFloat64"] };
+  const dir = view.getUint32(4, little);
+  for (let i = 0; i < view.getUint16(dir, little); i++) {
+    const p = dir + 2 + i * 12, [size, read] = types[view.getUint16(p + 2, little)] ?? [], n = view.getUint32(p + 4, little);
+    if (!size) continue;
+    const at = n * size > 4 ? view.getUint32(p + 8, little) : p + 8;
+    tags[view.getUint16(p, little)] = Array.from({ length: n }, (_, k) => view[read](at + k * size, little));
+  }
+  const [W] = tags[256], [H] = tags[257], [tw] = tags[322] ?? [], [th] = tags[323] ?? [], n = tags[277]?.[0] ?? 1, geo = tags[34264];
+  if (tags[258].some((b) => b !== 64) || tags[259][0] !== 1 || !tw || !geo || (tags[284]?.[0] ?? 1) !== 1) throw new Error("Previsão com formato diferente");
+  const bands = Array.from({ length: n }, () => new Float32Array(W * H)), across = Math.ceil(W / tw);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) for (let c = 0; c < n; c++) {
+    const at = tags[324][Math.floor(y / th) * across + Math.floor(x / tw)] + (((y % th) * tw + (x % tw)) * n + c) * 8;
+    const v = view.getFloat64(at, little);
+    bands[c][(H - 1 - y) * W + x] = Math.abs(v) < 1e4 ? v : NaN;
+  }
+  // The transform gives the corner of the first cell; values belong to the centres.
+  return { bands, xs: Array.from({ length: W }, (_, i) => geo[3] + (i + 0.5) * geo[0]), ys: Array.from({ length: H }, (_, i) => geo[7] + (H - i - 0.5) * geo[5]) };
 }
 
 /** Position on an axis with unequal steps: [index, fraction], or null outside it. */
-function locate(axis, x) {
+export function locate(axis, x) {
   if (!(x >= axis[0] && x <= axis.at(-1))) return null;
   let i = 0;
   while (i < axis.length - 2 && x > axis[i + 1]) i++;
@@ -60,7 +79,7 @@ function locate(axis, x) {
 }
 /** Value between four points. Points without data (waves on land) are left out, and the
  *  result is NaN when they are most of the weight. */
-function blend(values, width, [i, fx], [j, fy]) {
+export function blend(values, width, [i, fx], [j, fy]) {
   let total = 0, weight = 0;
   for (const [k, w] of [[j * width + i, (1 - fx) * (1 - fy)], [j * width + i + 1, fx * (1 - fy)],
     [(j + 1) * width + i, (1 - fx) * fy], [(j + 1) * width + i + 1, fx * fy]]) {
@@ -71,6 +90,27 @@ function blend(values, width, [i, fx], [j, fy]) {
 export function sample(grid, values, lon, lat) {
   const x = locate(grid.xs, lon), y = locate(grid.ys, lat);
   return x && y ? blend(values, grid.xs.length, x, y) : NaN;
+}
+
+/** Highs and lows of one hour: points above (or below) everything around them, within
+ *  about 5° of latitude and 7° of longitude, and at least 2 hPa from the average of the
+ *  edge of that area. */
+export function centres({ xs, ys }, values) {
+  const W = xs.length, H = ys.length, out = [];
+  const a0 = Math.max(1, Math.round(7 / (xs[1] - xs[0]))), b0 = Math.max(1, Math.round(5 / (ys[1] - ys[0])));
+  for (let j = b0; j < H - b0; j++) for (let i = a0; i < W - a0; i++) {
+    const v = values[j * W + i];
+    let sum = 0, n = 0, above = true, below = true;
+    for (let b = -b0; b <= b0 && (above || below); b++) for (let a = -a0; a <= a0; a++) {
+      if (!a && !b) continue;
+      const w = values[(j + b) * W + i + a], first = b < 0 || (!b && a < 0); // of two equal points, the first counts
+      if (first ? !(v > w) : !(v >= w)) above = false;
+      if (first ? !(v < w) : !(v <= w)) below = false;
+      if (Math.abs(a) === a0 || Math.abs(b) === b0) { sum += w; n++; }
+    }
+    if ((above || below) && Math.abs(v - sum / n) >= 2) out.push({ high: above, lon: xs[i], lat: ys[j], value: Math.round(v) });
+  }
+  return out;
 }
 
 /** Hour of the grid closest to t, or -1 when t is outside the forecast. */
@@ -92,8 +132,8 @@ export function steps(now) {
 }
 
 const rainLayer = (region) => (region === "c" || region === "m" ? "Icon-eu_reg00625_fd_sl_TOTPREC03H" : "Icon_reg025_fd_sl_TOTPREC03H");
-const PRESSURE = "Icon_reg025_fd_sl_PMSL";
-export const modelOf = (key, region) => (key === "waves" ? MODEL.waves : key !== "pressure" && (region === "c" || region === "m") ? MODEL.eu : MODEL.global);
+const PRESSURE = "Icon_reg025_fd_sl_PMSL", WIND = "Icon_reg025_fd_sl_UV10M";
+export const modelOf = (key, region) => (key === "waves" ? MODEL.waves : key !== "pressure" && key !== "wind" && (region === "c" || region === "m") ? MODEL.eu : MODEL.global);
 
 function mapUrl(layer, region, time) {
   return `${DWD}ows?${new URLSearchParams({ service: "WMS", version: "1.3.0", request: "GetMap", layers: layer, styles: "",
@@ -104,33 +144,73 @@ export const pressureUrl = (region, t) => mapUrl(PRESSURE, region, pressureTime(
 
 // -------------------------------------------------------------------- loading
 
-const cache = new Map(); // one request per region and set of values, repeated after 1 h
+const cache = new Map(); // one request per key, repeated after 1 h
 function once(key, make) {
   const old = cache.get(key);
   if (old && Date.now() - old.at < HOUR) return old.promise;
   const entry = { at: Date.now(), promise: make() };
   cache.set(key, entry);
-  entry.promise.catch(() => { if (cache.get(key) === entry) cache.delete(key); });
+  entry.promise.then((value) => { entry.value = value; }, () => { if (cache.get(key) === entry) cache.delete(key); });
   return entry.promise;
 }
 
+/** Answer kept in the browser for up to 3 h, so that opening the page again does not count
+ *  for the limits of Open-Meteo. Works without storage too. */
+async function stored(key, url) {
+  let store = null;
+  try {
+    store = await caches.open("forecast-1");
+    const old = await store.match(`/${key}`);
+    if (old && Date.now() - old.headers.get("X-Time") < 3 * HOUR) return await old.json();
+  } catch { /* storage blocked */ }
+  const text = await (await get(url)).text(), json = JSON.parse(text);
+  try { await store?.put(`/${key}`, new Response(text, { headers: { "X-Time": String(Date.now()) } })); } catch { /* no space */ }
+  return json;
+}
+
+/** Gusts or waves from Open-Meteo, for every hour of the time axis. */
 export const loadGrid = (region, set) => once(`${region} ${set}`, async () => {
   const { points } = gridPoints(region);
   const hour = (t) => new Date(t).toISOString().slice(0, 13) + ":00";
   const query = new URLSearchParams({
     latitude: points.map((p) => p[0]).join(), longitude: points.map((p) => p[1]).join(),
-    start_hour: hour(Date.now() - 4 * HOUR), end_hour: hour(Date.now() + 74 * HOUR), cell_selection: "nearest",
+    start_hour: hour(Date.now() - 4 * HOUR), end_hour: hour(Date.now() + 77 * HOUR), cell_selection: "nearest",
     ...(set === "waves" ? { hourly: "wave_height", models: "ecmwf_wam025" }
-      : { hourly: "wind_speed_10m,wind_direction_10m,wind_gusts_10m", models: modelOf(set, region) === MODEL.eu ? "icon_seamless" : "icon_global" }),
+      : { hourly: "wind_gusts_10m", models: modelOf(set, region) === MODEL.eu ? "icon_seamless" : "icon_global" }),
   });
   const host = set === "waves" ? "https://marine-api.open-meteo.com/v1/marine" : "https://api.open-meteo.com/v1/forecast";
-  return parseGrid(await (await get(`${host}?${query}`)).json(), region, set);
+  return parseGrid(await stored(`${region}-${set}`, `${host}?${query}`), region, set);
 });
+
+/** Extent and scale of the values asked for at DWD. Pressure centres are always looked for
+ *  in the whole Atlantic, with a margin, because the search needs what is around them. */
+function coverage(set, region) {
+  if (set === "centres") return { layer: PRESSURE, box: [[12, -78], [72, 38]], scale: 0.25 };
+  return { layer: WIND, box: bounds(region), scale: region === "n" || region === "p" ? 0.5 : 1 };
+}
+const fieldKey = (set, region, t) => `dwd ${set} ${set === "centres" ? "" : region} ${pressureTime(t)}`;
+/** Mean wind or pressure from DWD for the 3 h step closest to t. */
+export const loadField = (set, region, t) => once(fieldKey(set, region, t), async () => {
+  const { layer, box: [[s, w], [n, e]], scale } = coverage(set, region), time = pressureTime(t);
+  const url = `${DWD}wcs?service=WCS&version=2.0.1&request=GetCoverage&coverageId=dwd__${layer}&subset=Long(${w},${e})&subset=Lat(${s},${n})`
+    + `&subset=time(%22${new Date(time).toISOString()}%22)&format=image/tiff${scale < 1 ? `&scaleFactor=${scale}` : ""}`;
+  const { bands, xs, ys } = parseTiff(await (await get(url)).arrayBuffer());
+  if (set === "centres") return { t: time, xs, ys, list: centres({ xs, ys }, bands[0]) };
+  const [u, v] = bands.map((b) => b.map((x) => x * 3.6)); // m/s to km/h
+  return { t: time, xs, ys, u, v, speed: u.map((x, i) => Math.hypot(x, v[i])) };
+});
+/** The same, only if it has already arrived. */
+export const readyField = (set, region, t) => cache.get(fieldKey(set, region, t))?.value ?? null;
+export async function preloadFields(jobs) {
+  const queue = [...jobs];
+  await Promise.all([1, 2, 3, 4].map(async () => { for (let j; (j = queue.shift());) await loadField(...j).catch(console.error); }));
+}
 
 /** Start time of the model run behind a layer. */
 export const loadRun = (key, region) => once(`run ${key} ${modelOf(key, region)}`, async () => {
-  if (key === "rain" || key === "pressure") {
-    const xml = await (await get(`${DWD}${key === "rain" ? rainLayer(region) : PRESSURE}/ows?service=WMS&version=1.3.0&request=GetCapabilities`)).text();
+  const layer = { rain: rainLayer(region), pressure: PRESSURE, wind: WIND }[key];
+  if (layer) {
+    const xml = await (await get(`${DWD}${layer}/ows?service=WMS&version=1.3.0&request=GetCapabilities`)).text();
     return Date.parse(xml.match(/name="REFERENCE_TIME" default="([^"]+)"/)[1]);
   }
   const name = { [MODEL.eu]: "dwd_icon_eu", [MODEL.global]: "dwd_icon", [MODEL.waves]: "ecmwf_wam025" }[modelOf(key, region)];

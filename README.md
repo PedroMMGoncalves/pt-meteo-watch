@@ -63,12 +63,18 @@ comes from `data/warnings`.
   previous 3 h, the page says so and shows the current warnings.
 - Satellite: EUMETSAT EUMETView. High clouds appear displaced from their true
   position, and the resolution over Portugal is lower than nominal.
-- Forecast: model output, not reviewed by a forecaster and not from IPMA. Rain in 3 h
-  (ICON-EU; ICON global for the Azores and wide views) and sea level pressure (ICON) are
-  WMS maps from Deutscher Wetterdienst. Mean wind, gusts (ICON) and significant wave
-  height (ECMWF WAM) are values from Open-Meteo at up to about 300 points per region,
-  interpolated in the browser. Points are 0.5° apart over the mainland and Madeira and
-  wider elsewhere, so local extremes are smoothed.
+- Forecast: model output, not reviewed by a forecaster and not from IPMA.
+  - From Deutscher Wetterdienst: rain in 3 h (ICON-EU; ICON global for the Azores and wide
+    views) and sea level pressure as maps (WMS); mean wind and pressure as values on a
+    0.25° grid (WCS), read in 3 h steps. Highs (A) and lows (B) are found in the browser
+    from the pressure values, so small centres can be missing.
+  - From Open-Meteo: gusts (ICON) and significant wave height (ECMWF WAM) at up to about
+    300 points per region, 0.5° apart over the mainland and Madeira and wider elsewhere.
+    Each point counts for its limit of 5000 per hour and address, so answers are kept in
+    the browser for 3 h.
+- Fronts: drawn by DWD forecasters every 6 h and published only as an image. The page
+  separates them by colour and moves them to the map projection. It refuses the chart if
+  its size, colours or the position of land and sea change. There are no forecast fronts.
 - Wind particles follow the mean wind at 10 m. They stop on request, and start still when
   the system asks for reduced motion.
 - Stations close to a criterion: rain in 1 h and 6 h, and mean wind in the Azores, from

@@ -54,11 +54,13 @@
         <option value="wind">Estações: vento</option>
       </select>
       <button type="button" id="isobars" aria-pressed="false">Isóbaras</button>
+      <button type="button" id="fronts" aria-pressed="false">Frentes</button>
       <button type="button" id="play" aria-pressed="false">Animar 3 h</button>
       <button type="button" id="about" aria-expanded="false" aria-controls="info">Sobre o mapa</button>
     </div>
     <div id="info" hidden></div>
     <div id="scales">
+      <div id="frontscale" class="scalebox" hidden></div>
       <div id="fscale" class="scalebox" hidden></div>
       <div id="scale" class="scalebox" hidden></div>
     </div>
@@ -106,7 +108,7 @@
   <a class="logo" href="https://www.ipma.pt/"><img src="img/ipma.svg" alt="IPMA" width="116" height="26"></a>
   <div>
     <p><strong>Página independente e não oficial.</strong> Não a use para decisões de segurança. Em emergência, siga a Proteção Civil e ligue 112.</p>
-    <p>Avisos e observações: Instituto Português do Mar e da Atmosfera (IPMA). Imagens: <span lang="en">Contains modified EUMETSAT Meteosat data and Copernicus Sentinel data <span id="year">2026</span></span>. Previsão, que não é do IPMA: chuva e pressão do <a href="https://www.dwd.de/">Deutscher Wetterdienst</a>; vento, rajadas e ondas <a href="https://open-meteo.com/" lang="en">Weather data by Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.pt">CC BY 4.0</a>), interpolados nesta página. Limites: CAOP 2025, Direção-Geral do Território; na Madeira, a divisão entre costas e montanhas é aproximada.</p>
+    <p>Avisos e observações: Instituto Português do Mar e da Atmosfera (IPMA). Imagens: <span lang="en">Contains modified EUMETSAT Meteosat data and Copernicus Sentinel data <span id="year">2026</span></span>. Previsão, que não é do IPMA: chuva, vento médio, pressão e frentes do <a href="https://www.dwd.de/">Deutscher Wetterdienst</a> (as frentes foram extraídas da carta e redesenhadas); rajadas e ondas <a href="https://open-meteo.com/" lang="en">Weather data by Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.pt">CC BY 4.0</a>), interpolados nesta página. Limites: CAOP 2025, Direção-Geral do Território; na Madeira, a divisão entre costas e montanhas é aproximada.</p>
     <p>As observações não têm controlo de qualidade documentado. O vento das estações é a média horária, sem rajadas. <a href="https://github.com/PedroMMGoncalves/pt-meteo-watch">Código e arquivo de dados</a></p>
   </div>
 </footer>
