@@ -278,7 +278,7 @@ function drawMapNow(warnings) {
   const active = on.length, count = (level) => on.filter((s) => s.level === level).length;
   const key = ["red", "orange", "yellow"].filter(count).map((l) => `<span class="key"><i class="dot ${l}"></i>Aviso ${m.LEVEL_NAME[l]}: ${count(l)} ${count(l) === 1 ? "área" : "áreas"}</span>`).join("");
   const next = warnings && m.nextStart(warnings, t);
-  const html = `<strong>${live ? "Agora" : m.fullClock(t)}</strong>${live ? "" : '<button type="button" data-goto="now">Voltar a agora</button>'}${key || `<span>${warnings ? "nenhum aviso em vigor" : state.warningsError ? "avisos indisponíveis" : "a ler os avisos…"}</span>`}`
+  const html = `<strong>${live ? "Agora" : m.fullClock(t)}</strong>${live ? "" : '<button type="button" data-goto="now">Voltar a agora</button>'}${key || `<span>${warnings ? "sem avisos" : state.warningsError ? "avisos indisponíveis" : "a ler os avisos…"}</span>`}`
     + (next ? `<button type="button" data-goto="${next}">${active || !live ? "Aviso seguinte" : "Próximo aviso"}: ${m.dayClock(next)}</button>` : "");
   if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }
 }
@@ -331,9 +331,10 @@ function drawHeadline() {
     const record = archived();
     const note = !isPast() ? "" : record ? `Avisos registados às ${m.clock(record.checked)}`
       : "Sem registo do arquivo para esta hora: os avisos são os atuais";
-    const h = m.headline(warnings, t), later = [...m.byArea(warnings).values()].filter((list) => m.summary(list, t).state === "future").flat();
+    const h = m.headline(warnings, t, state.t === null), later = [...m.byArea(warnings).values()].filter((list) => m.summary(list, t).state === "future").flat().filter((w) => w.start > t);
+    const kinds = [...new Set(later.sort((a, b) => a.start - b.start).map((w) => m.typeName(w.type)))], what = kinds.length > 2 ? "Avisos" : kinds.join(" e ");
     $("title").textContent = h.title;
-    $("when").textContent = [`${state.t === null ? "Agora, " : ""}${m.fullClock(t)}`, h.later && `${h.later.replace(" mais tarde", "")} a partir de ${m.plainClock(m.nextStart(later, t), now())}`, note].filter(Boolean).join(". ");
+    $("when").textContent = [`${state.t === null ? "Agora, " : ""}${m.fullClock(t)}`, h.later && `${what} em ${h.later}, a partir de ${m.plainClock(m.nextStart(later, t), now())}`, note].filter(Boolean).join(". ");
   }
   const worst = warnings && m.summary(warnings, t);
   $("status").className = !warnings ? "" : worst.state === "on" ? worst.level : "green";
@@ -538,7 +539,7 @@ function drawDots() {
   drawSpain(field, scale);
   if (!scale) { setLegend("scale", ""); return; }
   const hour = commonHour(hours), focus = document.activeElement?.id === "spain";
-  setLegend("scale", `${scale.name}, ${scale.unit}`, `${ramp(scale.colors.map((c, i) => [c, i ? fmt(scale.from[i - 1]) : `&lt;${fmt(scale.from[0])}`]))}<small>${future ? "As estações só têm valores até agora" : `Estações, ${hour ? m.dayClock(hour) : "sem observações nessa hora"}`}</small>${spainLegend(field)}`);
+  setLegend("scale", `${scale.name}, ${scale.unit}`, `${ramp(scale.colors.map((c, i) => [c, i ? fmt(scale.from[i - 1]) : `&lt;${fmt(scale.from[0])}`]))}<small>${future ? "Ainda não há medições para esta hora" : hour ? `Medido nas estações ${m.at(hour, now())}` : "Sem medições nessa hora"}</small>${spainLegend(field)}`);
   if (focus) $("spain")?.focus();
 }
 
@@ -592,7 +593,7 @@ function drawArchived(field, scale) {
   else if (gust) {
     const hour = commonHour(hours);
     parts.push('<small class="pt open">Sem rajada comunicada (não é zero)</small>', '<small class="pt none">Sem comunicado recente</small>',
-      `<small>${future ? "Os aeródromos só têm valores até agora" : hour ? `Aeródromos, ${m.dayClock(hour)}. ${given ? `${given} de ${hours.length} com rajada comunicada, a mais alta em ${best.name}: ${fmt(best.v, 0)} km/h` : `Nenhum dos ${hours.length} comunicou rajadas`}` : "Sem comunicados nessa hora"}</small>`);
+      `<small>${future ? "Ainda não há medições para esta hora" : hour ? `Comunicado pelos aeródromos ${m.at(hour, now())}. ${given ? `${given} de ${hours.length} com rajada comunicada, a mais alta em ${best.name}: ${fmt(best.v, 0)} km/h` : `Nenhum dos ${hours.length} comunicou rajadas`}` : "Sem comunicados nessa hora"}</small>`);
   } else {
     const c = rs.coverage(state.sums, field);
     parts.push(`<small>${c.whole ? `De ${m.fullClock(c.since)} a ${m.fullClock(c.end)}` : `<strong>O arquivo só cobre ${fmt(c.days)} de ${rs.DAYS[field]} dias</strong>, de ${m.fullClock(c.since)} a ${m.fullClock(c.end)}`}</small>`,
@@ -821,7 +822,7 @@ function drawFronts(loaded = false) {
     main.layers.fronts = { key, overlay: overlay.addTo(main.map) };
   }
   const text = !chart ? (state.frontCharts ? "Sem carta para esta hora" : state.frontError ? "Cartas indisponíveis, nova tentativa em breve" : "A carregar as cartas…")
-    : `${chart.hours ? "Carta prevista para" : "Análise de"} ${m.dayClock(valid)}${moved ? `. Posição às ${m.clock(t)} estimada com o vento do modelo` : still ? "" : loaded ? ", sem ajuste à hora do mapa" : ". A ajustar à hora do mapa…"}`;
+    : `${moved ? `Posição estimada para as ${m.clock(t)}, a partir da carta ${chart.hours ? "prevista para" : "de"} ${m.dayClock(valid)}` : `${chart.hours ? "Previsto para" : "Carta de"} ${m.dayClock(valid)}`}${moved || still ? "" : loaded ? ", sem ajuste à hora do mapa" : ". A ajustar à hora do mapa…"}`;
   setNote("fronts", state.fronts && !state.frontCharts ? text : "", !state.frontError);
   setLegend("frontscale", state.fronts ? "Frentes" : "", `${chart ? `<p class="kinds">${Object.values(fr.FRONTS).map(([name, c]) => `<span style="--c:${c}">${name}</span>`).join("")}</p>` : ""}<small>${text}</small>${
     !chart ? "" : `<small>${chart.hours ? 'Com base na carta da <a href="https://ocean.weather.gov/Atl_tab.php">NOAA, Ocean Prediction Center</a>' : 'Com base na carta do <a href="https://www.dwd.de/">Deutscher Wetterdienst</a>'}</small>`}`);
@@ -998,11 +999,11 @@ function drawForecastScale() {
   setNote("forecast", status, !failed);
   // Values of DWD know their run; for the others it is asked for apart.
   const start = !layer ? fc.pressureAt(t)?.run : layer.source === "dwd" ? fc.fieldAt(layer.set, state.main, t)?.run : state.forecastRun?.key === key && state.forecastRun.t;
-  const run = layer?.kind === "grid" && layer.source !== "dwd" ? (state.grid?.readAt ? `, lido às ${m.clock(state.grid.readAt)}` : "") : start ? `, cálculo de ${m.dayClock(start)}` : "";
+  const run = layer?.kind === "grid" && layer.source !== "dwd" ? (state.grid?.readAt ? `, lido às ${m.clock(state.grid.readAt)}` : "") : start ? ` calculado ${m.at(start, now())}` : "";
   const source = !layer || rain || layer.source === "dwd" ? '<a href="https://www.dwd.de/">Fonte: Deutscher Wetterdienst</a>' : '<a href="https://open-meteo.com/" lang="en">Weather data by Open-Meteo.com</a>';
   const colors = layer ? ramp(layer.colors.flatMap((c, i) => (c ? [[c, i ? fmt(layer.from[i - 1]) : `&lt;${fmt(layer.from[0])}`]] : []))) : "";
   const focus = document.activeElement?.id === "particles";
-  setLegend("fscale", `Previsão: ${layer ? `${layer.name.toLowerCase()}, ${layer.unit}` : "pressão, hPa"}`, `${colors}
+  setLegend("fscale", `Previsto: ${layer ? `${layer.name.toLowerCase()}, ${layer.unit}` : "pressão, hPa"}`, `${colors}
     <small>${rain && radarInstead(slots[0]) ? "Até agora o mapa mostra o radar. A previsão aparece nas horas seguintes" : status || time}</small><small>Modelo ${fc.modelOf(key, state.main)}${run}. Não é do IPMA</small><small>${source}</small>${
     layer?.unit === "km/h" ? `<button type="button" class="link" id="particles">${state.particles ? "Parar partículas" : "Mover partículas"}</button>` : ""}`);
   if (focus) $("particles")?.focus();

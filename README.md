@@ -1,7 +1,9 @@
-# pt-meteo-watch
+<img src="site/img/icon.svg" alt="" width="72">
 
-Weather warnings, station observations and satellite imagery for mainland
-Portugal, Madeira and the Azores.
+# Avisado e Medido (pt-meteo-watch)
+
+What was warned and what was measured, side by side: weather warnings, station
+observations and satellite imagery for mainland Portugal, Madeira and the Azores.
 
 **Status:** data archive and map dashboard with satellite imagery and model forecast.
 
@@ -426,6 +428,16 @@ python -m unittest discover -s tests
 node --test tests/*.test.mjs
 python -m http.server -d site   # dashboard at http://localhost:8000
 ```
+
+## Visual and writing rules
+
+- Symbol: the bar is the warning criterion and the curve is the measurement that goes over it.
+  `site/img/mark.svg` for dark backgrounds, `site/img/icon.svg` for the rest.
+- The shape tells where a value comes from: solid line and full dot, measured; dashed line,
+  model; hollow dot, estimated; coloured band, warned by IPMA. Yellow, orange and red are only
+  for IPMA warnings.
+- Four fixed words in the page: avisado, medido, previsto, estimado.
+- First what happens, then when, then the source. Missing data are named, never shown as calm weather.
 
 ## Sources and licence
 

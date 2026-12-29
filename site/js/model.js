@@ -124,7 +124,10 @@ export function period(a, b) {
 }
 
 const plural = (n) => `${n} ${n === 1 ? "área" : "áreas"}`;
-export function headline(warnings, t) {
+/** Time in a sentence: the day only when it is not today. */
+export const at = (t, now) => `${local(t).date === local(now).date ? "" : `${local(t).week} `}às ${local(t).time}`;
+/** `live` is false when the map shows another time. */
+export function headline(warnings, t, live = true) {
   const count = { red: 0, orange: 0, yellow: 0 };
   let later = 0;
   for (const list of byArea(warnings).values()) {
@@ -134,10 +137,10 @@ export function headline(warnings, t) {
   }
   const parts = Object.entries(count).filter(([, n]) => n)
     .map(([l, n], i) => `${LEVEL_NAME[l]} em ${i ? n : plural(n)}`);
-  const title = parts.length ? parts.join(", ") : later ? "Sem avisos em vigor" : "Sem avisos em vigor nem previstos";
+  const title = parts.length ? parts.join(", ") : `Sem avisos ${live ? "agora" : "nessa hora"}${later ? "" : " nem previstos"}`;
   return {
     title: title.charAt(0).toUpperCase() + title.slice(1),
-    later: later ? `${plural(later)} com aviso mais tarde` : "",
+    later: later ? plural(later) : "",
     calm: !parts.length && !later,
   };
 }

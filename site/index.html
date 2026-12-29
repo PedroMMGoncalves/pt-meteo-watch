@@ -3,10 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Avisos, satélite e previsão, Portugal</title>
-<meta name="description" content="Avisos meteorológicos do IPMA, imagens de satélite, previsão e observações das estações em Portugal continental, Madeira e Açores. Página não oficial.">
+<title>Avisado e Medido: avisos do IPMA e o que se mediu</title>
+<meta name="description" content="Avisos do IPMA lado a lado com o que se mediu em Portugal continental, Madeira e Açores, com satélite, radar e previsão. Página não oficial.">
+<meta property="og:title" content="Avisado e Medido">
+<meta property="og:description" content="Avisos do IPMA lado a lado com o que se mediu em Portugal continental, Madeira e Açores, com satélite, radar e previsão. Página não oficial.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_PT">
+<meta property="og:url" content="https://pedrommgoncalves.github.io/pt-meteo-watch/">
+<meta property="og:image" content="https://pedrommgoncalves.github.io/pt-meteo-watch/img/share.png">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0B1216">
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/touch.png">
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="style.css">
 <script type="module" src="js/app.js"></script>
@@ -14,8 +22,9 @@
 <body>
 <a class="skip" href="#h-warnings">Saltar para os avisos</a>
 <header>
-  <img class="mark" src="img/icon.svg" alt="" width="30" height="30">
-  <h1>Avisos, satélite e previsão</h1>
+  <img class="mark" src="img/mark.svg" alt="" width="34" height="33">
+  <h1>Avisado e Medido</h1>
+  <span class="about muted">Avisos do IPMA e o que se mediu</span>
   <span class="tag">Página não oficial</span>
   <span id="read" class="muted"></span>
   <button type="button" id="share">Partilhar<span> esta vista</span></button>

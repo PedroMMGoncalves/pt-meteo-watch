@@ -28,7 +28,12 @@ test("headline counts areas, not warnings", () => {
   const w = m.parseWarnings([raw("PTO", "orange", ...A), raw("PTO", "yellow", ...A, "Neve"),
     raw("AVR", "yellow", ...A), raw("GDA", "yellow", ...B)]);
   assert.equal(m.headline(w, T).title, "Laranja em 1 área, amarelo em 1");
-  assert.equal(m.headline(w, T).later, "1 área com aviso mais tarde");
+  assert.equal(m.headline(w, T).later, "1 área");
+  const later = m.parseWarnings([raw("GDA", "yellow", ...B)]);
+  assert.equal(m.headline(later, T).title, "Sem avisos agora");
+  assert.equal(m.headline(later, T, false).title, "Sem avisos nessa hora");
+  assert.equal(m.headline([], T).title, "Sem avisos agora nem previstos");
+  assert.deepEqual([m.at(T, T), m.at(T + 24 * m.HOUR, T)], ["às 13:00", "ter às 13:00"]);
   assert.equal(m.headline([], T).calm, true);
 });
 
