@@ -191,9 +191,19 @@ comes from `data/warnings`.
 - Radar: rain rate composite of EUMETNET OPERA (CC BY 4.0), every 15 min, about 13 min late,
   2 km (4 km in the wide views). The browser reads only the tiles over the region. It
   includes the radars of mainland Portugal and Spain, but not all contribute at all times,
-  and it does not reach Madeira or the Azores. The page names the mainland districts where
+  and it does not reach Madeira or the Azores (next point). The page names the mainland districts where
   any pixel has 0.1 mm/h or more; false echoes count too. Up to now the radar takes the place
   of the rain forecast on the map, when both are chosen.
+- Radar of the islands: images of rain rate that IPMA publishes for the Azores (radars of
+  Flores, Terceira and São Miguel) and Madeira (Porto Santo), every 5 min and about 5 min late,
+  with a reach of 300 km. The page may show them but not read their pixels, so it does not say
+  where it rains, and it finds the newest one by asking for the possible names (at most 12 for
+  each archipelago; an image is used up to 90 min old, or 30 min in the past). An SVG filter in
+  `site/js/islands.js` changes IPMA's colours to the classes of the other radar. The limits at 0.1,
+  0.5, 2, 10 and 30 mm/h are limits of IPMA's scale; the one at 5 is halfway between its 4 and
+  6. The page checks the filter on sample colours and draws nothing if the browser gets one wrong.
+  An image does not tell if one of the radars is missing, and its rain rate is not
+  computed like that of OPERA, so the two may differ.
 - Wind particles follow the mean wind at 10 m. They stop on request, and start still when
   the system asks for reduced motion.
 - Municipal forecast: rain and gusts (ICON) at the point that IPMA uses for its own

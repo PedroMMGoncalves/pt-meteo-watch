@@ -91,6 +91,7 @@ aside{grid-area:side;padding:0 1.25rem 0 1.125rem;overflow:auto;height:0;min-hei
 .field{opacity:.62}
 .rainmap{opacity:.8}
 .radar canvas,canvas.radar{opacity:.9}
+.islands{opacity:.9;image-rendering:pixelated}
 .floods{filter:url(#tint);opacity:.85}
 .frontmark svg{position:absolute;width:1.5rem;height:1.5rem;left:-.75rem;top:-.75rem;filter:drop-shadow(0 0 1px #0B1216)}
 .isobar span{position:absolute;transform:translate(-50%,-50%);padding:0 .25rem;border-radius:.1875rem;background:#0B1216D9;color:#fff;font:600 .75rem/1rem Barlow,sans-serif}
