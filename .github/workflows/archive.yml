@@ -56,6 +56,26 @@ jobs:
           done
           exit 1
 
+      # Pressure of the newest model run for the page, about 165 kB every 6 h. It is the only
+      # file of the branch "model", whose single commit is replaced each time: in main it would
+      # add about 240 MB to the history each year. This comes after the archive is saved,
+      # and neither a failure nor a slow source can hold the next run for more than 3 min.
+      - name: Pressure
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          file="$RUNNER_TEMP/pressure.gz"
+          git fetch -q --depth 1 origin model && git show FETCH_HEAD:pressure.gz > "$file" || rm -f "$file"
+          before=$(git hash-object "$file" 2>/dev/null || true)
+          python3 scripts/pressure.py "$file"
+          blob=$(git hash-object -w --no-filters "$file")
+          [ "$blob" = "$before" ] && exit 0
+          tree=$(printf '100644 blob %s\tpressure.gz\n' "$blob" | git mktree)
+          commit=$(git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit-tree "$tree" -m "Pressure of the newest ICON run, for the page")
+          git push -q --force origin "$commit:refs/heads/model"
+
   next:
     needs: archive
     if: ${{ !cancelled() }} # a failed download must not stop the archive
