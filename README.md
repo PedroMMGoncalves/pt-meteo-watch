@@ -7,7 +7,7 @@ Portugal, Madeira and the Azores.
 
 Website: <https://pedrommgoncalves.github.io/pt-meteo-watch/>
 
-> Independent project, not affiliated with IPMA, EUMETSAT, DWD, Open-Meteo or any civil
+> Independent project, not affiliated with IPMA, EUMETSAT, DWD, Open-Meteo, APA or any civil
 > protection authority. Do not use it for safety decisions. Official warnings:
 > <https://www.ipma.pt>.
 
@@ -77,6 +77,21 @@ comes from `data/warnings`.
   its size, colours or the position of land and sea change. There are no forecast fronts.
 - Wind particles follow the mean wind at 10 m. They stop on request, and start still when
   the system asks for reduced motion.
+- Municipal forecast: rain and gusts (ICON) at the point that IPMA uses for its own
+  municipal forecast, and waves and sea level (Météo-France models) at a point about 4 km
+  offshore for the 82 coastal municipalities, all from Open-Meteo. The page shows values,
+  the time of the peak and IPMA's warnings, and never derives a level of risk. Points and
+  outlines are built by `scripts/build_towns.py`.
+- Tides: high and low water are the extremes of the modelled hourly sea level, by parabolic
+  interpolation. At the Cascais tide gauge, over 32 h (28 and 29 December 2026), the times differed by at
+  most 7 min and the heights by 4 cm (RMS, mean offset removed). Other places were not
+  checked. Not for navigation.
+- Fire risk: IPMA's daily class for the 278 mainland municipalities. The colours are not
+  the official ones, which would be confused with the warnings.
+- Earthquakes: IPMA, last 7 days, and those felt by the population in the last 30 days.
+- Flood zones: areas flooded with a return period of 100 years, mapped by Agência
+  Portuguesa do Ambiente under the Floods Directive (mainland 2nd cycle, Madeira 1st cycle,
+  nothing for the Azores). Only selected critical zones are mapped. It is not a forecast.
 - Stations close to a criterion: rain in 1 h and 6 h, and mean wind in the Azores, from
   80 % of the yellow limit. An empty list does not mean that there is no hazard.
 - Libraries stored in `site/vendor`: Leaflet 1.9.4 (BSD-2) and Barlow (OFL).
@@ -112,7 +127,8 @@ python -m http.server -d site   # dashboard at http://localhost:8000
 
 Warnings and observations: Instituto Português do Mar e da Atmosfera (IPMA),
 <https://api.ipma.pt>, under IPMA's terms of use. Satellite: contains modified
-EUMETSAT Meteosat data and Copernicus Sentinel data. Forecast: Deutscher Wetterdienst
+EUMETSAT Meteosat data and Copernicus Sentinel data. Flood zones: Agência Portuguesa
+do Ambiente. Administrative limits: CAOP 2025, Direção-Geral do Território. Forecast: Deutscher Wetterdienst
 and [Open-Meteo.com](https://open-meteo.com/), CC BY 4.0. Open-Meteo's free service is
 for non-commercial use. The MIT licence covers the
 code only, not the data.

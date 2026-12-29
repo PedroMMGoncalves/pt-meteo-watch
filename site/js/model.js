@@ -31,6 +31,9 @@ const SHORT = {
 export const typeName = (t) => t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
 export const typeShort = (t) => SHORT[t.toLowerCase()] ?? typeName(t);
 
+export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+export const fmt = (v, digits = 1) => (v === null ? "–" : v.toLocaleString("pt-PT", { maximumFractionDigits: digits }));
+
 export const HOUR = 3600e3;
 /** IPMA publishes times without a zone; they are read as UTC. */
 export function utc(text) {
@@ -180,20 +183,22 @@ export function midnights(now) {
 // ------------------------------------------------------------------ shared link
 
 /** Text after "#" that reopens the page in the same state. */
-export function toLink({ main, product, dots, area, station, forecast, isobars, fronts, t }) {
+export function toLink({ main, product, dots, area, station, forecast, isobars, fronts, extra, town, t }) {
   const q = new URLSearchParams({ regiao: main, imagem: product, estacoes: dots });
   if (area) q.set("area", area);
   if (station) q.set("estacao", station);
   if (forecast) q.set("previsao", forecast);
   if (isobars) q.set("isobaras", "1");
   if (fronts) q.set("frentes", "1");
+  if (extra) q.set("camada", extra);
+  if (town) q.set("concelho", town);
   if (t !== null) q.set("hora", new Date(t).toISOString().slice(0, 16) + "Z");
   return q.toString();
 }
 
 /** Read a link. Unknown values are ignored. A time that is no longer on the axis
  *  gives t = null and expired = true. */
-export function fromLink(hash, products, now, layers = {}) {
+export function fromLink(hash, products, now, layers = {}, extras = {}) {
   const q = new URLSearchParams(hash.replace(/^#/, "")), out = {};
   const take = (key, name, valid) => { const v = q.get(name); if (v !== null && valid(v)) out[key] = v; };
   take("main", "regiao", (v) => ["n", "p", "c", "a", "m"].includes(v));
@@ -202,6 +207,8 @@ export function fromLink(hash, products, now, layers = {}) {
   take("area", "area", (v) => Object.hasOwn(AREAS, v));
   take("station", "estacao", (v) => /^\d{1,12}$/.test(v));
   take("forecast", "previsao", (v) => Object.hasOwn(layers, v));
+  take("extra", "camada", (v) => Object.hasOwn(extras, v));
+  take("town", "concelho", (v) => /^\d{4}$/.test(v));
   if (q.get("isobaras") === "1") out.isobars = true;
   if (q.get("frentes") === "1") out.fronts = true;
   const t = Date.parse(q.get("hora") ?? "");
@@ -337,14 +344,14 @@ const inRing = ([x, y], ring) => {
   return inside;
 };
 /** Warning area of a point. Coastal stations can fall just outside the simplified
- *  outline, so the area with the nearest vertex is the fallback. */
-export function areaAt(point, features) {
+ *  outline, so the area with the nearest vertex is the fallback, unless `strict`. */
+export function areaAt(point, features, strict = false) {
   const polygons = (g) => (g.type === "Polygon" ? [g.coordinates] : g.coordinates);
   let best = null, dist = Infinity;
   for (const f of features) {
     for (const rings of polygons(f.geometry)) {
       if (inRing(point, rings[0]) && !rings.slice(1).some((r) => inRing(point, r))) return f.properties.code;
-      for (const [x, y] of rings[0]) {
+      if (!strict) for (const [x, y] of rings[0]) {
         const d = ((x - point[0]) * 0.78) ** 2 + (y - point[1]) ** 2;
         if (d < dist) [dist, best] = [d, f.properties.code];
       }

@@ -156,7 +156,7 @@ function once(key, make) {
 
 /** Answer kept in the browser for up to 3 h, so that opening the page again does not count
  *  for the limits of Open-Meteo. Works without storage too. */
-async function stored(key, url) {
+export async function stored(key, url) {
   let store = null;
   try {
     store = await caches.open("forecast-1");

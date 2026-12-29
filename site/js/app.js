@@ -5,6 +5,8 @@ import * as measured from "./measured.js";
 import { extremes, rainTotal } from "./extremes.js";
 import * as fc from "./forecast.js";
 import * as fr from "./fronts.js";
+import * as ex from "./extra.js";
+import * as tw from "./town.js";
 import { createParticles, paintField } from "./wind.js";
 
 const IPMA = "https://api.ipma.pt/open-data/";
@@ -17,8 +19,7 @@ const FIT = { n: [[24, -46], [59, 6]], p: [[32.3, -31.4], [42.3, -6.1]], c: [[36
 const COLOR = { green: "#7FB58F", yellow: "#F6D72E", orange: "#F28C1E", red: "#E5383B" };
 
 const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const fmt = (v, digits = 1) => (v === null ? "–" : v.toLocaleString("pt-PT", { maximumFractionDigits: digits }));
+const { esc, fmt } = m;
 const small = () => matchMedia("(max-width:700px)").matches;
 
 const state = {
@@ -32,6 +33,8 @@ const state = {
   areas: null, playing: false, zone: "", nearAll: false,
   forecast: "", isobars: false, autoIsobars: false, fieldError: false,
   fronts: false, autoFronts: false, frontChart: null, frontError: false, grid: null, forecastRun: null, forecastError: false,
+  extra: "", extraError: false, fire: null, municipalities: null, quakes: null,
+  towns: [], town: "", townData: null, townError: false,
   particles: !matchMedia("(prefers-reduced-motion:reduce)").matches,
 };
 const now = () => Date.now();
@@ -59,6 +62,8 @@ function createMaps() {
     });
     if (main) L.control.zoom({ position: "bottomleft", zoomInTitle: "Aproximar", zoomOutTitle: "Afastar" }).addTo(map);
     ["sat", "field", "isobars"].forEach((name, k) => { map.createPane(name).style.zIndex = 210 + k; });
+    map.createPane("fire").style.zIndex = 210; // created after the satellite, so it is above it
+    map.createPane("floods").style.zIndex = 213;
     const areas = L.geoJSON(state.areas, {
       onEachFeature: (f, layer) => layer.on("click", () => pickArea(i, f.properties.code)),
     });
@@ -66,6 +71,8 @@ function createMaps() {
     new ResizeObserver(() => { if (!el.clientWidth) return; map.invalidateSize({ animate: false }); fit(slots[i]); }).observe(el);
   });
   particles = createParticles(slots[0].map);
+  slots[0].map.on("moveend", () => { clearTimeout(floodTimer); floodTimer = setTimeout(drawFloods, 250); });
+  slots[0].map.on("mousemove click", (e) => { if (state.extra === "incendio") { state.fireAt = [e.latlng.lng, e.latlng.lat]; drawFireHere(); } });
   // At the widest zoom of a region, "−" goes on to the country and then to the Atlantic.
   slots[0].map.on("zoomend zoomlevelschange", () => {
     const out = $("map").querySelector(".leaflet-control-zoom-out");
@@ -176,7 +183,7 @@ function drawAreas() {
         opacity: sel || !none || calm ? 1 : 0.65,
         dashArray: s.state === "future" && !sel ? "5 4" : null,
         fillColor: on ? COLOR[s.level] : "#fff",
-        fillOpacity: on ? { yellow: 0.28, orange: 0.42, red: 0.62 }[s.level] : sel ? 0.14 : 0,
+        fillOpacity: state.extra === "incendio" && m.regionOf(code) === "c" ? 0 : on ? { yellow: 0.28, orange: 0.42, red: 0.62 }[s.level] : sel ? 0.14 : 0,
       });
       if (!none) layer.bringToFront();
       // Names stay visible for the selection and appear on hover for the rest.
@@ -223,7 +230,7 @@ function showRegion(r) {
   else if (r !== "n" && state.autoFronts) state.fronts = state.autoFronts = false;
   state.main = r;
   state.t = state.t !== null && state.t < now() ? null : state.t;
-  assignRegions(); drawImages(); drawDots(); drawExtremes(); render(); loadForecast(); loadFronts();
+  assignRegions(); drawImages(); drawDots(); drawExtremes(); render(); loadForecast(); loadFronts(); drawExtra();
 }
 
 function drawImageTime() {
@@ -243,7 +250,7 @@ function drawInfo() {
   const p = sat.PRODUCTS[state.product];
   $("info").innerHTML = `<p><strong>${p.name}</strong></p><p>${p.read}</p>
     <p class="muted">${p.source}. ${p.daily ? "Uma imagem por dia, só com luz do dia." : `Uma imagem a cada ${p.step} min, publicada com cerca de meia hora de atraso.`}</p>
-    ${p.daily ? "" : `<p class="muted">Portugal fica longe do centro da imagem: a resolução real é pior do que a nominal, sobretudo nos Açores, e as nuvens altas surgem deslocadas da posição real.</p>`}${forecastInfo()}`;
+    ${p.daily ? "" : `<p class="muted">Portugal fica longe do centro da imagem: a resolução real é pior do que a nominal, sobretudo nos Açores, e as nuvens altas surgem deslocadas da posição real.</p>`}${forecastInfo()}${EXTRA_INFO[state.extra] ?? ""}`;
 }
 
 // ------------------------------------------------------------------- warnings
@@ -651,6 +658,185 @@ async function loadForecast() {
   if (id === asked) drawForecast();
 }
 
+// -------------------------------------------------------------- other hazards
+
+const EXTRA_INFO = {
+  incendio: `<p><strong>Perigo de incêndio rural</strong></p><p>Classe do IPMA para cada concelho do continente, para o dia do momento escolhido na linha do tempo.</p>
+    <p class="muted">As cores são diferentes das oficiais para não se confundirem com as dos avisos. Os contornos dos distritos continuam a mostrar os avisos.</p>`,
+  sismos: `<p><strong>Sismos</strong></p><p>Registados pelo IPMA nos últimos 7 dias, mais os sentidos pela população nos últimos 30. O tamanho do círculo cresce com a magnitude.</p>
+    <p class="muted">Os dados mais recentes são automáticos e podem ser revistos. A linha do tempo não altera esta camada.</p>`,
+  inundacao: `<p><strong>Zonas inundáveis</strong></p><p>Áreas cartografadas pela APA para uma cheia com período de retorno de 100 anos, ou seja, com 1 % de probabilidade em cada ano.</p>
+    <p class="muted">Não é uma previsão nem mostra cheias em curso. Só foram cartografadas algumas zonas críticas: uma zona sem cor também pode inundar. No continente é o 2.º ciclo da Diretiva das Inundações, na Madeira o 1.º. Não há dados aqui para os Açores.</p>`,
+};
+let floodTimer = 0;
+const onMainland = (slot) => wide(slot.region) || slot.region === "c";
+
+async function loadExtra() {
+  const key = state.extra;
+  $("extra").value = key;
+  state.extraError = false;
+  drawExtra(); drawAreas(); drawInfo();
+  try {
+    if (key === "incendio") [state.fire, state.municipalities] = await Promise.all([ex.loadFire(), state.municipalities ?? ex.loadMunicipalities()]);
+    if (key === "sismos") state.quakes = await ex.loadQuakes();
+  } catch (e) { console.error(e); if (key === state.extra) state.extraError = true; }
+  if (key === state.extra) drawExtra();
+}
+
+function drawExtra() { drawFire(); drawQuakes(); drawFloods(); drawExtraScale(); }
+
+function drawFire() {
+  const day = state.extra === "incendio" && state.municipalities ? ex.fireAt(state.fire, cursor()) : null;
+  for (const slot of slots) {
+    if (!day || !onMainland(slot)) { slot.fire?.remove(); continue; }
+    slot.fire ??= L.geoJSON(state.municipalities, { interactive: false, pane: "fire" });
+    if (slot.fireDay !== day) {
+      slot.fireDay = day;
+      slot.fire.setStyle((f) => {
+        const color = ex.FIRE[day.values.get(f.properties.code) - 1]?.[1];
+        return { fillColor: color ?? "#0B1216", fillOpacity: color ? 0.9 : 0, color: "#0B1216", weight: 1, opacity: 0.9 };
+      });
+    }
+    slot.fire.addTo(slot.map);
+  }
+}
+/** Name and class of the municipality under the pointer. */
+function drawFireHere() {
+  const el = $("firehere"), day = ex.fireAt(state.fire, cursor());
+  if (!el || !day || !state.fireAt || !state.municipalities) return;
+  const code = m.areaAt(state.fireAt, state.municipalities.features, true), v = day.values.get(code);
+  el.textContent = v ? `${state.towns.find((t) => t.code === code)?.name ?? code}: ${ex.FIRE[v - 1][0].toLowerCase()}` : "Passe ou toque num concelho para ver a classe";
+}
+
+function drawQuakes() {
+  const list = state.extra === "sismos" && state.quakes ? ex.recentQuakes(state.quakes, now()) : [];
+  for (const slot of slots) {
+    slot.quakes ??= L.layerGroup().addTo(slot.map);
+    slot.quakes.clearLayers();
+    if (!slot.region) continue;
+    const extent = L.latLngBounds(sat.bounds(slot.region));
+    for (const q of list) {
+      if (!extent.contains([q.lat, q.lon])) continue;
+      L.circleMarker([q.lat, q.lon], { radius: ex.quakeRadius(q.mag) * (slot === slots[0] ? 1 : 0.7), color: "#FFC2EC", weight: 1.5, fillColor: "#FF8ADB", fillOpacity: q.felt ? 0.9 : 0.12, bubblingMouseEvents: true })
+        .bindTooltip(`${quakeText(q)}${q.depth === null ? "" : `<br>Profundidade: ${fmt(q.depth, 0)} km`}${q.felt ? `<br>Sentido${q.degree ? `, intensidade ${esc(q.degree)}` : ""}${q.place ? `, ${esc(q.place)}` : ""}` : ""}`).addTo(slot.quakes);
+    }
+  }
+}
+const quakeText = (q) => `<strong>${q.mag === null ? "Magnitude por determinar" : `Magnitude ${fmt(q.mag)}`}</strong>, ${m.local(q.t).date.slice(5).split("-").reverse().join("/")} às ${m.clock(q.t)}, ${esc(q.region ?? "")}`;
+
+/** The service draws a picture of what is on screen, so it is asked again when the map moves. */
+function drawFloods() {
+  const { map, el } = slots[0], on = state.extra === "inundacao", old = slots[0].floods ?? [];
+  const view = map.getBounds(), key = on && el.clientWidth ? view.toBBoxString() : "";
+  if (slots[0].floodKey === key) return;
+  slots[0].floodKey = key;
+  if (!key) { old.forEach((o) => o.remove()); slots[0].floods = []; return; }
+  const a = L.CRS.EPSG3857.project(view.getSouthWest()), b = L.CRS.EPSG3857.project(view.getNorthEast());
+  const size = map.getSize().multiplyBy(Math.min(2, devicePixelRatio || 1));
+  const wanted = ex.FLOODS.filter((f) => view.intersects(f.bounds)), token = {};
+  slots[0].floodToken = token;
+  state.floodsLeft = wanted.length;
+  state.extraError = false;
+  if (!wanted.length) old.forEach((o) => o.remove());
+  slots[0].floods = wanted.map((f) => {
+    const layer = L.imageOverlay(ex.floodUrl(f, [a.x, a.y, b.x, b.y], [size.x, size.y]), view, { className: "floods", alt: "", pane: "floods" });
+    const done = (failed) => { // the previous picture stays until the new one arrives
+      old.forEach((o) => o.remove());
+      if (slots[0].floodToken !== token) return;
+      state.floodsLeft--;
+      if (failed) { state.extraError = true; slots[0].floodKey = "failed"; } // asked again at the next refresh
+      drawExtraScale();
+    };
+    layer.on("load", () => done(false)).on("error", () => done(true));
+    return layer.addTo(map);
+  });
+  slots[0].floods.push(...old.filter((o) => map.hasLayer(o)));
+  drawExtraScale();
+}
+
+function drawExtraScale() {
+  const el = $("extrascale"), key = state.extra;
+  el.hidden = !key;
+  const failed = state.extraError ? "<small>Dados em falta, nova tentativa em breve</small>" : "";
+  let html = "";
+  if (key === "incendio") {
+    const day = ex.fireAt(state.fire, cursor()), l = m.local(cursor());
+    html = `<p><strong>Perigo de incêndio rural</strong>: ${l.week} ${l.day}</p>${failed || (!state.fire ? "<small>A carregar…</small>" : !day ? "<small>Sem previsão para este dia</small>"
+      : `<p class="kinds">${ex.FIRE.map(([name, c]) => `<span style="--c:${c}">${name}</span>`).join("")}</p><small id="firehere">Passe ou toque num concelho para ver a classe</small>`)}<small>Fonte: IPMA. Só continente, cores não oficiais</small>`;
+  } else if (key === "sismos") {
+    const extent = L.latLngBounds(sat.bounds(state.main)), list = ex.recentQuakes(state.quakes ?? [], now()).filter((q) => extent.contains([q.lat, q.lon]));
+    const week = list.filter((q) => now() - q.t < 168 * m.HOUR), top = week.at(-1), felt = list.filter((q) => q.felt).sort((a, b) => b.t - a.t)[0];
+    html = `<p><strong>Sismos</strong>: últimos 7 dias</p>${state.quakes ? `<small>${week.length} nesta vista${top?.mag != null ? `, o maior de magnitude ${fmt(top.mag)}` : ""}</small>
+      <small>Cheio: sentido pela população (30 dias)</small>${felt ? `<small>Último sentido: ${quakeText(felt).replace(/<[^>]+>/g, "")}</small>` : "<small>Nenhum sentido nesta vista em 30 dias</small>"}` : failed ? "" : "<small>A carregar…</small>"}${failed}<small>Fonte: IPMA</small>`;
+  } else if (key === "inundacao") {
+    html = `<p class="kinds"><span style="--c:#FF6FD8">Zonas inundáveis, cheia de 100 anos</span></p><small>${state.main === "a" ? "Sem dados para os Açores" : failed ? "" : state.floodsLeft > 0 ? "A carregar…" : "Aproxime o mapa para ver o detalhe"}</small>${failed}
+      <small>Não é uma previsão. Fonte: Agência Portuguesa do Ambiente</small>`;
+  }
+  if (el.dataset.html === html) return;
+  el.dataset.html = html;
+  el.innerHTML = html;
+  drawFireHere();
+}
+
+// ---------------------------------------------------------------- municipality
+
+const townNow = () => state.towns.find((t) => t.code === state.town);
+
+function setTown(code, save = true) {
+  state.town = code;
+  state.townData = null;
+  $("town").value = code;
+  if (save) try { localStorage.setItem("town", code); } catch { /* kept for this visit only */ }
+  loadTown();
+}
+async function loadTown() {
+  const town = townNow();
+  state.townError = false;
+  drawTown();
+  if (!town) return;
+  if (town.code < "31") ex.loadFire().then((days) => { state.fire = days; drawTown(); }).catch(console.error);
+  try {
+    const data = await tw.loadTown(town);
+    if (town.code !== state.town) return;
+    state.townData = data;
+  } catch (e) { console.error(e); if (town.code === state.town) state.townError = !state.townData; }
+  if (town.code === state.town) drawTown();
+}
+function drawTown() {
+  const el = $("townview"), town = townNow(), data = state.townData;
+  let html = "";
+  if (town && !data) html = `<p class="muted">${state.townError ? "Não foi possível ler a previsão. Nova tentativa em breve." : "A ler a previsão…"}</p>`;
+  else if (town) {
+    const days = [0, 1].map((d) => [["Hoje", "amanhã"][d], ex.fireAt(state.fire, now() + d * 24 * m.HOUR)?.values.get(town.code)]).filter(([, v]) => v);
+    html = tw.townHtml(town, data, tw.warningsOf(town, state.warnings), m.areaName, now())
+      .replace("<details>", `${days.length ? `<p><strong>Perigo de incêndio rural</strong> (IPMA)<br>${days.map(([n, v]) => `${n}: ${ex.FIRE[v - 1][0].toLowerCase()}`).join(", ")}</p>` : ""}<details>`);
+  }
+  if (el.dataset.html !== html) {
+    const open = el.querySelector("details")?.open;
+    el.dataset.html = html;
+    el.innerHTML = html;
+    if (open) el.querySelector("details").open = true;
+    const svg = el.querySelector("svg");
+    if (svg) {
+      svg.onpointermove = (e) => {
+        const box = svg.getBoundingClientRect();
+        markTown(tw.chartTime(((e.clientX - box.left) / box.width) * tw.CHART_W, tw.windowOf(state.townData.times, now())));
+      };
+      svg.onpointerleave = () => markTown(cursor());
+    }
+  }
+  markTown(cursor());
+}
+/** Line and values for one hour: under the pointer, or the time chosen for the page. */
+function markTown(t) {
+  const el = $("townview"), hair = el.querySelector(".hair"), data = state.townData;
+  if (!hair || !data) return;
+  const w = tw.windowOf(data.times, now()), at = Math.max(w.from, Math.round(t / m.HOUR) * m.HOUR), x = tw.chartX(at, w);
+  hair.setAttribute("x1", x); hair.setAttribute("x2", x);
+  hair.setAttribute("visibility", "visible");
+  el.querySelector(".readout").textContent = tw.readout(data, at);
+}
+
 async function openStation(id) {
   state.station = id;
   drawDots();
@@ -752,7 +938,7 @@ function render() {
   const f = document.activeElement, data = f?.dataset ?? {};
   const key = ["area", "group", "chart", "region", "station"].find((k) => data[k]);
   const value = key && data[key], scroll = $("rows").scrollTop;
-  drawHeadline(); drawZone(); drawAreas(); drawImageTime(); drawWarnings(); drawTimeline();
+  drawHeadline(); drawZone(); drawAreas(); drawImageTime(); drawWarnings(); drawTimeline(); drawTown();
   $("rows").scrollTop = scroll;
   if (key && !f.isConnected) document.querySelector(`[data-${key}="${CSS.escape(value)}"]`)?.focus({ preventScroll: true });
 }
@@ -762,6 +948,7 @@ function setTime(t) {
   drawImages();
   drawForecast();
   drawFronts();
+  drawFire(); drawExtraScale();
   drawDots();
   render();
 }
@@ -845,6 +1032,8 @@ async function refresh() {
   loadChanges();
   if (ahead()) loadForecast();
   if (state.fronts) loadFronts();
+  if (state.extra) loadExtra();
+  if (state.town && state.towns.length) loadTown();
   await Promise.all([loadWarnings(), loadStations()]);
   loadObservations(); // after the stations, which it needs
 }
@@ -860,7 +1049,7 @@ async function share() {
   const areas = selectedAreas();
   const url = `${location.origin}${location.pathname}#${m.toLink({ main: state.main, product: state.product, dots: $("dots").value,
     area: areas.length === 1 ? areas[0] : null, station: state.station,
-    forecast: state.forecast, isobars: state.isobars, fronts: state.fronts, t: state.playing ? null : state.t })}`;
+    forecast: state.forecast, isobars: state.isobars, fronts: state.fronts, extra: state.extra, town: state.town, t: state.playing ? null : state.t })}`;
   if (navigator.share && L.Browser.mobile) {
     try { await navigator.share({ title: document.title, url }); } catch { /* closed by the person */ }
     return;
@@ -871,7 +1060,7 @@ async function share() {
 
 /** A link says what to show; it never changes the saved "A minha zona". */
 function openLink() {
-  const link = m.fromLink(location.hash, sat.PRODUCTS, now(), fc.LAYERS);
+  const link = m.fromLink(location.hash, sat.PRODUCTS, now(), fc.LAYERS, ex.EXTRAS);
   if (!Object.keys(link).length) return;
   if (link.main) state.main = link.main;
   if (link.product) { state.product = link.product; $("layer").value = link.product; }
@@ -881,6 +1070,8 @@ function openLink() {
   if (link.forecast) state.forecast = link.forecast;
   if (link.isobars) state.isobars = true;
   if (link.fronts) state.fronts = true;
+  if (link.extra) state.extra = link.extra;
+  if (link.town) state.town = link.town;
   if (link.t) state.t = link.t;
   if (link.expired) notice("A hora desta ligação já não está disponível. A página mostra o momento atual.");
 }
@@ -889,6 +1080,10 @@ function listen() {
   $("layer").innerHTML = Object.entries(sat.PRODUCTS).map(([k, p]) => `<option value="${k}">${p.name}</option>`).join("");
   $("forecast").insertAdjacentHTML("beforeend", Object.entries(fc.LAYERS).map(([k, l]) => `<option value="${k}">Previsão: ${l.short ?? l.name.toLowerCase()}</option>`).join(""));
   $("forecast").onchange = (e) => { stop(); state.forecast = e.target.value; loadForecast(); };
+  $("extra").insertAdjacentHTML("beforeend", Object.entries(ex.EXTRAS).map(([k, name]) => `<option value="${k}">${name}</option>`).join(""));
+  $("extra").onchange = (e) => { state.extra = e.target.value; loadExtra(); };
+  try { state.town = localStorage.getItem("town") ?? ""; } catch { /* storage blocked */ }
+  $("town").onchange = (e) => setTown(e.target.value);
   $("isobars").onclick = () => { stop(); state.isobars = !state.isobars; state.autoIsobars = false; loadForecast(); };
   $("fronts").onclick = () => { state.fronts = !state.fronts; state.autoFronts = false; loadFronts(); drawInfo(); };
   $("layer").onchange = (e) => { stop(); if (isPast()) state.t = null; state.product = e.target.value; playLabel(); state.latest = null; state.imageError = false; drawInfo(); drawDots(); render(); loadImage(); };
@@ -940,3 +1135,8 @@ createMaps();
 particles.move(state.particles);
 render();
 refresh();
+try {
+  state.towns = await tw.loadTowns();
+  $("town").insertAdjacentHTML("beforeend", tw.townOptions(state.towns));
+  setTown(townNow() ? state.town : "", false);
+} catch (e) { console.error(e); $("townview").innerHTML = '<p class="muted">Não foi possível ler a lista de concelhos.</p>'; }

@@ -49,6 +49,7 @@ aside{grid-area:side;padding:0 20px 0 18px;overflow:auto;height:0;min-height:100
 .future .sat{filter:brightness(.78) saturate(.75)}
 .field{opacity:.62}
 .rainmap{opacity:.8}
+.floods{filter:url(#tint);opacity:.85}
 .fronts{filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000)}
 .centre{display:flex;flex-direction:column;align-items:center;justify-content:center;font:600 22px/20px Barlow,sans-serif;text-shadow:0 0 3px #000,0 0 3px #000,0 0 2px #000;pointer-events:none}
 .centre small{font-size:12px;line-height:13px;color:#fff}
@@ -87,6 +88,7 @@ option{background:var(--bg)}
 .scalebox div span{width:25px;font-size:12px;color:var(--muted)}
 .scalebox div span::before{content:"";display:block;height:9px;margin-bottom:1px;background:var(--c)}
 
+.kinds{line-height:1.5}
 .kinds span{display:inline-flex;align-items:center;gap:5px;margin-right:12px}
 .kinds span::before{content:"";width:16px;height:4px;border-radius:2px;background:var(--c)}
 .scalebox small{display:block;font-size:12px;color:var(--muted)}
@@ -130,6 +132,24 @@ tr.open>*{border-bottom:0}
 #near button{display:block;width:100%;padding:6px;border-bottom:1px solid var(--line);font-size:14px}
 #near button small{display:block;color:var(--muted);font-size:13px}
 #top3,#nearall{min-height:28px;font-size:14px}
+#town{width:100%;height:40px;margin:6px 0;padding:0 8px;border:1px solid #6E8088;border-radius:5px;background:var(--bg)}
+#townview p{margin-top:6px;font-size:14px}
+#townview .muted{font-size:13px}
+#townview svg{display:block;width:100%;max-width:560px;height:auto;margin-top:8px;touch-action:pan-y}
+#townview svg text{fill:var(--muted);font-size:12px}
+#townview svg .name{fill:var(--text);font-size:13px;font-weight:600}
+#townview svg .best{fill:var(--text);font-size:13px}
+#townview svg .ink{fill:#1A1200;font-weight:600}
+#townview svg .red .ink{fill:#fff}
+#townview .grid{stroke:#33444C}
+#townview .bar{fill:none;stroke:var(--c);stroke-dasharray:4 3}
+#townview .bar.on{fill:var(--c);stroke-dasharray:none}
+#townview .red .bar.on{fill:#C81E26}
+#townview .tide{fill:var(--text)}
+#townview .hair{stroke:#fff}
+#townview summary{min-height:28px;margin-top:4px;color:var(--link);cursor:pointer;font-size:14px}
+#townview table{max-width:560px}
+#townview td,#townview th{padding:4px 6px}
 #station{padding:10px 12px;border-radius:6px;background:var(--raised)}
 #station header{all:unset;display:flex;justify-content:space-between;gap:10px}
 #station dl{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0}
@@ -203,7 +223,6 @@ footer p+p{margin-top:4px}
   .leaflet-control-zoom{display:none}
   #controls{position:static;width:auto;padding:8px 14px 0}
   #controls>*,#controls select{height:44px;grid-column:auto}
-  #controls #about{grid-column:1/-1}
   #controls>*{background:var(--raised)}
   #info{position:static;width:auto;margin:8px 14px 0;max-height:none}
   #scales{position:static;max-width:none;align-items:stretch;margin:8px 14px 0}
