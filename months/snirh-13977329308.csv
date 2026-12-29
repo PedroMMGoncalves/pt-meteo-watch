@@ -1,0 +1,5 @@
+period,rain,days_rain,temp,tmin,tmax,days_temp,wind,days_wind,humidity,radiation,evaporation,et0
+2026-09,0,3,,,,4,,0,,,,
+2026-10,7.7,31,20.6,16,26.9,30,,0,,,,90
+2026-11,138,20,17.5,,,20,,0,,,,
+2026,145.7,54,,,,54,,0,,,,
