@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 globalThis.window = { innerWidth: 1440 };
 globalThis.devicePixelRatio = 1;
-const { classOf, frameAt, HEIGHT, levels, NONE, parseList, project } = await import("../site/js/radar.js");
+const { classOf, frameAt, HEIGHT, levels, NONE, parseList, project, rainIn } = await import("../site/js/radar.js");
 
 test("projection matches PROJ and the corner of the composite", () => {
   for (const [lon, lat, x, y] of [[-9.14, 38.72, 289558.9, 3686741.96], [20, 60, 2506362.87, 1502963.13], [-10.4345768386404, 31.7462153182675, 0, HEIGHT]]) {
@@ -39,4 +39,11 @@ test("the header gives the tiles of each level, and another format is refused", 
   };
   assert.deepEqual(levels(make()), [{ w: 1024, h: 512, tile: 512, bands: 2, offsets: [900, 950], sizes: [50, 60] }]);
   assert.throws(() => levels(make({ 259: 5 })));
+});
+
+test("rain is told by area, and places without radar are not dry", () => {
+  const classes = Int8Array.from([0, 0, 1, 3, 0, 2, NONE, NONE]);
+  const r = rainIn(classes, [["A", [0, 1]], ["B", [2, 3]], ["C", [4, 5]], ["D", [6, 7]]]);
+  assert.deepEqual(r, { wet: [{ code: "B", share: 1 }, { code: "C", share: 0.5 }], hidden: 0.25 });
+  assert.deepEqual(rainIn(classes, [["D", [6, 7]]]), { wet: [], hidden: 1 });
 });

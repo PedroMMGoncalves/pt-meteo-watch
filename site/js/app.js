@@ -34,7 +34,7 @@ const state = {
   warnings: null, readAt: null, warningsError: false,
   snapshots: [], runs: [], // from the archive
   stations: new Map(), stationsError: false, station: null, observations: null, series: new Map(), top3: false, observationsError: false, areaStations: new Map(), chart: "temp",
-  areas: null, playing: false, zone: "", nearAll: false,
+  areas: null, playing: false, playingAhead: false, notes: {}, zone: "", nearAll: false,
   forecast: "", isobars: false, autoIsobars: false, fieldError: false,
   fronts: false, autoFronts: false, frontCharts: null, frontError: false, pressureError: false, grid: null, forecastRun: null, forecastError: false,
   radar: false, radarFrames: null, radarError: false,
@@ -694,6 +694,7 @@ function drawFronts(loaded = false) {
   }
   const text = !chart ? (state.frontCharts ? "Sem carta para esta hora" : state.frontError ? "Cartas indisponíveis, nova tentativa em breve" : "A carregar as cartas…")
     : `${chart.hours ? "Carta prevista para" : "Análise de"} ${m.dayClock(valid)}${moved ? `. Posição às ${m.clock(t)} estimada com o vento do modelo` : still ? "" : loaded ? ", sem ajuste à hora do mapa" : ". A ajustar à hora do mapa…"}`;
+  setNote("fronts", state.fronts && !state.frontCharts ? text : "", !state.frontError);
   setLegend("frontscale", state.fronts ? "Frentes" : "", `${chart ? `<p class="kinds">${Object.values(fr.FRONTS).map(([name, c]) => `<span style="--c:${c}">${name}</span>`).join("")}</p>` : ""}<small>${text}</small>${
     !chart ? "" : `<small>${chart.hours ? 'Com base na carta da <a href="https://ocean.weather.gov/Atl_tab.php">NOAA, Ocean Prediction Center</a>' : 'Com base na carta do <a href="https://www.dwd.de/">Deutscher Wetterdienst</a>'}</small>`}`);
 }
@@ -737,36 +738,84 @@ function drawRadar() {
     canvas.setAttribute("aria-hidden", "true");
     rd.paint(canvas, classes, width, height);
     dropLayer(slot, "radar");
-    slot.layers.radar = { key, dry: !classes.some((c) => c > 0), overlay: L.svgOverlay(canvas, box, { className: "radar", pane: "field" }).addTo(slot.map) };
+    slot.layers.radar = { key, rain: rainText(classes, slot.region, box, width, height), overlay: L.svgOverlay(canvas, box, { className: "radar", pane: "field" }).addTo(slot.map) };
   }
   drawRadarScale();
 }
+/** Pixels of each district of the mainland in the radar image of a region. */
+const districts = new Map();
+function districtPixels(region, [[south, west], [north, east]], width, height) {
+  if (districts.has(region)) return districts.get(region);
+  const point = (lon, lat) => L.CRS.EPSG3857.project(L.latLng(lat, lon)), a = point(west, south), b = point(east, north);
+  const canvas = document.createElement("canvas");
+  Object.assign(canvas, { width, height });
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  const list = state.areas.features.filter((f) => m.regionOf(f.properties.code) === "c").map((f) => {
+    const { type, coordinates } = f.geometry, path = new Path2D(), xs = [], ys = [];
+    for (const ring of type === "Polygon" ? coordinates : coordinates.flat()) {
+      ring.forEach(([lon, lat], i) => {
+        const p = point(lon, lat), x = ((p.x - a.x) / (b.x - a.x)) * width, y = ((b.y - p.y) / (b.y - a.y)) * height;
+        xs.push(x); ys.push(y);
+        path[i ? "lineTo" : "moveTo"](x, y);
+      });
+      path.closePath();
+    }
+    ctx.clearRect(0, 0, width, height);
+    ctx.fill(path, "evenodd");
+    const [left, right] = [Math.min, Math.max].map((edge) => Math.floor(edge(...xs))), [top, bottom] = [Math.min, Math.max].map((edge) => Math.floor(edge(...ys)));
+    const w = right - left + 1, { data } = ctx.getImageData(left, top, w, bottom - top + 1), pixels = [];
+    for (let k = 3; k < data.length; k += 4) if (data[k] > 127) { const i = (k - 3) / 4; pixels.push((top + Math.floor(i / w)) * width + left + (i % w)); }
+    return [f.properties.code, pixels];
+  });
+  districts.set(region, list);
+  return list;
+}
+/** Answer to "is it raining, and where" for the mainland, which is what the radars cover. */
+function rainText(classes, ...image) {
+  const { wet, hidden } = rd.rainIn(classes, districtPixels(...image)), names = wet.map((x) => m.areaName(x.code));
+  if (hidden > 0.9) return "sem cobertura no continente";
+  return `${!wet.length ? "sem chuva detetada no continente" : wet.length > 5 ? `chuva detetada em ${wet.length} dos 18 distritos, com maior extensão em ${names.slice(0, 3).join(", ")}`
+    : `chuva detetada em ${names.join(", ")}`}${hidden > 0.1 ? ". Parte do continente sem cobertura" : ""}`;
+}
 function drawRadarScale() {
-  if (!state.radar) { setLegend("radarscale", ""); return; }
+  if (!state.radar) { setLegend("radarscale", ""); setNote("radar", ""); return; }
   const frame = radarFrame(), age = frame && Math.round((now() - frame.t) / 60e3), shownNow = slots[0].layers.radar;
   const text = cursor() > now() + 60e3 ? "O radar só mostra até agora" : !radarOn(slots[0]) ? "Sem radar aqui: o mosaico não chega às ilhas"
     : state.radarError ? "Radar em falta, nova tentativa em breve" : !state.radarFrames ? "A carregar o radar…" : !frame ? "Sem radar para esta hora"
-      : !shownNow ? "A carregar o radar…" : `Radar das ${m.clock(frame.t)}, há ${age < 120 ? `${age} min` : `${Math.round(age / 60)} h`}${shownNow.dry ? ". Sem chuva detetada nesta região" : ""}`;
+      : !shownNow ? "A carregar o radar…" : `Radar das ${m.clock(frame.t)}, há ${age < 120 ? `${age} min` : `${Math.round(age / 60)} h`}`;
+  setNote("radar", shownNow && frame && !state.radarError ? `Radar das ${m.clock(frame.t)}: ${shownNow.rain}` : cursor() > now() + 60e3 && state.forecast ? "" : text, text.endsWith("…"));
   setLegend("radarscale", "Radar: chuva, mm/h", `${ramp(rd.SCALE.colors.slice(1).map((c, i) => [c, fmt(rd.SCALE.from[i])]))}
     <small>${text}</small>${radarOn(slots[0]) ? "<small>Linha tracejada: limite da cobertura</small>" : ""}<small>Radares de Portugal, Espanha e vizinhos. <a href="https://www.eumetnet.eu/">Fonte: EUMETNET OPERA</a></small>`);
 }
 async function loadRadar() {
   $("radar").setAttribute("aria-pressed", String(state.radar));
-  if (!state.playing) playLabel();
   drawRadar();
+  drawForecast(); // the radar takes the place of the rain forecast, or gives it back
   if (!state.radar) return;
   try { state.radarFrames = await rd.list(now()); state.radarError = !rd.frameAt(state.radarFrames, now(), 90 * 60e3); }
   catch (e) { console.error(e); state.radarError = true; }
   drawRadar();
+  drawForecast();
+}
+
+/** What the layers are doing, on the map itself: the legends can be closed, and on a phone they
+ *  are below the map. The class "wait" shows only what takes longer than a moment. */
+function setNote(key, text, wait = false) {
+  state.notes[key] = text && { text, wait };
+  const list = state.playing ? [] : Object.values(state.notes).filter(Boolean), el = $("mapstate");
+  const html = list.map((n) => `<span class="${n.wait ? "wait" : ""}">${esc(n.text)}</span>`).join("");
+  if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }
+  el.hidden = !html;
 }
 
 function drawForecastScale() {
   const key = state.forecast || (state.isobars ? "pressure" : ""), layer = fc.LAYERS[state.forecast];
-  if (!key) { setLegend("fscale", ""); return; }
+  if (!key) { setLegend("fscale", ""); setNote("forecast", ""); return; }
   const t = cursor(), rain = key === "rain", end = fc.mapTime(t);
   const time = rain ? `${m.dayClock(end - 3 * m.HOUR)} às ${m.clock(end)}` : key === "pressure" ? m.dayClock(t) : layer.source === "dwd" ? m.dayClock(fc.pressureTime(t)) : layer.set === "gusts" ? `${m.dayClock(Math.ceil(t / m.HOUR) * m.HOUR - m.HOUR)} às ${m.clock(Math.ceil(t / m.HOUR) * m.HOUR)}` : m.dayClock(Math.round(t / m.HOUR) * m.HOUR);
   const failed = state.forecastError || (layer && state.fieldError) || (state.isobars && state.pressureError) || Object.values(slots[0].layers).some((x) => x.failed);
-  const status = failed ? "Previsão em falta, nova tentativa em breve" : (!layer ? !fc.pressureAt(t) : layer.source === "dwd" ? !fc.readyField(layer.set, state.main, t) : layer.kind === "grid" && !state.grid) ? "A carregar a previsão…" : "";
+  const status = failed ? "Previsão em falta, nova tentativa em breve" : (!layer ? !fc.pressureAt(t) : layer.source === "dwd" ? !fc.readyField(layer.set, state.main, t) : layer.kind === "grid" ? !state.grid : slots[0].layers.rain?.pending) ? "A carregar a previsão…" : "";
+  setNote("forecast", status, !failed);
   const run = layer?.kind === "grid" && layer.source !== "dwd" ? (state.grid?.readAt ? `, lido às ${m.clock(state.grid.readAt)}` : "") : state.forecastRun?.key === key ? `, cálculo de ${m.dayClock(state.forecastRun.t)}` : "";
   const source = !layer || rain || layer.source === "dwd" ? '<a href="https://www.dwd.de/">Fonte: Deutscher Wetterdienst</a>' : '<a href="https://open-meteo.com/" lang="en">Weather data by Open-Meteo.com</a>';
   const colors = layer ? ramp(layer.colors.flatMap((c, i) => (c ? [[c, i ? fmt(layer.from[i - 1]) : `&lt;${fmt(layer.from[0])}`]] : []))) : "";

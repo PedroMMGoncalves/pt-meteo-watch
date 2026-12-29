@@ -141,11 +141,18 @@ aside{grid-area:side;padding:0 1.25rem 0 1.125rem;overflow:auto;height:0;min-hei
 option{background:var(--bg)}
 #info{position:absolute;right:.75rem;top:calc(var(--bar) + .75rem);z-index:700;width:18.75rem;max-height:calc(100% - var(--bar) - 1.5rem);overflow:auto;padding:.875rem 1rem;border:1px solid var(--edge);border-radius:var(--r);background:#0C151CF7;box-shadow:0 8px 24px #000A;font-size:.875rem}
 #info p+p{margin-top:.5rem}
-#imagetime{position:absolute;right:.75rem;bottom:.75rem;z-index:500;padding:.3125rem .75rem;border:1px solid var(--edge);border-radius:1rem;background:var(--panel);font-size:.8125rem}
+#imagetime{position:absolute;right:.75rem;bottom:.75rem;z-index:500;max-width:13.25rem;padding:.3125rem .75rem;border:1px solid var(--edge);border-radius:1rem;background:var(--panel);font-size:.8125rem}
 /* Meaning of the colours at the chosen time, over the sea at the bottom left. */
 #mapnow{position:absolute;left:3.75rem;bottom:.75rem;z-index:500;display:flex;flex-wrap:wrap;align-items:center;gap:.125rem .75rem;max-width:15rem;padding:.5rem .75rem;border:1px solid var(--edge);border-radius:var(--r);background:var(--panel);font-size:.875rem;box-shadow:0 4px 14px #0006}
 #mapnow>span,#mapnow>button:last-child{flex-basis:100%}
 #mapnow button{text-align:left;min-height:1.5rem;color:var(--link);text-decoration:underline;text-underline-offset:2px}
+
+/* What the layers are doing, between the box of the warnings and the time of the image. */
+#mapstate{position:absolute;left:19.5rem;bottom:.75rem;z-index:500;max-width:min(26rem,100% - 33.75rem);padding:.3125rem .75rem;border:1px solid var(--edge);border-radius:var(--r);background:var(--panel);font-size:.875rem;box-shadow:0 4px 14px #0006}
+#mapstate span{display:block}
+#mapstate:not(:has(span:not(.wait))){animation:appear .2s .6s backwards}
+@keyframes appear{from{opacity:0}}
+#mapnow .key{display:flex;align-items:center;gap:.4375rem}
 
 /* One panel for all legends: it can be hidden, and each legend can be closed. */
 #legends{position:absolute;right:.75rem;bottom:3.25rem;z-index:500;width:17rem;max-height:calc(100% - var(--bar) - 4rem);display:flex;flex-direction:column;border:1px solid var(--edge);border-radius:var(--r);background:var(--panel);box-shadow:0 4px 14px #0006;overflow:hidden}

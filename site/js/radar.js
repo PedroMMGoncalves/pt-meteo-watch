@@ -117,6 +117,20 @@ async function read(frame, region, box, width, height) {
 /** Not a number means that the radar saw no rain; a large negative number, no radar. */
 export const classOf = (v) => (v < 0 ? NONE : Number.isNaN(v) ? 0 : SCALE.from.filter((f) => v >= f).length);
 
+/** Rain inside each area: share of its pixels with rain, largest first, and share of all the
+ *  pixels that no radar covers. `areas` has the pixels of each area: [[code, [pixel, ...]], ...]. */
+export function rainIn(classes, areas) {
+  let all = 0, none = 0;
+  const wet = [];
+  for (const [code, pixels] of areas) {
+    let rain = 0;
+    for (const k of pixels) { if (classes[k] > 0) rain++; else if (classes[k] === NONE) none++; }
+    all += pixels.length;
+    if (rain) wet.push({ code, share: rain / pixels.length });
+  }
+  return { wet: wet.sort((a, b) => b.share - a.share), hidden: all ? none / all : 1 };
+}
+
 /** Draw the rain, and a thin line where the coverage of the radars ends. */
 export function paint(canvas, classes, width, height) {
   canvas.width = width; canvas.height = height;

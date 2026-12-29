@@ -87,7 +87,8 @@ comes from `data/warnings`.
 - Radar: rain rate composite of EUMETNET OPERA (CC BY 4.0), every 15 min, about 13 min late,
   2 km (4 km in the wide views). The browser reads only the tiles over the region. It
   includes the radars of mainland Portugal and Spain, but not all contribute at all times,
-  and it does not reach Madeira or the Azores. Up to now the radar takes the place
+  and it does not reach Madeira or the Azores. The page names the mainland districts where
+  any pixel has 0.1 mm/h or more; false echoes count too. Up to now the radar takes the place
   of the rain forecast on the map, when both are chosen.
 - Wind particles follow the mean wind at 10 m. They stop on request, and start still when
   the system asks for reduced motion.
