@@ -138,7 +138,10 @@ aside{grid-area:side;padding:0 1.25rem 0 1.125rem;overflow:auto;height:0;min-hei
 .tool{height:3.375rem;min-width:0;padding:0 .625rem;border:1px solid var(--line);border-radius:var(--r);background:var(--raised);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.1875rem;font-size:.8125rem;line-height:1.125rem;white-space:nowrap}
 .tool:hover{border-color:#6E8088}
 .tool[aria-pressed=true],.tool[aria-expanded=true]{border-color:var(--accent);background:var(--sel);color:#fff}
-option{background:var(--bg)}
+/* The lists of Windows give a group its own white background */
+select{color-scheme:dark}
+option,optgroup{background:var(--bg);color:var(--text)}
+optgroup{color:var(--accent);font-weight:600}
 #info{position:absolute;right:.75rem;top:calc(var(--bar) + .75rem);z-index:700;width:18.75rem;max-height:calc(100% - var(--bar) - 1.5rem);overflow:auto;padding:.875rem 1rem;border:1px solid var(--edge);border-radius:var(--r);background:#0C151CF7;box-shadow:0 8px 24px #000A;font-size:.875rem}
 #info p+p{margin-top:.5rem}
 #imagetime{position:absolute;right:.75rem;bottom:.75rem;z-index:500;max-width:13.25rem;padding:.3125rem .75rem;border:1px solid var(--edge);border-radius:1rem;background:var(--panel);font-size:.8125rem}
