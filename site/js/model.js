@@ -231,7 +231,7 @@ export function fromLink(hash, products, now, layers = {}, extras = {}) {
   take("product", "imagem", (v) => Object.hasOwn(products, v));
   take("dots", "estacoes", (v) => v === "off" || Object.hasOwn(SCALES, v));
   take("area", "area", (v) => Object.hasOwn(AREAS, v));
-  take("station", "estacao", (v) => /^\d{1,12}$/.test(v));
+  take("station", "estacao", (v) => /^(snirh-)?\d{1,12}$/.test(v));
   take("forecast", "previsao", (v) => Object.hasOwn(layers, v));
   take("extra", "camada", (v) => Object.hasOwn(extras, v));
   take("town", "concelho", (v) => /^\d{4}$/.test(v));
@@ -353,6 +353,13 @@ export const SCALES = {
     colors: ["#5E7078", "#D6ECFF", "#9CCBFF", "#5FA3FA", "#3F6FE8", "#8A5CF0", "#E05AE0"] },
   rain30: { name: "Chuva em 30 dias", unit: "mm", from: [1, 25, 50, 100, 200, 400],
     colors: ["#5E7078", "#D6ECFF", "#9CCBFF", "#5FA3FA", "#3F6FE8", "#8A5CF0", "#E05AE0"] },
+  // Stations of SNIRH, their last day
+  snirh_rain: { name: "SNIRH, chuva num dia", unit: "mm", from: [0.1, 10, 20, 40, 60, 100],
+    colors: ["#5E7078", "#D6ECFF", "#9CCBFF", "#5FA3FA", "#3F6FE8", "#8A5CF0", "#E05AE0"] },
+  snirh_wind: { name: "SNIRH, vento máximo num dia", unit: "km/h", from: [20, 35, 50, 70, 90, 110],
+    colors: ["#5E7078", "#BDEBDD", "#6FD3B5", "#22B08D", "#6C8CF5", "#8A5CF0", "#E05AE0"] },
+  snirh_temp: { name: "SNIRH, temperatura média num dia", unit: "°C", from: [0, 5, 10, 15, 20, 25, 30, 35],
+    colors: ["#3B5BDB", "#4C8DF0", "#6FC3F0", "#B5E6F2", "#F4F1F7", "#F0B8DC", "#E078C0", "#B83FA0", "#7D1F6B"] },
   // Low pressure dark and high pressure light, without the colours of the warnings
   press: { name: "Pressão ao nível do mar", unit: "hPa", from: [990, 1000, 1005, 1010, 1015, 1020, 1025, 1030],
     colors: ["#33276B", "#46459E", "#4A70C4", "#4F98D6", "#6DBBE0", "#97D5E4", "#BFE7EA", "#DEF3F0", "#FFFFFF"] },

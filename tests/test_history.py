@@ -80,6 +80,10 @@ class Compare(unittest.TestCase):
         self.assertEqual(b.compare({D: {"wind_max": 35.0}}, near, 0.0)[0][:1], ("wind_max",))
         self.assertEqual(b.compare({D: {"wind_max": 35.0}}, [*near, ({D + 1: {"wind_max": 15.0}}, 0.0)], 0.0), [])
 
+    def test_last_day_of_each_variable_for_the_map(self):
+        days = {D - 40: {"temp": 5.0}, D - 2: {"rain": 3.0, "wind_max": 9.0}, D: {"wind_max": 12.0}, D + 1: {"rain": 9.0}}
+        self.assertEqual(b.recent(days, D), {"rain": "3", "rain_day": "2009-12-30", "wind_max": "12", "wind_max_day": "2010-01-01"})
+
     def test_a_great_rain_alone(self):
         near = [({D + i: {"rain": 1.0} for i in (-1, 0, 1)}, 0.0)] * 3
         self.assertEqual(b.compare({D: {"rain": 150.0}}, near, 0.0)[0][4], "alone")

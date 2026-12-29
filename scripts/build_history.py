@@ -95,6 +95,8 @@ MONTH = ("period", "rain", "days_rain", "temp", "tmin", "tmax", "days_temp", "wi
          "humidity", "radiation", "evaporation", "et0")
 STATION = ("id", "source", "code", "name", "area", "lat", "lon", "altitude", "status", "now", "from", "to", "days_rain", "days_temp", "days_wind",
            "rain_year", "years", "rain_max", "rain_max_day", "wind_max", "wind_max_day", "tmax", "tmax_day", "tmin", "tmin_day", "excluded", "daily")
+RECENT = ("id", "name", "lat", "lon", "from", "to", "rain", "rain_day", "wind_max", "wind_max_day", "temp", "tmin", "tmax", "temp_day")
+LATEST = 30              # days after which a last value is not written for the map
 FLAG = ("id", "variable", "from", "to", "values", "test", "action")
 
 
@@ -560,6 +562,16 @@ def facts(days: dict[int, dict], periods: list[tuple]) -> dict:
     return out
 
 
+def recent(days: dict[int, dict], today: int) -> dict:
+    """The last day of each variable that passed the tests, with its date, for the main map."""
+    out = {}
+    for name, keys in (("rain", ("rain",)), ("wind_max", ("wind_max",)), ("temp", ("temp", "tmin", "tmax"))):
+        last = max((d for d, r in days.items() if keys[0] in r and today - LATEST <= d <= today), default=None)
+        if last is not None:
+            out |= {k: text(days[last].get(k)) for k in keys} | {f"{name}_day": dt.date.fromordinal(last).isoformat()}
+    return out
+
+
 def write(path: Path, header, rows) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(to_csv(header, rows))
@@ -699,6 +711,10 @@ def build(raw: Path, out: Path) -> None:
         r["area"] = area_of(r["lon"], r["lat"], shapes) if r["lat"] is not None else ""
     write(out / "stations.csv", STATION, [tuple("" if r.get(k) is None else r.get(k, "") for k in STATION) for r in listed])
     write(out / "quality.csv", FLAG, flags)
+    today = dt.date.today().toordinal()
+    write(out / "recent.csv", RECENT, [tuple(text(row[k], 4) if k in ("lat", "lon") else row.get(k, "") for k in RECENT) for s in some if s["lat"] is not None
+                                       for row in [{"id": f"snirh-{s['uid']}", "name": s["name"].replace(",", ""), "lat": s["lat"], "lon": s["lon"], "from": dt.date.fromordinal(min(s["days"])).year,
+                                                    "to": dt.date.fromordinal(max(s["days"])).year} | recent(s["days"], today)]])
     (out / "index.json").write_text(json.dumps({"made": dt.date.today().isoformat(), "last": max(r["to"] for r in listed if r["source"] == "SNIRH"), "stations": len(listed)}) + "\n", encoding="utf-8")
     print(f"ok history: {len(listed)} series, {sum(r['excluded'] for r in listed)} values left out")
 

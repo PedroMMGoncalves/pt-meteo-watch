@@ -17,6 +17,7 @@ import * as mt from "./metar.js";
 import * as rs from "./rainsum.js";
 import * as em from "./estimate.js";
 import * as es from "./spain.js";
+import * as sn from "./snirh.js";
 import * as st from "./stats.js";
 import * as tg from "./gauge.js";
 import { createParticles, paintField } from "./wind.js";
@@ -53,7 +54,7 @@ const state = {
   lines: null, minMag: 0,
   extra: "", extraError: false, fire: null, municipalities: null, quakes: null,
   towns: [], town: "", townData: null, townError: false,
-  reports: null, sums: null, spain: false, spainStations: null, spainAt: 0, dotsError: "", // more stations
+  reports: null, sums: null, snirh: null, snirhAt: 0, spain: false, spainStations: null, spainAt: 0, dotsError: "", // more stations
   estimate: false, elevation: null, estimateError: false, silent: [], // map between stations, and stations without data
   particles: !matchMedia("(prefers-reduced-motion:reduce)").matches,
 };
@@ -516,6 +517,7 @@ function commonHour(hours) {
 
 function drawDots() {
   const field = $("dots").value, scale = m.SCALES[field];
+  if (field in sn.FIELDS) { drawSnirh(field, scale); return; }
   if (field === "gust" || field in rs.DAYS) { drawArchived(field, scale); return; }
   const past = isPast(), future = cursor() > now() + 60e3, hours = [];
   // The 24 h file covers the part of the past that the file of the last 3 h does not.
@@ -615,6 +617,8 @@ const DOTS_INFO = {
     <p class="muted">As horas em falta não são estimadas. Quando faltam, o valor é um mínimo: pode ter chovido mais. O arquivo começou em 27 de dezembro de 2026. Os valores são só do local da estação.</p>`,
 };
 DOTS_INFO.rain30 = DOTS_INFO.rain7;
+DOTS_INFO.snirh_rain = DOTS_INFO.snirh_wind = DOTS_INFO.snirh_temp = `<p><strong>Estações do SNIRH</strong></p><p>Rede da Agência Portuguesa do Ambiente. Cada quadrado mostra o último dia recebido dessa estação, que não é o mesmo em todas. Não muda com a linha do tempo.</p>
+    <p class="muted">Os dados chegam uma vez por dia: não servem para ver o que se passa agora. Os valores passam pelo controlo de qualidade desta página. A chuva de um dia é a das 24 h até às 9:00 desse dia. O vento máximo é o maior valor registado pela estação em cada hora desse dia.</p>`;
 const ESTIMATE_INFO = `<p><strong>Mapa estimado entre estações</strong></p><p>É um cálculo desta página, não uma medição. Parte dos valores medidos na mesma hora: ajusta a variação com a latitude, a longitude e a altitude, e aproxima-se das estações mais próximas.</p>
     <p class="muted">O erro típico é medido na própria hora: cada estação é escondida e calculada a partir das outras. É maior de noite e com nevoeiro nos vales, quando o ar frio fica em baixo. A chuva, o vento e a humidade não têm mapa, porque nos testes o cálculo quase não melhorava a média das estações. Altitudes: Copernicus DEM, via Open-Meteo, e Terrain Tiles (Mapzen).</p>`;
 
@@ -668,6 +672,36 @@ function drawArchived(field, scale) {
   setLegend("scale", `${scale.name}, ${scale.unit}`, parts.join(""));
 }
 
+/** A square: stations of SNIRH, with their last day and not the hour of the map. */
+const Square = L.CircleMarker.extend({ _updatePath() {
+  const { x, y } = this._point, r = this._radius * 0.95;
+  this._renderer._setPath(this, this._empty() ? "M0 0" : `M${x - r} ${y - r}H${x + r}V${y + r}H${x - r}Z`);
+} });
+function drawSnirh(field, scale) {
+  const list = [...(state.snirh?.values() ?? [])], looks = new Map(list.map((s) => [s.id, sn.lookOf(s, field, now())]));
+  const order = { none: 0, ring: 1, full: 2 };
+  list.sort((a, b) => order[looks.get(a.id)] - order[looks.get(b.id)]); // the values on top
+  const roomy = !small() && !wide(state.main);
+  for (const slot of slots) {
+    slot.dots.clearLayers();
+    slot.spain?.clearLayers();
+    const inset = slot !== slots[0], all = roomy && !inset, extent = L.latLngBounds(sat.bounds(slot.region));
+    for (const s of list) {
+      const look = looks.get(s.id), sel = s.id === state.station, color = m.colorOf(scale, s[sn.FIELDS[field]]);
+      // Without room, the stations without a value would be in the way of the others
+      if (!extent.contains([s.lat, s.lon]) || (look === "none" && !sel && !all)) continue;
+      new Square([s.lat, s.lon], { radius: dotRadius(slot, inset) * (look === "none" ? 0.5 : 1) + (sel ? 3 : 0), interactive: !(inset && small()), bubblingMouseEvents: false, opacity: look === "none" && !sel ? 0.5 : 1,
+        color: sel ? "#fff" : { full: "#0B1216", ring: color, none: "#8FA3AB" }[look], weight: sel ? 2.5 : look === "ring" ? 2 : 0.75, fillColor: look === "full" ? color : "#0B1216", fillOpacity: { full: 1, ring: 0.85, none: 0.4 }[look] })
+        .bindTooltip(sn.tip(s, field)).on("click", () => openStation(s.id)).addTo(slot.dots);
+    }
+  }
+  const status = state.dotsError === field && !state.snirh ? "Dados em falta, nova tentativa em breve" : !state.snirh ? "A carregar…" : "";
+  const fresh = list.filter((s) => looks.get(s.id) === "full"), old = list.filter((s) => looks.get(s.id) === "ring").length, [top] = sn.datesOf(fresh, field).sort((a, b) => b[1] - a[1]);
+  setLegend("scale", `${scale.name}, ${scale.unit}`, ramp(scale.colors.map((c, i) => [c, i ? fmt(scale.from[i - 1]) : `&lt;${fmt(scale.from[0])}`])) + (status ? `<small>${status}</small>`
+    : `<small class="pt square">${fresh.length} estações com valor dos últimos 3 dias${top ? `, a maioria de ${sn.dayName(top[0])}` : ""}</small><small class="pt square ring7">${old} com valor mais antigo, até 30 dias</small>${!roomy ? "" : '<small class="pt square none">Sem valor recente, só histórico</small>'}
+      <small>Valores de um dia, recebidos uma vez por dia. <a href="https://snirh.apambiente.pt/">Fonte: SNIRH, APA</a></small>`));
+}
+
 /** A diamond, so that other stations are never taken for those of IPMA. */
 const Diamond = L.CircleMarker.extend({ _updatePath() {
   const { x, y } = this._point, r = this._radius * 1.3;
@@ -697,15 +731,17 @@ function spainLegend(field) {
 /** Draw the chosen stations, and read what they need beyond IPMA's observations. */
 async function loadDots() {
   const field = $("dots").value, spain = state.spain && spainFits(field) && now() - state.spainAt > 15 * 60e3;
-  const what = field === "gust" || field in rs.DAYS ? field : spain ? "spain" : "";
+  const snirh = (field in sn.FIELDS || state.station?.startsWith("snirh-")) && now() - state.snirhAt > m.HOUR;
+  const what = snirh ? "snirh" : field === "gust" || field in rs.DAYS ? field : spain ? "spain" : "";
   drawDots();
   if (!what) return;
   let failed = "";
   try {
     if (what === "gust") state.reports = await mt.loadReports(ARCHIVE, now());
+    else if (what === "snirh") { state.snirh = await sn.loadRecent(); state.snirhAt = now(); }
     else if (what === "spain") { state.spainStations = await es.loadSpain(now()); state.spainAt = now(); }
     else state.sums = await rs.loadSums(ARCHIVE).catch((e) => { if (e.status === 404) return new Map(); throw e; });
-  } catch (e) { console.error(e); failed = what; }
+  } catch (e) { console.error(e); failed = what === "snirh" ? field : what; }
   if (field !== $("dots").value) return;
   state.dotsError = failed;
   drawDots();
@@ -1399,8 +1435,9 @@ function chart(rows) {
 }
 
 function drawStation() {
-  const el = $("station"), s = state.stations.get(state.station);
-  el.hidden = !s;
+  const el = $("station"), s = state.stations.get(state.station), other = state.snirh?.get(state.station);
+  el.hidden = !s && !other;
+  if (other) { el.innerHTML = sn.panel(other); return; }
   if (!s) return;
   const area = m.areaAt([s.lon, s.lat], state.areas.features);
   const active = (state.warnings ?? []).filter((w) => w.area === area && m.stateAt(w, now()) === "on");

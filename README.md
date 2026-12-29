@@ -154,6 +154,10 @@ comes from `data/warnings`.
   "sem rajada comunicada", never zero. Each report describes the 10 min before it. Gusts are
   not compared with IPMA's criteria, because an aerodrome does not represent a district.
   The files grow by about 70 kB per day, 26 MB per year before compression.
+- Stations of SNIRH: rain, maximum wind and temperature of the last day received from each
+  station, from `recent.csv` in the branch `history`. They are squares, off by default, and never
+  mixed with the hourly values of IPMA. Filled: a value of the last 3 days. Outline: up to 30
+  days. Small: only historical series. They do not follow the time cursor or enter the extremes.
 - Stations of Spain: temperature, rain of 1 h and wind (mean of 10 min, IPMA uses 1 h) of about 20
   stations up to 100 km from the border, from EUMETNET (E-SOH). They are read when the
   person asks for them in the legend, drawn as diamonds, only on large windows, and never
@@ -379,6 +383,7 @@ so that the archive runs do not have to read them:
 | `completed/<id>.csv` | Months with the gaps estimated, each value marked 0 (measured) or 1 (estimated) |
 | `completed/methods.csv` | Formula, error and stations used for each completed series |
 | `drought/<id>.csv` | Standardized precipitation index (SPI) of 1, 3, 6 and 12 months |
+| `recent.csv` | Last day of each SNIRH station with a value in 30 days, for the main map |
 | `quality.csv` | Values left out, with the test |
 
 - **SNIRH** (Agência Portuguesa do Ambiente): rain, temperature and wind of its weather

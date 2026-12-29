@@ -8,6 +8,7 @@ const mt = await import("../site/js/metar.js");
 const rs = await import("../site/js/rainsum.js");
 const tg = await import("../site/js/gauge.js");
 const es = await import("../site/js/spain.js");
+const sn = await import("../site/js/snirh.js");
 const { fromLink, HOUR, SCALES } = await import("../site/js/model.js");
 const { LAYERS } = await import("../site/js/forecast.js");
 
@@ -28,7 +29,7 @@ test("gusts are in km/h and a report without gust is not zero", () => {
 });
 
 test("the new options are valid in a link and gusts have the colours of the forecast", () => {
-  for (const k of ["gust", "rain7", "rain30"]) assert.equal(fromLink(`#estacoes=${k}`, {}, T).dots, k);
+  for (const k of ["gust", "rain7", "rain30", ...Object.keys(sn.FIELDS)]) assert.equal(fromLink(`#estacoes=${k}`, {}, T).dots, k);
   assert.deepEqual([SCALES.gust.from, SCALES.gust.colors], [LAYERS.gusts.from, LAYERS.gusts.colors]);
 });
 
@@ -102,4 +103,20 @@ test("stations of Spain: parts joined, wind in km/h, missing hours stay missing"
   assert.equal(es.valueAt(s, "rain", T, 2 * HOUR).rain, 2.5);
   assert.equal(es.valueAt(s, "rain", T, HOUR), null);
   assert.throws(() => es.parseSpain({}));
+});
+
+test("SNIRH stations show the date of their last day, and older values look different", () => {
+  const list = sn.parseRecent("id,name,lat,lon,from,to,rain,rain_day,wind_max,wind_max_day,temp,tmin,tmax,temp_day\n"
+    + "snirh-1,Leiria,39.7,-8.8,1983,2026,12.4,2026-12-28,10,2026-12-10,,,,\nsnirh-2,Velha,39,-8,1950,1990,,,,,,,,\n");
+  const [a, b] = list.values();
+  assert.equal(sn.lookOf(a, "snirh_rain", T), "full");
+  assert.equal(sn.lookOf(a, "snirh_rain", T + 5 * 24 * HOUR), "ring"); // the download stopped
+  assert.equal(sn.lookOf(a, "snirh_wind", T), "ring");
+  assert.equal(sn.lookOf(b, "snirh_rain", T), "none");
+  assert.match(sn.tip(a, "snirh_wind"), /36 km\/h em 10 dez/);
+  assert.match(sn.tip(a, "snirh_rain"), /12,4 mm nas 24 h até às 9:00 de 28 dez/);
+  assert.match(sn.panel(b), /Sem valores nos últimos 30 dias[^]*#historico=snirh-2/);
+  assert.deepEqual(sn.datesOf([a, b], "snirh_rain"), [["2026-12-28", 1]]);
+  assert.equal(fromLink("#estacao=snirh-920685728", {}, T).station, "snirh-920685728");
+  assert.throws(() => sn.parseRecent("<html>"));
 });
