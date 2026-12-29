@@ -15,3 +15,5 @@ fetched_at,dataset,status,source_last_modified,n_records,n_kept,changed,message
 2026-12-29T14:14:35Z,radar,partial,,39,28,1,no time for 2026-12-29T04:00 and later: left for the next run
 2026-12-29T14:15:00Z,criteria,ok,,107,1,1,
 2026-12-29T14:15:01Z,fire,ok,,278,1,1,
+2026-12-29T14:20:28Z,radar,ok,,39,11,1,
+2026-12-29T14:20:45Z,metar,ok,,730,730,1,
