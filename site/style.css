@@ -23,6 +23,8 @@ header,main,footer,#problem{max-width:1600px;margin:0 auto}
 header{min-height:56px;padding:8px 20px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px}
 .tag{padding:2px 8px;border:1px solid #8FA3AB;border-radius:4px;color:var(--muted);font-size:13px}
 #read{margin-left:auto;font-size:14px}
+#share{padding:5px 12px;border:1px solid var(--link);border-radius:5px;color:var(--link);font-size:14px}
+#notice{position:fixed;left:50%;bottom:20px;z-index:3000;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 28px);padding:10px 16px;border-radius:6px;background:#EDF3F5;color:#0B1216;font-weight:600}
 #problem,.noscript{padding:10px 20px;background:#4A2A12;color:#fff}
 
 main{display:grid;grid-template-columns:minmax(0,1fr) 440px;grid-template-rows:auto minmax(0,1fr) auto;
@@ -102,6 +104,13 @@ tr.open>*{border-bottom:0}
 .calm{margin-top:6px;padding:12px;border-left:3px solid var(--green);background:#12201C}
 .change{display:grid;grid-template-columns:50px 1fr;padding:6px;border-bottom:1px solid var(--line);font-size:14px}
 #changes>p{padding:6px;font-size:14px}
+.extremes{display:grid;grid-template-columns:auto 1fr;gap:0 12px;margin:4px 0;font-size:14px}
+.extremes dt,.extremes dd{margin:0;padding:4px 6px;border-bottom:1px solid var(--line)}
+.extremes dt{color:var(--muted);padding-top:7px}
+.extremes button{display:block;width:100%;min-height:26px}
+.extremes button:hover span,.extremes button span{text-decoration:underline;text-decoration-color:#6E8088}
+#extremes>p{margin-top:6px;font-size:13px}
+#top3{min-height:28px;font-size:14px}
 #station{padding:10px 12px;border-radius:6px;background:var(--raised)}
 #station header{all:unset;display:flex;justify-content:space-between;gap:10px}
 #station dl{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0}
@@ -179,7 +188,8 @@ footer p+p{margin-top:4px}
   #scale{position:static;margin:8px 14px 0;background:var(--raised)}
   #scale span{flex:1}
   #imagetime{right:auto;left:8px;top:304px;bottom:auto}
-  .hint{display:none}
+  .hint,#share span{display:none}
+  #controls select{padding:0 6px;font-size:14px}
   .lanes i{font-size:0;height:24px}
   .lanes b{display:block}
   #ticks .d,#ticks .first{display:none}

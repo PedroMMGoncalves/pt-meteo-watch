@@ -2,6 +2,7 @@ import * as L from "../vendor/leaflet/leaflet.js";
 import * as m from "./model.js";
 import * as sat from "./satellite.js";
 import * as measured from "./measured.js";
+import { extremes, rainTotal } from "./extremes.js";
 
 const IPMA = "https://api.ipma.pt/open-data/";
 const STATIONS = `${IPMA}observation/meteorology/stations/`;
@@ -23,7 +24,7 @@ const state = {
   product: "geocolour", latest: null, imageError: false,
   warnings: null, readAt: null, warningsError: false,
   snapshots: [], runs: [], // from the archive
-  stations: new Map(), stationsError: false, station: null, observations: null, observationsError: false, areaStations: new Map(), chart: "temp",
+  stations: new Map(), stationsError: false, station: null, observations: null, series: new Map(), top3: false, observationsError: false, areaStations: new Map(), chart: "temp",
   areas: null, playing: false, zone: "",
 };
 const now = () => Date.now();
@@ -119,21 +120,25 @@ function drawImages() {
     if (!s.el.clientWidth) continue; // hidden inset
     const url = sat.frameUrl(state.product, s.region, t);
     if (!s.image) {
+      Object.assign(s, { url, tries: 0, failed: false });
       s.image = L.imageOverlay(url, sat.bounds(s.region), { className: "sat", alt: "" }).addTo(s.map);
-      s.image.on("load", () => { s.retried = false; if (state.imageError) { state.imageError = false; drawImageTime(); } });
-      s.image.on("error", () => {
-        if (!s.retried) { // one retry, then say so
-          s.retried = true;
-          const failed = s.image, u = failed._url;
-          setTimeout(() => { if (s.image === failed && failed._url === u) failed.setUrl(`${u}&retry=1`); }, 1500);
-        } else { state.imageError = true; drawImageTime(); }
+      s.image.on("load", () => { s.tries = 0; s.failed = false; showImageState(); });
+      s.image.on("error", () => { // EUMETSAT fails now and then: try again after 2, 6 and 15 s
+        const failed = s.image, wanted = s.url, wait = [2e3, 6e3, 15e3][s.tries++];
+        if (wait) setTimeout(() => { if (s.image === failed && s.url === wanted) failed.setUrl(`${wanted}&retry=${s.tries}`); }, wait);
+        else { s.failed = true; showImageState(); }
       });
       s.image.bringToBack();
-    } else if (s.image._url !== url && s.image._url !== `${url}&retry=1`) {
-      s.retried = false;
+    } else if (s.url !== url || s.failed) { // a failed image is asked for again at every refresh
+      Object.assign(s, { url, tries: 0, failed: false });
       s.image.setUrl(url);
     }
   }
+}
+
+function showImageState() {
+  const failed = slots.some((s) => s.failed && s.el.clientWidth);
+  if (failed !== state.imageError) { state.imageError = failed; drawImageTime(); }
 }
 
 function selectedAreas() {
@@ -202,13 +207,13 @@ function showRegion(r) {
   stop();
   state.main = r;
   state.t = state.t !== null && state.t < now() ? null : state.t;
-  assignRegions(); drawImages(); drawDots(); render();
+  assignRegions(); drawImages(); drawDots(); drawExtremes(); render();
 }
 
 function drawImageTime() {
   const el = $("imagetime");
   if (state.latest === null || state.imageError) {
-    el.textContent = state.imageError ? "Imagem de satélite indisponível" : "A carregar a imagem…";
+    el.textContent = state.imageError ? "Imagem de satélite em falta, nova tentativa em breve" : "A carregar a imagem…";
     return;
   }
   const t = sat.frameAt(state.product, Math.min(cursor(), now()), state.latest);
@@ -404,8 +409,9 @@ function drawDots() {
     const inset = slot !== slots[0], extent = L.latLngBounds(sat.bounds(slot.region));
     for (const s of state.stations.values()) {
       if (!extent.contains([s.lat, s.lon])) continue;
-      const r = past ? m.recordAt(s, state.t) : s;
-      const value = r?.[field] ?? null, sel = s.id === state.station;
+      const total = { rain6: 6, rain24: 24 }[field];
+      const r = total ? rainTotal(state.series.get(s.id) ?? [], total, past ? state.t : now()) : past ? m.recordAt(s, state.t) : s;
+      const value = (total ? r?.value : r?.[field]) ?? null, sel = s.id === state.station;
       if (r) hours.push(r.t);
       const radius = (slot.region === "p" ? 2.5 : inset ? 3.5 : small() ? 6 : 5) + (sel ? 3 : 0);
       L.circleMarker([s.lat, s.lon], { radius: value === null && !sel ? radius - 1.5 : radius,
@@ -425,6 +431,29 @@ function drawDots() {
     <div>${scale.colors.map((c, i) => `<span style="--c:${c}">${i ? fmt(scale.from[i - 1]) : `&lt;${fmt(scale.from[0])}`}</span>`).join("")}</div>`;
 }
 
+const EXTREMES = { rain: ["Mais chuva", "mm"], hot: ["Mais calor", "°C"], cold: ["Mais frio", "°C"], wind: ["Mais vento médio", "km/h"] };
+
+/** Ranking for the region on the main map. Each station opens its panel. */
+function drawExtremes() {
+  const where = state.main === "p" ? "Portugal" : REGION[state.main];
+  $("h-extremes").textContent = `Extremos das últimas 24 h, ${where}`;
+  if (!state.observations || !state.stations.size) {
+    $("extremes").innerHTML = `<p class="muted">${state.observationsError || state.stationsError ? "Observações indisponíveis." : "A ler as observações…"}</p>`;
+    return;
+  }
+  const inside = L.latLngBounds(sat.bounds(state.main));
+  const list = [...state.stations.values()].filter((s) => inside.contains([s.lat, s.lon]))
+    .map((s) => ({ id: s.id, name: s.name, rows: state.series.get(s.id) ?? [] }));
+  const top = extremes(list, now());
+  $("extremes").innerHTML = `<dl class="extremes">${Object.entries(EXTREMES).map(([k, [name, unit]]) => {
+    const items = top[k].slice(0, state.top3 ? 3 : 1);
+    return `<dt>${name}</dt><dd>${items.length ? items.map((x) =>
+      `<button type="button" data-station="${esc(x.id)}"><strong>${fmt(x.value)} ${unit}</strong> <span>${esc(x.name)}${k === "rain" ? "" : `, ${m.dayClock(x.t)}`}</span></button>`).join("")
+      : k === "rain" ? '<span class="muted">Sem chuva registada</span>' : '<span class="muted">Sem dados</span>'}</dd>`;
+  }).join("")}</dl><button type="button" class="link" id="top3" aria-expanded="${state.top3}">${state.top3 ? "Mostrar só o primeiro" : "Mostrar os três primeiros"}</button>
+    <p class="muted">Só estações do IPMA, sem controlo de qualidade. São valores horários: os extremos reais podem ser mais acentuados.</p>`;
+}
+
 async function openStation(id) {
   state.station = id;
   drawDots();
@@ -437,7 +466,10 @@ async function loadObservations() {
   try {
     state.observations = await (await sat.get(`${STATIONS}observations.json`, { cache: "no-cache" })).json();
     state.observationsError = false;
+    state.series = new Map([...state.stations.keys()].map((id) => [id, m.series(state.observations, id)]));
   } catch (e) { console.error(e); state.observationsError = true; }
+  drawDots();
+  drawExtremes();
   drawStation();
   render();
 }
@@ -520,7 +552,7 @@ function drawStation() {
 function render() {
   // Lists are rebuilt, so keyboard focus and scroll position are put back.
   const f = document.activeElement, data = f?.dataset ?? {};
-  const key = ["area", "group", "chart", "region"].find((k) => data[k]);
+  const key = ["area", "group", "chart", "region", "station"].find((k) => data[k]);
   const value = key && data[key], scroll = $("rows").scrollTop;
   drawHeadline(); drawZone(); drawAreas(); drawImageTime(); drawWarnings(); drawTimeline();
   $("rows").scrollTop = scroll;
@@ -601,8 +633,39 @@ async function refresh() {
   loadImage();
   loadChanges();
   await Promise.all([loadWarnings(), loadStations()]);
-  // The last 24 h are a larger file, read only when something on the page uses it.
-  if (state.station || state.warnings?.some(canCompare)) loadObservations();
+  loadObservations(); // after the stations, which it needs
+}
+
+function notice(text) {
+  $("notice").textContent = text;
+  $("notice").hidden = !text;
+  clearTimeout(notice.timer);
+  notice.timer = setTimeout(() => { $("notice").hidden = true; }, 8000);
+}
+
+async function share() {
+  const areas = selectedAreas();
+  const url = `${location.origin}${location.pathname}#${m.toLink({ main: state.main, product: state.product, dots: $("dots").value,
+    area: areas.length === 1 ? areas[0] : null, station: state.station, t: state.playing ? null : state.t })}`;
+  if (navigator.share && L.Browser.mobile) {
+    try { await navigator.share({ title: document.title, url }); } catch { /* closed by the person */ }
+    return;
+  }
+  try { await navigator.clipboard.writeText(url); notice("Ligação copiada. Abre esta mesma vista, com os dados do momento em que for aberta."); }
+  catch { prompt("Copie a ligação:", url); }
+}
+
+/** A link says what to show; it never changes the saved "A minha zona". */
+function openLink() {
+  const link = m.fromLink(location.hash, sat.PRODUCTS, now());
+  if (!Object.keys(link).length) return;
+  if (link.main) state.main = link.main;
+  if (link.product) { state.product = link.product; $("layer").value = link.product; }
+  if (link.dots) $("dots").value = link.dots;
+  if (link.area) state.selected = { area: link.area };
+  if (link.station) state.station = link.station;
+  if (link.t) state.t = link.t;
+  if (link.expired) notice("A hora desta ligação já não está disponível. A página mostra o momento atual.");
 }
 
 function listen() {
@@ -616,6 +679,7 @@ function listen() {
   $("zone").value = state.zone;
   if (state.zone) state.main = m.regionOf(state.zone);
   $("zone").onchange = (e) => setZone(e.target.value);
+  $("share").onclick = share;
   $("about").onclick = () => { $("info").hidden = !$("info").hidden; $("about").setAttribute("aria-expanded", String(!$("info").hidden)); };
   $("play").onclick = play;
   $("dots").value = small() ? "off" : "temp";
@@ -632,6 +696,8 @@ function listen() {
     if (b.dataset.region) showRegion(b.dataset.region);
     if (b.dataset.area) select({ area: b.dataset.area });
     if (b.dataset.group) select({ group: b.dataset.group });
+    if (b.dataset.station) openStation(b.dataset.station);
+    if (b.id === "top3") { state.top3 = !state.top3; drawExtremes(); $("top3").focus(); }
     if ("clear" in b.dataset) { state.selected = null; render(); }
     if ("close" in b.dataset) { state.station = null; drawStation(); drawDots(); }
     if (b.dataset.chart) { state.chart = b.dataset.chart; drawStation(); document.querySelector(`[data-chart=${state.chart}]`)?.focus(); }
@@ -643,6 +709,7 @@ function listen() {
 
 $("year").textContent = new Date().getFullYear();
 listen();
+openLink();
 drawInfo();
 state.areas = await (await sat.get("data/areas.json")).json();
 createMaps();

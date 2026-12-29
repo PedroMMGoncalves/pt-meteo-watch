@@ -54,6 +54,9 @@ comes from `data/warnings`.
   uses 1 h and 6 h totals, temperature uses hourly means, and wind can only be
   compared in the Azores, where a criterion for mean wind exists. Snow, sea state,
   thunderstorms and fog are not measured by these stations.
+- Rain totals need every hour for 6 h and at least 22 hours for 24 h; otherwise the
+  station is shown without data. Extremes leave out values that are physically
+  implausible in Portugal (below -20 °C, above 50 °C, over 150 mm or 200 km/h).
 - Moving the time cursor to the past shows the warnings that the archive had recorded
   at that time, and the station values of that hour. Without an archive check in the
   previous 3 h, the page says so and shows the current warnings.
@@ -84,7 +87,7 @@ Python 3.11 or later, no packages needed.
 python scripts/archive.py warnings
 python scripts/archive.py stations
 python -m unittest discover -s tests
-node --test tests/model.test.mjs tests/measured.test.mjs
+node --test tests/*.test.mjs
 python -m http.server -d site   # dashboard at http://localhost:8000
 ```
 

@@ -177,6 +177,35 @@ export function midnights(now) {
   return out;
 }
 
+// ------------------------------------------------------------------ shared link
+
+/** Text after "#" that reopens the page in the same state. */
+export function toLink({ main, product, dots, area, station, t }) {
+  const q = new URLSearchParams({ regiao: main, imagem: product, estacoes: dots });
+  if (area) q.set("area", area);
+  if (station) q.set("estacao", station);
+  if (t !== null) q.set("hora", new Date(t).toISOString().slice(0, 16) + "Z");
+  return q.toString();
+}
+
+/** Read a link. Unknown values are ignored. A time that is no longer on the axis
+ *  gives t = null and expired = true. */
+export function fromLink(hash, products, now) {
+  const q = new URLSearchParams(hash.replace(/^#/, "")), out = {};
+  const take = (key, name, valid) => { const v = q.get(name); if (v !== null && valid(v)) out[key] = v; };
+  take("main", "regiao", (v) => ["p", "c", "a", "m"].includes(v));
+  take("product", "imagem", (v) => Object.hasOwn(products, v));
+  take("dots", "estacoes", (v) => v === "off" || Object.hasOwn(SCALES, v));
+  take("area", "area", (v) => Object.hasOwn(AREAS, v));
+  take("station", "estacao", (v) => /^\d{1,12}$/.test(v));
+  const t = Date.parse(q.get("hora") ?? "");
+  if (!Number.isNaN(t)) {
+    out.expired = t < now - PAST_H * HOUR || t > now + FUTURE_H * HOUR;
+    out.t = out.expired ? null : t;
+  }
+  return out;
+}
+
 // ------------------------------------------------------------ what changed today
 
 export function parseSnapshots(jsonl) {
@@ -275,6 +304,10 @@ export const SCALES = {
     colors: ["#3B5BDB", "#4C8DF0", "#6FC3F0", "#B5E6F2", "#F4F1F7", "#F0B8DC", "#E078C0", "#B83FA0", "#7D1F6B"] },
   rain: { name: "Chuva na hora", unit: "mm", from: [0.1, 1, 5, 10, 20],
     colors: ["#5E7078", "#C9E6FF", "#7BB8FF", "#3F86F5", "#8A5CF0", "#E05AE0"] },
+  rain6: { name: "Chuva em 6 h", unit: "mm", from: [0.1, 5, 15, 30, 40, 60],
+    colors: ["#5E7078", "#D6ECFF", "#9CCBFF", "#5FA3FA", "#3F6FE8", "#8A5CF0", "#E05AE0"] },
+  rain24: { name: "Chuva em 24 h", unit: "mm", from: [0.1, 10, 20, 40, 60, 100],
+    colors: ["#5E7078", "#D6ECFF", "#9CCBFF", "#5FA3FA", "#3F6FE8", "#8A5CF0", "#E05AE0"] },
   wind: { name: "Vento médio", unit: "km/h", from: [10, 20, 35, 50, 65],
     colors: ["#5E7078", "#BDEBDD", "#6FD3B5", "#22B08D", "#8A5CF0", "#E05AE0"] },
 };
