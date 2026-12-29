@@ -149,6 +149,25 @@ export const clock = (t) => local(t).time;
 export const dayClock = (t) => { const l = local(t); return `${l.week} ${l.time}`; };
 export const fullClock = (t) => { const l = local(t); return `${l.week} ${l.day}, ${l.time}`; };
 
+const LONG_DAYS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+/** Time in plain words: "hoje às 18:00", "amanhã às 06:00", "quinta às 06:00". */
+export function plainClock(t, now) {
+  const l = local(t), days = Math.round((Date.parse(l.date) - Date.parse(local(now).date)) / (24 * HOUR));
+  const day = { "-1": "ontem", 0: "hoje", 1: "amanhã" }[days] ?? LONG_DAYS[DAYS.indexOf(l.week)];
+  return `${day} às ${l.time}`;
+}
+
+/** Answer for one area, now: the level to draw and one sentence per warning. */
+export function areaAnswer(warnings, area, now) {
+  const list = warnings.filter((w) => w.area === area && w.end > now)
+    .sort((a, b) => a.start - b.start || LEVELS[b.level] - LEVELS[a.level]);
+  const s = summary(list, now);
+  const title = s.state === "on" ? `Aviso ${LEVEL_NAME[s.level]} em vigor`
+    : s.state === "future" ? `Sem avisos agora, ${LEVEL_NAME[s.level]} mais tarde` : "Sem avisos nos próximos 3 dias";
+  return { ...s, title, lines: list.map((w) => `${typeName(w.type)}, ${LEVEL_NAME[w.level]}: ${
+    w.start > now ? `de ${plainClock(w.start, now)} a` : "até"} ${plainClock(w.end, now)}`) };
+}
+
 /** Midnights (mainland time) shown on the axis. */
 export function midnights(now) {
   const out = [];

@@ -39,6 +39,15 @@ test("equal warnings are grouped and each area has one row", () => {
   assert.deepEqual(m.areaRows(w).map((r) => [r.area, r.warnings.length]), [["PTO", 2], ["AVR", 1], ["GDA", 1]]);
 });
 
+test("answer for one area in plain words", () => {
+  const w = m.parseWarnings([raw("PTO", "yellow", ...A), raw("PTO", "orange", ...B, "Neve"), raw("AVR", "red", ...A)]);
+  assert.deepEqual(m.areaAnswer(w, "PTO", T), { state: "on", level: "yellow", title: "Aviso amarelo em vigor",
+    lines: ["Vento, amarelo: até amanhã às 15:00", "Neve, laranja: de amanhã às 00:00 a amanhã às 12:00"] });
+  assert.equal(m.areaAnswer(w, "PTO", T + 48 * m.HOUR).title, "Sem avisos nos próximos 3 dias");
+  assert.equal(m.areaAnswer(w, "PTO", T - 3 * m.HOUR).title, "Sem avisos agora, laranja mais tarde");
+  assert.equal(m.plainClock(T + 72 * m.HOUR, T), "quinta às 13:00");
+});
+
 test("the whole mainland is named once", () => {
   const mainland = Object.keys(m.AREAS).slice(0, 18);
   assert.equal(m.areaList([...mainland, "MPS"]), "Todo o continente (18 distritos); Porto Santo");

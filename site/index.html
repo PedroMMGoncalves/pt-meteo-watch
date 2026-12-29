@@ -12,6 +12,7 @@
 <script type="module" src="js/app.js"></script>
 </head>
 <body>
+<a class="skip" href="#h-warnings">Saltar para os avisos</a>
 <header>
   <h1>Avisos e satélite, Portugal</h1>
   <span class="tag">Página não oficial</span>
@@ -25,6 +26,11 @@
   <section id="headline" aria-label="Resumo">
     <h2 id="title">A ler os avisos…</h2>
     <p id="when" class="muted"></p>
+    <div id="myzone">
+      <label for="zone">A minha zona</label>
+      <select id="zone"><option value="">Escolher distrito ou ilha</option></select>
+      <div id="answer" role="status"></div>
+    </div>
   </section>
 
   <section id="mapbox" aria-label="Mapa">
@@ -53,7 +59,7 @@
   <aside>
     <section id="station" aria-label="Estação" hidden></section>
     <section aria-labelledby="h-warnings">
-      <h2 id="h-warnings">Avisos</h2>
+      <h2 id="h-warnings" tabindex="-1">Avisos</h2>
       <p id="selection" hidden></p>
       <div id="warnings"></div>
     </section>
@@ -75,7 +81,7 @@
         <input id="slider" type="range" min="0" max="100" step="0.25" value="15" aria-label="Momento a mostrar no mapa"></div>
     </div>
     <div id="rows"></div>
-    <p class="muted legend">Contorno cheio: em vigor. Contorno tracejado: por começar. Horas de Portugal continental (nos Açores, menos 1 h).</p>
+    <p class="muted legend">Cheio: em vigor no momento escolhido. Tracejado: por começar. Horas de Portugal continental (nos Açores, menos 1 h).</p>
   </section>
 </main>
 

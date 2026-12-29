@@ -24,7 +24,7 @@ const state = {
   warnings: null, readAt: null, warningsError: false,
   snapshots: [], runs: [], // from the archive
   stations: new Map(), stationsError: false, station: null, observations: null, observationsError: false, areaStations: new Map(), chart: "temp",
-  areas: null, playing: false,
+  areas: null, playing: false, zone: "",
 };
 const now = () => Date.now();
 const cursor = () => state.t ?? now();
@@ -51,7 +51,7 @@ function createMaps() {
     });
     if (main) L.control.zoom({ position: "bottomleft", zoomInTitle: "Aproximar", zoomOutTitle: "Afastar" }).addTo(map);
     const areas = L.geoJSON(state.areas, {
-      onEachFeature: (f, layer) => layer.on("click", () => select({ area: f.properties.code })),
+      onEachFeature: (f, layer) => layer.on("click", () => pickArea(i, f.properties.code)),
     });
     slots.push({ map, areas, dots: L.layerGroup().addTo(map), image: null, region: null, el });
     new ResizeObserver(() => { if (!el.clientWidth) return; map.invalidateSize({ animate: false }); fit(slots[i]); }).observe(el);
@@ -71,6 +71,12 @@ function createMaps() {
     }
   }, true);
   assignRegions();
+}
+
+/** On a phone the insets are too small to pick an area: a touch enlarges them. */
+function pickArea(slot, code) {
+  if (slot && small()) showRegion(slots[slot].region);
+  else select({ area: code });
 }
 
 /** The chosen region takes the main map and the other two stay in the insets. The
@@ -152,17 +158,21 @@ function drawAreas() {
       const on = s.state === "on", none = s.state === "none";
       layer.setStyle({
         color: sel ? "#fff" : none ? (calm ? COLOR.green : "#fff") : COLOR[s.level],
-        weight: sel ? 3 : none ? 1 : 2,
+        weight: sel ? 3 : none ? 1 : on && s.level === "red" ? 3 : 2,
         opacity: sel || !none || calm ? 1 : 0.65,
         dashArray: s.state === "future" && !sel ? "5 4" : null,
         fillColor: on ? COLOR[s.level] : "#fff",
-        fillOpacity: on ? (s.level === "yellow" ? 0.3 : 0.42) : sel ? 0.14 : 0,
+        fillOpacity: on ? { yellow: 0.28, orange: 0.42, red: 0.62 }[s.level] : sel ? 0.14 : 0,
       });
       if (!none) layer.bringToFront();
-      const label = sel && !inset && [m.regionOf(code), "p"].includes(slot.region) && chosen.length <= 6;
-      if (label && !layer.getTooltip()) {
-        layer.bindTooltip(m.areaName(code).replace(/^(Açores|Madeira), /, ""), { permanent: true, direction: "center", className: "name" });
-      } else if (!label && layer.getTooltip()) layer.unbindTooltip();
+      // Names stay visible for the selection and appear on hover for the rest.
+      const fixed = sel && !inset && [m.regionOf(code), "p"].includes(slot.region) && chosen.length <= 6;
+      const text = fixed ? m.areaName(code).replace(/^(Açores|Madeira), /, "")
+        : `${m.areaName(code)}: ${!warnings ? "sem dados" : none ? "sem avisos" : `${m.LEVEL_NAME[s.level]}${on ? "" : ", por começar"}`}`;
+      if (layer.tipKey !== text + fixed) {
+        layer.tipKey = text + fixed;
+        layer.unbindTooltip().bindTooltip(text, { permanent: fixed, sticky: !fixed, direction: fixed ? "center" : "auto", className: "name" });
+      }
     });
     slot.areas.eachLayer((l) => chosen.includes(l.feature.properties.code) && l.bringToFront());
     slot.el.classList.toggle("future", t > now() + 60e3);
@@ -273,6 +283,24 @@ function measuredDetail(g) {
     <p class="muted">${gusts ? "O critério de vento do IPMA usa rajadas, que as estações não publicam: aqui só há a média horária. " : ""}${temp ? "São médias horárias, por isso os extremos reais são mais acentuados, e o critério exige 48 h de duração. " : ""}As estações podem não apanhar o pior da área. <a href="${measured.CRITERIA_URL}">Critérios do IPMA</a></p>`;
 }
 
+/** "A minha zona": the answer for now, whatever the cursor shows. */
+function drawZone() {
+  const el = $("answer");
+  let html = "";
+  if (state.zone && state.warnings) {
+    const a = m.areaAnswer(state.warnings, state.zone, now());
+    html = `<p><span class="dot ${a.level} ${a.state}"></span><strong>${a.title}</strong></p>${a.lines.map((l) => `<p>${esc(l)}</p>`).join("")}`;
+  } else if (state.zone && state.warningsError) html = "<p>Não foi possível ler os avisos.</p>";
+  if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; } // announced only when it changes
+}
+function setZone(code) {
+  state.zone = code;
+  try { localStorage.setItem("zone", code); } catch { /* private browsing: kept for this visit only */ }
+  state.selected = code ? { area: code } : null;
+  if (code && state.main !== "p") showRegion(m.regionOf(code));
+  render();
+}
+
 const STATE_NAME = { on: "Em vigor", future: "Por começar", past: "Terminado" };
 
 function drawWarnings() {
@@ -304,24 +332,24 @@ function drawTimeline() {
   if (document.activeElement !== $("slider") || state.t === null || state.playing) $("slider").value = pos;
   $("slider").setAttribute("aria-valuetext", $("cursor").textContent);
   const nights = m.midnights(t0);
-  $("ticks").innerHTML = `<span class="n" style="left:${m.NOW_POS}%">Agora</span>${nights.map((n) => {
+  $("ticks").innerHTML = `<span class="n first" style="left:0">há 3 h</span><span class="n" style="left:${m.NOW_POS}%">Agora</span>${nights.map((n) => {
     const l = m.local(n), p = m.toPos(n, t0);
     return p < (small() ? 24 : 17.5) || p > 97 ? "" : `<span style="left:${p}%">${m.typeName(l.week)}<span class="d" style="position:static;padding:0"> ${l.day}</span></span>`;
   }).join("")}`;
-  const lane = small() ? 26 : 20, chosen = selectedAreas();
-  const rows = m.areaRows(shown() ?? []).map((r) => {
+  const lane = small() ? 30 : 24, chosen = selectedAreas();
+  const rows = m.areaRows(shown() ?? []).sort((a, b) => (b.area === state.zone) - (a.area === state.zone)).map((r) => {
     const bars = r.warnings.map((w, i) => {
       const a = m.toPos(w.start, t0), b = m.toPos(w.end, t0);
       const label = `${m.typeShort(w.type)}, ${m.LEVEL_NAME[w.level]}`;
       const side = b > 82 ? `right:${100 - a}%;padding-right:5px` : `left:${b}%;padding-left:5px`;
-      return `<i class="${w.level} ${m.stateAt(w, t)}" style="left:${a}%;width:${Math.max(b - a, 0.5)}%;top:${i * lane + (lane === 26 ? 4 : 2)}px">${esc(label)}</i><b style="${side};top:${i * lane}px">${esc(m.typeShort(w.type))}</b>`;
+      return `<i class="${w.level} ${m.stateAt(w, t)}" style="left:${a}%;width:${Math.max(b - a, 0.5)}%;top:${i * lane + 3}px">${esc(label)}</i><b style="${side};top:${i * lane}px">${esc(m.typeShort(w.type))}</b>`;
     }).join("");
     const spoken = r.warnings.map((w) => `${m.typeName(w.type)} ${m.LEVEL_NAME[w.level]}, de ${m.dayClock(w.start)} a ${m.dayClock(w.end)}`).join("; ");
-    return `<button type="button" class="row" data-area="${esc(r.area)}" aria-pressed="${chosen.includes(r.area)}" aria-label="${esc(`${m.areaName(r.area)}: ${spoken}`)}" style="height:${r.warnings.length * lane}px"><span>${esc(m.areaName(r.area))}</span><span class="lanes">${bars}</span></button>`;
+    return `<button type="button" class="row" data-area="${esc(r.area)}" aria-pressed="${chosen.includes(r.area)}" aria-label="${esc(`${m.areaName(r.area)}: ${spoken}`)}" style="height:${r.warnings.length * lane}px"><span>${r.area === state.zone ? "★ " : ""}${esc(m.areaName(r.area))}</span><span class="lanes">${bars}</span></button>`;
   }).join("");
   const guides = nights.map((n) => `<u style="left:${m.toPos(n, t0)}%"></u>`).join("");
   const empty = shown() ? "Nenhuma área com avisos nos próximos 3 dias." : state.warningsError ? "Avisos indisponíveis." : "";
-  $("rows").innerHTML = rows ? `<div class="rowsin"><div class="guides">${guides}<u class="cur" style="left:${pos}%"></u></div>${rows}</div>` : `<p class="muted legend">${empty}</p>`;
+  $("rows").innerHTML = rows ? `<div class="rowsin"><div class="guides"><s></s>${guides}<u class="cur" style="left:${pos}%"></u></div>${rows}</div>` : `<p class="muted legend">${empty}</p>`;
 }
 
 function select(next) {
@@ -379,9 +407,9 @@ function drawDots() {
       const r = past ? m.recordAt(s, state.t) : s;
       const value = r?.[field] ?? null, sel = s.id === state.station;
       if (r) hours.push(r.t);
-      const radius = (inset || slot.region === "p" ? 3.5 : small() ? 6 : 5) + (sel ? 3 : 0);
+      const radius = (slot.region === "p" ? 2.5 : inset ? 3.5 : small() ? 6 : 5) + (sel ? 3 : 0);
       L.circleMarker([s.lat, s.lon], { radius: value === null && !sel ? radius - 1.5 : radius,
-        color: sel ? "#fff" : value === null ? "#8FA3AB" : "#0B1216", weight: sel ? 2.5 : inset ? 1 : 1.5,
+        color: sel ? "#fff" : value === null ? "#8FA3AB" : "#0B1216", weight: sel ? 2.5 : inset || slot.region === "p" ? 0.75 : 1.5, interactive: !(inset && small()),
         fillColor: m.colorOf(scale, value) ?? "#0B1216", fillOpacity: value === null ? 0.4 : 1, bubblingMouseEvents: false })
         .bindTooltip(`${esc(s.name)}: ${value === null ? "sem dados" : `${fmt(value)} ${scale.unit}, ${m.clock(r.t)}`}`)
         .on("click", () => openStation(s.id)).addTo(slot.dots);
@@ -494,7 +522,7 @@ function render() {
   const f = document.activeElement, data = f?.dataset ?? {};
   const key = ["area", "group", "chart", "region"].find((k) => data[k]);
   const value = key && data[key], scroll = $("rows").scrollTop;
-  drawHeadline(); drawAreas(); drawImageTime(); drawWarnings(); drawTimeline();
+  drawHeadline(); drawZone(); drawAreas(); drawImageTime(); drawWarnings(); drawTimeline();
   $("rows").scrollTop = scroll;
   if (key && !f.isConnected) document.querySelector(`[data-${key}="${CSS.escape(value)}"]`)?.focus({ preventScroll: true });
 }
@@ -580,6 +608,14 @@ async function refresh() {
 function listen() {
   $("layer").innerHTML = Object.entries(sat.PRODUCTS).map(([k, p]) => `<option value="${k}">${p.name}</option>`).join("");
   $("layer").onchange = (e) => { stop(); state.t = null; state.product = e.target.value; state.latest = null; state.imageError = false; drawInfo(); drawDots(); render(); loadImage(); };
+  $("zone").insertAdjacentHTML("beforeend", [["Continente", "c"], ["Madeira", "m"], ["Açores", "a"]].map(([name, region]) =>
+    `<optgroup label="${name}">${Object.entries(m.AREAS).filter(([c]) => m.regionOf(c) === region)
+      .sort((a, b) => a[1].localeCompare(b[1], "pt")).map(([c, n]) => `<option value="${c}">${n}</option>`).join("")}</optgroup>`).join(""));
+  try { state.zone = localStorage.getItem("zone") ?? ""; } catch { /* storage blocked */ }
+  if (!(state.zone in m.AREAS)) state.zone = "";
+  $("zone").value = state.zone;
+  if (state.zone) state.main = m.regionOf(state.zone);
+  $("zone").onchange = (e) => setZone(e.target.value);
   $("about").onclick = () => { $("info").hidden = !$("info").hidden; $("about").setAttribute("aria-expanded", String(!$("info").hidden)); };
   $("play").onclick = play;
   $("dots").value = small() ? "off" : "temp";
