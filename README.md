@@ -112,7 +112,9 @@ comes from `data/warnings`.
   forecast, not what happened.
 - A warning issued and withdrawn between two runs is not recorded.
 - "Hourly" and "every 6 h" are targets. GitHub starts scheduled runs late and skips
-  many, so an attempt is scheduled every 10 min and only what is due is fetched.
+  many, so each run starts the next one after a wait of 55 min. The wait is the timer
+  of the `archive-wait` environment in the repository settings. An hourly schedule
+  restarts the chain if it breaks.
   Stations recover after a gap of up to about 23 h; warnings do not recover.
 - Wind is the hourly mean. The feed has no gusts.
 - Warning times are read as UTC, as on IPMA's warnings page. IPMA does not state

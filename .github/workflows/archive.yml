@@ -1,22 +1,24 @@
 name: Archive
 
+# Each run starts the next one after a wait, because GitHub starts scheduled runs hours
+# late and skips most of them. The wait is the timer of the "archive-wait" environment
+# (Settings > Environments) and uses no runner. The schedule only restarts a broken chain.
+# The script fetches only what is due: warnings 1 h, stations 6 h.
 on:
-  # GitHub starts scheduled runs hours late and drops many of them. Many attempts are
-  # scheduled and the script fetches only what is due: warnings 1 h, stations 6 h.
   schedule:
-    - cron: "3-59/10 * * * *"
-  workflow_dispatch:             # both datasets
+    - cron: "17 * * * *"
+  workflow_dispatch:
 
-permissions:
-  contents: write
-
-# One run at a time: every run appends to the same files.
-concurrency:
-  group: archive
-  cancel-in-progress: false
+permissions: {}
 
 jobs:
   archive:
+    # One at a time: every run appends to the same files.
+    concurrency:
+      group: archive
+      cancel-in-progress: false
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -25,16 +27,7 @@ jobs:
           ref: ${{ github.ref_name }} # newest commit, even if this run waited in the queue
 
       - name: Fetch what is due
-        if: ${{ github.event_name == 'schedule' }}
         run: python3 scripts/archive.py due
-
-      - name: Warnings
-        if: ${{ github.event_name != 'schedule' }}
-        run: python3 scripts/archive.py warnings
-
-      - name: Stations
-        if: ${{ !cancelled() && github.event_name != 'schedule' }}
-        run: python3 scripts/archive.py stations
 
       # Also after a failure: the log of failed runs is part of the archive.
       - name: Commit data
@@ -48,5 +41,31 @@ jobs:
           for i in 1 2 3; do
             git pull -q --rebase && git push -q && exit 0
             sleep 5
+          done
+          exit 1
+
+  next:
+    needs: archive
+    if: ${{ !cancelled() }} # a failed download must not stop the archive
+    # Only one run waits: a newer run replaces the one that is waiting.
+    concurrency:
+      group: archive-next
+      cancel-in-progress: true
+    environment:
+      name: archive-wait
+      deployment: false
+    permissions:
+      actions: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Start the next run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          for i in 1 2 3 4 5; do
+            gh workflow run archive.yml --ref "$GITHUB_REF_NAME" && exit 0
+            sleep 60
           done
           exit 1
