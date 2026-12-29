@@ -31,7 +31,7 @@ button{border:0;background:none;padding:0;text-align:left}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 header a b{display:none;font-weight:400}
 /* Icons take the colour of the text beside them. */
-.pick>span::before,.tool::before,#play::before,#legendtoggle::before,.enlarge::before,.glyph::before{content:"";flex:none;width:1.125rem;height:1.125rem;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
+.pick>span::before,.tool::before,#plays button::before,#legendtoggle::before,.enlarge::before,.glyph::before{content:"";flex:none;width:1.125rem;height:1.125rem;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
 .tool.radar{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 12 18.500 5.500M12 3a9 9 0 1 0 9 9M12 7.500a4.500 4.500 0 1 0 4.500 4.500'/%3E%3C/svg%3E")}
 .sat{--i:var(--sat)}.model{--i:var(--model)}.gauge{--i:var(--gauge)}.hazard{--i:var(--hazard)}.iso{--i:var(--iso)}.front{--i:var(--front)}.info{--i:var(--info)}.enlarge{--i:var(--zoom)}
 /* One symbol for each phenomenon. */
@@ -44,7 +44,7 @@ header a b{display:none;font-weight:400}
 .hot{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.400 1.400M17.600 17.600 19 19M5 19l1.400-1.400M17.600 6.400 19 5'/%3E%3C/svg%3E")}
 .cold{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 14V5a2 2 0 1 1 4 0v9a4 4 0 1 1-4 0zM18 5h4M18 9h3'/%3E%3C/svg%3E")}
 .other{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4 2.500 20h19zM12 10v4M12 17v.1'/%3E%3C/svg%3E")}
-#legendtoggle{--i:var(--layers)}#play{--i:var(--play)}#play[aria-pressed=true]{--i:var(--pause)}
+#legendtoggle{--i:var(--layers)}#plays button{--i:var(--play)}#plays button[aria-pressed=true]{--i:var(--pause)}
 select{appearance:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%239AD8F0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2 4 4 4 4-4'/%3E%3C/svg%3E") right .75rem center/.75rem no-repeat var(--bg);padding-right:2rem!important}
 button,select,.pick{transition:background-color .15s,border-color .15s}
 
@@ -277,10 +277,11 @@ aside #station{border-color:var(--accent);background:var(--raised)}
 /* timeline */
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:0 .875rem;min-height:2.25rem}
 .bar strong{font-size:1rem}
-.bar button{height:2.25rem;padding:0 .875rem;border:1px solid var(--accent);border-radius:1.25rem;color:var(--link)}
-.bar #play{display:flex;align-items:center;gap:.5rem;background:var(--accent);color:#06222E;font-weight:600}
-.bar #play:hover{background:#8AD8F5;color:#06222E}
-.bar #play:disabled{border-color:var(--line);background:var(--raised);color:#8FA3AB;cursor:default}
+#plays{display:flex;gap:.5rem}
+.bar button,#plays button{height:2.25rem;padding:0 .875rem;border:1px solid var(--accent);border-radius:1.25rem;color:var(--link)}
+#plays button{display:flex;align-items:center;gap:.5rem;background:var(--accent);color:#06222E;font-weight:600}
+#plays button:hover{background:#8AD8F5;color:#06222E}
+#plays button:disabled{border-color:var(--line);background:var(--raised);color:#8FA3AB;cursor:default}
 .axis,.row{display:grid;grid-template-columns:var(--name) minmax(0,1fr);font-size:.875rem}
 .axis>.muted{align-self:end;padding-bottom:.25rem;font-size:.8125rem}
 .scale{position:relative;height:2.75rem}
@@ -369,8 +370,12 @@ footer p+p{margin-top:.25rem}
   #region{position:static;margin:.5rem .875rem 0;flex-wrap:wrap;font-size:.8125rem;box-shadow:none}
   #region button{flex:1 1 auto;height:2.75rem;justify-content:center;padding:0 3px;gap:.25rem}
   #region .enlarge{display:none}
-  /* The headline above the map already says this. */
-  #mapnow>strong,#mapnow>span,#mapnow:not(:has(button)){display:none}
+  #plays{margin:.5rem .875rem 0}
+  #plays button{flex:1 1 0;justify-content:center;height:2.75rem;padding:0 .5rem;white-space:nowrap}
+  /* The headline above the map already says this. The colours and another time are repeated here. */
+  #mapnow:not(:has([data-goto=now]))>strong,#mapnow>span:not(.key),#mapnow:not(:has(button,.key)){display:none}
+  #mapnow>.key,#mapnow>button:last-child{flex-basis:auto}
+  #mapstate{left:.5rem;top:calc(var(--maph) - 2.75rem);bottom:auto;transform:translateY(-100%);max-width:min(17rem,100% - 1rem);font-size:.8125rem}
   #mapnow{position:static;max-width:none;flex-flow:row wrap;gap:0 .75rem;margin:.5rem .875rem 0;box-shadow:none}
   .leaflet-control-zoom{display:none}
   #controls{position:static;height:auto;padding:.5rem .875rem 0;grid-template-columns:repeat(6,minmax(0,1fr));gap:.375rem;background:none}

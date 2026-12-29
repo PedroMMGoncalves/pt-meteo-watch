@@ -851,7 +851,6 @@ async function loadForecast() {
   $("isobars").setAttribute("aria-pressed", String(state.isobars));
   $("forecast").value = state.forecast;
   drawFields();
-  if (!state.playing) playLabel();
   drawForecast();
   drawInfo();
   if (!key) return;
@@ -1203,33 +1202,50 @@ function setTime(t) {
   render();
 }
 
-// The animation shows the forecast, except with the radar, which only has the past.
-const ahead = () => !state.radar && Boolean(state.forecast || state.isobars || state.fronts);
+// Two animations: the images of the past 3 h, and the forecast.
+const PLAY = { playpast: ["Últimas 3 h", "Animar: Últimas 3 h de satélite e radar"], play: ["Próximos 3 dias", "Animar: Próximos 3 dias de previsão"] };
 function playLabel() {
-  $("play").textContent = ahead() ? "Animar 72 h" : "Animar 3 h";
-  $("play").disabled = !ahead() && Boolean(sat.PRODUCTS[state.product].daily);
+  for (const [id, [text, name]] of Object.entries(PLAY)) {
+    $(id).textContent = text;
+    $(id).setAttribute("aria-label", name);
+    $(id).setAttribute("aria-pressed", "false");
+  }
+  $("playpast").disabled = Boolean(sat.PRODUCTS[state.product].daily);
+}
+/** On a phone the two buttons are right below the map, so that both are on the screen. */
+function placePlay() {
+  const at = small() ? $("region") : $("cursor");
+  if ($("plays").nextElementSibling !== at) at.before($("plays"));
 }
 let run = 0; // identifies the animation in progress; a new one stops the old
 function stop() {
   run++;
   state.playing = false;
   playLabel();
-  $("play").setAttribute("aria-pressed", "false");
+  setNote();
 }
-async function play() {
-  if (state.playing) { stop(); setTime(null); return; }
-  const future = ahead();
-  if (state.latest === null && !future) return;
-  const id = ++run;
+async function play(future) {
+  const again = state.playing && state.playingAhead === future;
+  if (state.playing) { stop(); setTime(null); }
+  if (again || (state.latest === null && !future)) return;
+  if (future && !state.forecast && !state.isobars && !state.fronts) {
+    state.forecast = "rain";
+    loadForecast();
+    notice("A mostrar a previsão de chuva. Pode escolher outra em Previsão.");
+  }
+  const id = ++run, button = $(future ? "play" : "playpast");
   state.playing = true;
-  $("play").setAttribute("aria-pressed", "true");
-  $("play").textContent = "A carregar…";
+  state.playingAhead = future;
+  setNote();
+  button.removeAttribute("aria-label");
+  button.setAttribute("aria-pressed", "true");
+  button.textContent = "A carregar…";
   const start = now(), steps = future ? fc.steps(start) : sat.frames(state.product, start, state.latest);
   const rain = future && state.forecast === "rain", set = fc.LAYERS[state.forecast]?.source === "dwd" ? fc.LAYERS[state.forecast].set : state.forecast === "gusts" ? "wind" : "";
   const jobs = !future ? [] : [...new Set(steps.flatMap(fc.around))].flatMap((t) => [set && [set, state.main, t], (state.isobars || state.fronts) && ["pressure", "", t]].filter(Boolean));
   const urls = !future ? steps.map((t) => sat.frameUrl(state.product, state.main, t)) : rain ? steps.map((t) => fc.rainUrl(state.main, t)) : [];
   let loaded = 0;
-  const progress = () => { loaded++; if (id === run && $("play").textContent !== "Parar") $("play").textContent = `A carregar, ${Math.round((loaded / (urls.length + jobs.length)) * 100)} %`; };
+  const progress = () => { loaded++; if (id === run && button.textContent !== "Parar") button.textContent = `A carregar, ${Math.round((loaded / (urls.length + jobs.length)) * 100)} %`; };
   let ok = new Set(), finished = false;
   const all = Promise.all([future ? fc.keepRain(urls, progress) : sat.preload(urls), fc.preloadFields(jobs, progress)]).then(([list]) => { ok = new Set(list); finished = true; });
   if (rain) all.then(() => id === run && fc.keepRain(slots.slice(1).filter((s) => s.el.clientWidth).flatMap((s) => steps.map((t) => fc.rainUrl(s.region, t)))));
@@ -1245,7 +1261,7 @@ async function play() {
   while (id === run && !finished && !times.slice(0, 13).every(ready)) await wait(100);
   if (id !== run) return;
   if (finished && times.filter(ready).length < 2) { stop(); if (future) notice("Não foi possível carregar a previsão. Tente mais tarde."); else { state.imageError = true; drawImageTime(); } return; }
-  $("play").textContent = "Parar";
+  button.textContent = "Parar";
   for (let i = 0; id === run; i = (i + 1) % times.length) {
     while (id === run && !finished && !ready(times[i])) await wait(100);
     if (id !== run) return;
@@ -1380,7 +1396,8 @@ function listen() {
   $("zone").onchange = (e) => setZone(e.target.value);
   $("share").onclick = share;
   $("about").onclick = () => { $("info").hidden = !$("info").hidden; $("about").setAttribute("aria-expanded", String(!$("info").hidden)); };
-  $("play").onclick = play;
+  $("play").onclick = () => play(true);
+  $("playpast").onclick = () => play(false);
   $("dots").value = Math.min(innerWidth, innerHeight) <= 700 && small() ? "off" : "temp";
   $("dots").onchange = drawDots;
   $("now").onclick = () => { stop(); setTime(null); };
@@ -1417,7 +1434,7 @@ function listen() {
     if (b.dataset.chart) { state.chart = b.dataset.chart; drawStation(); document.querySelector(`[data-chart=${state.chart}]`)?.focus(); }
   });
   let resized = 0; // the maps follow their own size; marks and lists follow the window
-  addEventListener("resize", () => { clearTimeout(resized); resized = setTimeout(() => { drawDots(); drawQuakes(); render(); }, 200); });
+  addEventListener("resize", () => { clearTimeout(resized); resized = setTimeout(() => { placePlay(); drawDots(); drawQuakes(); render(); }, 200); });
   setInterval(() => { if (state.t === null) { drawForecast(); drawFronts(); drawRadar(); render(); } }, 60e3);
   setInterval(() => { if (!document.hidden) refresh(); }, REFRESH);
   document.addEventListener("visibilitychange", () => { if (!document.hidden && now() - last > REFRESH) refresh(); });
@@ -1426,6 +1443,7 @@ function listen() {
 $("year").textContent = new Date().getFullYear();
 listen();
 openLink();
+placePlay();
 playLabel();
 drawInfo();
 state.areas = await (await sat.get("data/areas.json")).json();

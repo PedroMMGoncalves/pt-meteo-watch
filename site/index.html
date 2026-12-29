@@ -111,7 +111,10 @@
 
   <section id="timeline" aria-label="Áreas afetadas ao longo do tempo">
     <div class="bar">
-      <button type="button" id="play" aria-pressed="false">Animar 3 h</button>
+      <div id="plays" role="group" aria-label="Animação">
+        <button type="button" id="playpast" aria-pressed="false">Últimas 3 h</button>
+        <button type="button" id="play" aria-pressed="false">Próximos 3 dias</button>
+      </div>
       <strong id="cursor"></strong>
       <span class="muted hint">Arraste para ver outro momento: 3 h de satélite, 3 dias de avisos e previsão</span>
       <button type="button" id="now" hidden>Voltar a agora</button>
