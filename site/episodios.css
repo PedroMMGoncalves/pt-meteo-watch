@@ -157,3 +157,8 @@
 #metarchart .keys li{display:flex;align-items:center;gap:.375rem;white-space:nowrap}
 #metarchart .keys svg{width:1.5rem;height:.75rem}
 #metarchart .hair{stroke:#fff}
+.storms,.photos{margin:0;padding:0;list-style:none}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,18rem),1fr));gap:.75rem 1.5rem}
+.photos small,.storms small{display:block;color:var(--muted);font-size:.875rem}
+.storms a,.photos li>a{display:inline-flex;align-items:center;min-height:2.75rem}
+.photos li>a+a{margin-left:1.25rem}

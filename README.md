@@ -36,6 +36,7 @@ what was warned can be compared with what was measured.
 | `data/metar/YYYY/YYYY-MM-DD.csv` | Weather reports of 21 aerodromes (METAR and SPECI): raw report, mean wind and gust in knots | every run |
 | `data/metar/days.csv` | Highest mean wind and gust of each aerodrome and UTC day, in knots | every run |
 | `data/episodes/` | Warning episodes, their versions and station values, see [Warning episodes and reports](#warning-episodes-and-reports) | every run |
+| `data/storms/` | Storms with a name: days, facts with their source and links to photos at Arquivo.pt | by hand |
 | `data/reports/` | Report of each complete month (JSON and CSV) | monthly |
 | `data/comparison/` | Warnings and the ICON forecast against the stations | daily |
 | `data/fronts.json` | Fronts of the current analysis and forecast charts, without history | when a chart is new |
@@ -506,6 +507,15 @@ against 5.5 for the mean) and humidity (11 against 12 %) have no map because the
 improves on the mean, and rain was too rare in those hours to test. One day of fog and inversions is
 not all weather: repeat it in other seasons. Altitudes are in `site/data/elevation.json`, made by
 `scripts/build_elevation.py`; run it again when IPMA adds stations, because one without altitude is not used.
+
+## Storms
+
+The page [Storms](https://pedrommgoncalves.github.io/pt-meteo-watch/episodios.html#tempestades) joins the
+measured values of the days of a storm with links to photos of the damage, by municipality. The photos
+are found with the image search of [Arquivo.pt](https://arquivo.pt/) and looked at one by one, because a
+caption often belongs to another picture. Only the link, a short title, the author when known and the
+place are kept. `place_from` says where the place was read: caption, text of the page or name of the file.
+To add a storm, write `data/storms/<id>.json` and its line in `data/storms/index.json`.
 
 ## Warning episodes and reports
 

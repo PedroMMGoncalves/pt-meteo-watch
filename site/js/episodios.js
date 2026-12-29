@@ -5,6 +5,7 @@ import * as x from "./episodes.js";
 import * as st from "./stats.js";
 import * as hs from "./history.js";
 import * as ev from "./event.js";
+import * as sr from "./storms.js";
 import * as sx from "./stations.js";
 import * as mt from "./metar.js";
 import { chart, parseTable } from "./series.js";
@@ -341,7 +342,17 @@ async function history(_, { id, at, area, full }) {
 
 let shown = null; // the report on the page, for its CSV
 const readAll = (paths, parse, from) => Promise.all(paths.map((p) => read(p, parse, from)));
-async function event(index, to, now) {
+async function stormsView() {
+  return `${heading("Tempestades")}${sr.listHtml((await read("storms/index.json", JSON.parse)) ?? [])}`;
+}
+async function stormView(index, { id }, now) {
+  const [storm, towns] = await Promise.all([read(`storms/${id}.json`, JSON.parse), local$("data/towns.json")]);
+  if (!storm) return `${heading("Tempestade desconhecida")}<p>Essa ficha não existe. <a href="#tempestades">Ver todas as tempestades</a></p>`;
+  return event(index, { area: "c", from: storm.from, to: storm.to }, now, { title: `Tempestade ${esc(storm.name)}, ${ev.spanName(storm.from, storm.to)}`,
+    top: `<p><a href="#tempestades">Todas as tempestades</a></p>${sr.factsHtml(storm)}`, photos: sr.photosHtml(storm.photos, towns, storm.accessed) });
+}
+/** Report of some days in a place. A storm has its own title, facts and photos around it. */
+async function event(index, to, now, storm = null) {
   const { area, from, to: end } = to, today = local(now).date, wrong = ev.problem({ area, from, to: end }, now), blank = !area && !from;
   const form = ev.formHtml(to, today, blank ? "" : wrong);
   shown = null;
@@ -364,9 +375,9 @@ async function event(index, to, now) {
   const points = d[net].rain.filter((r) => at.has(r.id)).map((r) => ({ ...at.get(r.id), rain: r.sum }));
   if (points.length) d.map = `${st.map(points, area, "rain", days.length > 1 ? "month" : "day", features.features)}<p class="caption">Total de chuva no período, em mm, nas estações ${net === "ipma" ? "do IPMA" : "do SNIRH"}.</p>`;
   const some = ["rain", "wind_max", "tmax", "tmin"].some((k) => d.ipma[k].length || d.snirh[k].length), open = end >= ev.plus(today, -2);
-  return `${heading(`${st.placeName(area)}, ${ev.spanName(from, end)}`)}<div class="noprint">${form}</div>
+  return `${heading(storm?.title ?? `${st.placeName(area)}, ${ev.spanName(from, end)}`)}${storm ? storm.top : `<div class="noprint">${form}</div>`}
     <p class="caption noprint"><button type="button" class="print">Imprimir ou guardar em PDF</button> <button type="button" class="print" id="evcopy">Copiar ligação</button> ${some ? '<button type="button" class="print" id="evcsv">Descarregar valores (CSV)</button>' : ""} <span id="evdone" role="status"></span></p>
-    <section><h3>Resumo</h3>${ev.summaryHtml(d)}${open ? "<p><strong>Provisório.</strong> Ainda podem chegar valores destes dias.</p>" : ""}
+    ${storm?.photos ?? ""}<section><h3>${storm ? "Medido nas estações do continente" : "Resumo"}</h3>${ev.summaryHtml(d)}${open ? "<p><strong>Provisório.</strong> Ainda podem chegar valores destes dias.</p>" : ""}
       <p class="muted">São valores de estações, que são pontos: entre elas pode ter chovido ou ventado mais. Só entram valores medidos, depois do controlo de qualidade desta página.</p></section>
     ${ev.warningsHtml(d, (e) => x.stateOf(e, null, now, Date.parse(index.last_check)))}${["rain", "wind_max", "tmax", "tmin"].map((k) => ev.variableHtml(k, d)).join("")}${ev.occurrencesHtml(d)}
     <p class="caption">Relatório de uma página independente e não oficial, feito a ${st.periodName(today)}, às ${local(now).time}. Fontes: IPMA; SNIRH, Agência Portuguesa do Ambiente; ANEPC; NOAA (aeródromos). ${esc(location.origin + location.pathname)}${ev.link(area, from, end)}</p>`;
@@ -392,11 +403,11 @@ view.addEventListener("click", async (e) => {
 
 // ----------------------------------------------------------------------- start
 
-const VIEWS = { list, episode: sheet, report, compare, stats, stations: stationsView, station: stationView, state: stateView, history, event };
+const VIEWS = { list, episode: sheet, report, compare, stats, stations: stationsView, station: stationView, state: stateView, history, event, storm: stormView, storms: stormsView };
 /** The four subjects of the menu, with the pages of each. */
 const GROUPS = { warnings: [["list", "#", "Episódios"], ["compare", "#comparacao", "Comparação"]], stations: [["stations", "#estacoes", "Lista"], ["state", "#estado", "Estado das estações"]],
-  stats: [["stats", "#estatisticas", ""]], reports: [["event", "#evento", "De um evento"], ["report", "#relatorio", "Mensal"]] };
-const PARENT = { episode: "list", station: "stations", history: "stations" };
+  stats: [["stats", "#estatisticas", ""]], reports: [["event", "#evento", "De um evento"], ["storms", "#tempestades", "Tempestades"], ["report", "#relatorio", "Mensal"]] };
+const PARENT = { episode: "list", station: "stations", history: "stations", storm: "storms" };
 function menu(view) {
   const own = PARENT[view] ?? view, [group, pages] = Object.entries(GROUPS).find(([, list]) => list.some(([v]) => v === own));
   for (const a of nav) if (a.dataset.group === group) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");

@@ -130,6 +130,8 @@ export function route(hash) {
   if (date) return { view: "episode", id, month: `${date[1]}-${date[2]}` };
   if (q.has("relatorio")) return { view: "report", month: month.test(q.get("relatorio")) ? q.get("relatorio") : null };
   if (q.has("evento")) return { view: "event", ...eventOf(q) };
+  if (q.has("tempestades")) return { view: "storms" };
+  if (/^[a-z][a-z0-9-]{1,40}$/.test(q.get("tempestade") ?? "")) return { view: "storm", id: q.get("tempestade") };
   if (q.has("comparacao")) return { view: "compare" };
   const place = (v) => (/^([A-Z]{3}|[cma])$/.test(v ?? "") ? v : "c"), net = q.get("rede");
   if (q.has("estacoes")) return { view: "stations", area: place(q.get("area")), net: /^[ISA]$/.test(net ?? "") ? net : "T" };
