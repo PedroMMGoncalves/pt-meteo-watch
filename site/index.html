@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Avisos e satélite, Portugal</title>
-<meta name="description" content="Avisos meteorológicos do IPMA, imagens de satélite e observações das estações em Portugal continental, Madeira e Açores. Página não oficial.">
+<title>Avisos, satélite e previsão, Portugal</title>
+<meta name="description" content="Avisos meteorológicos do IPMA, imagens de satélite, previsão e observações das estações em Portugal continental, Madeira e Açores. Página não oficial.">
 <meta name="theme-color" content="#0B1216">
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
@@ -14,7 +14,7 @@
 <body>
 <a class="skip" href="#h-warnings">Saltar para os avisos</a>
 <header>
-  <h1>Avisos e satélite, Portugal</h1>
+  <h1>Avisos, satélite e previsão</h1>
   <span class="tag">Página não oficial</span>
   <span id="read" class="muted"></span>
   <button type="button" id="share">Partilhar<span> esta vista</span></button>
@@ -44,8 +44,7 @@
     <div id="region" role="group" aria-label="Região no mapa"></div>
     <div id="controls">
       <select id="layer" aria-label="Tipo de imagem"></select>
-      <button type="button" id="about" aria-expanded="false" aria-controls="info">Sobre a imagem</button>
-      <button type="button" id="play" aria-pressed="false">Animar 3 h</button>
+      <select id="forecast" aria-label="Previsão no mapa"><option value="">Sem previsão</option></select>
       <select id="dots" aria-label="Valores das estações">
         <option value="off">Sem estações</option>
         <option value="temp">Estações: temperatura</option>
@@ -54,9 +53,15 @@
         <option value="rain24">Estações: chuva 24 h</option>
         <option value="wind">Estações: vento</option>
       </select>
+      <button type="button" id="isobars" aria-pressed="false">Isóbaras</button>
+      <button type="button" id="play" aria-pressed="false">Animar 3 h</button>
+      <button type="button" id="about" aria-expanded="false" aria-controls="info">Sobre o mapa</button>
     </div>
     <div id="info" hidden></div>
-    <div id="scale" hidden></div>
+    <div id="scales">
+      <div id="fscale" class="scalebox" hidden></div>
+      <div id="scale" class="scalebox" hidden></div>
+    </div>
     <p id="imagetime"></p>
   </section>
 
@@ -66,6 +71,10 @@
       <h2 id="h-warnings" tabindex="-1">Avisos</h2>
       <p id="selection" hidden></p>
       <div id="warnings"></div>
+    </section>
+    <section aria-labelledby="h-near">
+      <h2 id="h-near">Estações perto do critério de aviso</h2>
+      <div id="near"><p class="muted">A ler as observações…</p></div>
     </section>
     <section aria-labelledby="h-extremes">
       <h2 id="h-extremes">Extremos das últimas 24 h</h2>
@@ -80,7 +89,7 @@
   <section id="timeline" aria-label="Áreas afetadas ao longo do tempo">
     <div class="bar">
       <strong id="cursor"></strong>
-      <span class="muted hint">Arraste para ver outro momento: 3 h de satélite, 3 dias de avisos</span>
+      <span class="muted hint">Arraste para ver outro momento: 3 h de satélite, 3 dias de avisos e previsão</span>
       <button type="button" id="now" hidden>Voltar a agora</button>
     </div>
     <div class="axis">
@@ -97,8 +106,8 @@
   <a class="logo" href="https://www.ipma.pt/"><img src="img/ipma.svg" alt="IPMA" width="116" height="26"></a>
   <div>
     <p><strong>Página independente e não oficial.</strong> Não a use para decisões de segurança. Em emergência, siga a Proteção Civil e ligue 112.</p>
-    <p>Avisos e observações: Instituto Português do Mar e da Atmosfera (IPMA). Imagens: <span lang="en">Contains modified EUMETSAT Meteosat data <span id="year">2026</span></span>. Limites: CAOP 2025, Direção-Geral do Território; na Madeira, a divisão entre costas e montanhas é aproximada.</p>
-    <p>As observações não têm controlo de qualidade documentado. O vento é a média horária, sem rajadas. <a href="https://github.com/PedroMMGoncalves/pt-meteo-watch">Código e arquivo de dados</a></p>
+    <p>Avisos e observações: Instituto Português do Mar e da Atmosfera (IPMA). Imagens: <span lang="en">Contains modified EUMETSAT Meteosat data and Copernicus Sentinel data <span id="year">2026</span></span>. Previsão, que não é do IPMA: chuva e pressão do <a href="https://www.dwd.de/">Deutscher Wetterdienst</a>; vento, rajadas e ondas <a href="https://open-meteo.com/" lang="en">Weather data by Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.pt">CC BY 4.0</a>), interpolados nesta página. Limites: CAOP 2025, Direção-Geral do Território; na Madeira, a divisão entre costas e montanhas é aproximada.</p>
+    <p>As observações não têm controlo de qualidade documentado. O vento das estações é a média horária, sem rajadas. <a href="https://github.com/PedroMMGoncalves/pt-meteo-watch">Código e arquivo de dados</a></p>
   </div>
 </footer>
 </body>

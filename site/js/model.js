@@ -180,24 +180,28 @@ export function midnights(now) {
 // ------------------------------------------------------------------ shared link
 
 /** Text after "#" that reopens the page in the same state. */
-export function toLink({ main, product, dots, area, station, t }) {
+export function toLink({ main, product, dots, area, station, forecast, isobars, t }) {
   const q = new URLSearchParams({ regiao: main, imagem: product, estacoes: dots });
   if (area) q.set("area", area);
   if (station) q.set("estacao", station);
+  if (forecast) q.set("previsao", forecast);
+  if (isobars) q.set("isobaras", "1");
   if (t !== null) q.set("hora", new Date(t).toISOString().slice(0, 16) + "Z");
   return q.toString();
 }
 
 /** Read a link. Unknown values are ignored. A time that is no longer on the axis
  *  gives t = null and expired = true. */
-export function fromLink(hash, products, now) {
+export function fromLink(hash, products, now, layers = {}) {
   const q = new URLSearchParams(hash.replace(/^#/, "")), out = {};
   const take = (key, name, valid) => { const v = q.get(name); if (v !== null && valid(v)) out[key] = v; };
-  take("main", "regiao", (v) => ["p", "c", "a", "m"].includes(v));
+  take("main", "regiao", (v) => ["n", "p", "c", "a", "m"].includes(v));
   take("product", "imagem", (v) => Object.hasOwn(products, v));
   take("dots", "estacoes", (v) => v === "off" || Object.hasOwn(SCALES, v));
   take("area", "area", (v) => Object.hasOwn(AREAS, v));
   take("station", "estacao", (v) => /^\d{1,12}$/.test(v));
+  take("forecast", "previsao", (v) => Object.hasOwn(layers, v));
+  if (q.get("isobaras") === "1") out.isobars = true;
   const t = Date.parse(q.get("hora") ?? "");
   if (!Number.isNaN(t)) {
     out.expired = t < now - PAST_H * HOUR || t > now + FUTURE_H * HOUR;

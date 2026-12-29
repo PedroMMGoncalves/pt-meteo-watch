@@ -46,7 +46,10 @@ aside{grid-area:side;padding:0 20px 0 18px;overflow:auto;height:0;min-height:100
 #map,.insetmap{position:absolute;inset:0;background:#14202A;font:inherit}
 .leaflet-container{font:inherit}
 .leaflet-image-layer{transition:filter .2s}
-.future .leaflet-image-layer{filter:brightness(.78) saturate(.75)}
+.future .sat{filter:brightness(.78) saturate(.75)}
+.field{opacity:.62}
+.rainmap{opacity:.8}
+.particles{position:absolute;inset:0;width:100%;height:100%;z-index:401;pointer-events:none}
 .leaflet-tooltip.name{padding:1px 7px;border:0;border-radius:4px;background:#0B1216E0;color:var(--text);font-weight:600;font-size:14px;box-shadow:none}
 .leaflet-tooltip.name::before{display:none}
 .leaflet-bar a,.leaflet-bar a:hover{background:var(--bg);color:var(--text);border-color:var(--line)}
@@ -63,18 +66,25 @@ aside{grid-area:side;padding:0 20px 0 18px;overflow:auto;height:0;min-height:100
 #region button[aria-pressed=true]{background:var(--sel);font-weight:600}
 .whole #insets{display:none}
 .whole #region{left:12px}
-#controls{position:absolute;right:12px;top:12px;z-index:600;width:204px;display:flex;flex-direction:column;gap:6px}
-#controls>*{height:44px;width:100%;padding:0 12px;border:0;border-radius:6px;background:var(--panel)}
+#controls{position:absolute;right:12px;top:12px;z-index:600;width:212px;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#controls select,#about{grid-column:1/-1}
+#controls>*{height:40px;width:100%;padding:0 12px;border:0;border-radius:6px;background:var(--panel)}
 #controls button{color:var(--link)}
+#controls button[aria-pressed=true]{background:var(--sel);color:#fff;box-shadow:inset 0 0 0 1px #6E8088}
+#controls button:disabled{color:#8FA3AB;cursor:default}
 option{background:var(--bg)}
-#info{position:absolute;right:228px;top:12px;z-index:700;width:300px;max-height:calc(100% - 24px);overflow:auto;padding:12px 14px;border-radius:6px;background:#0B1216F7;font-size:14px}
+#info{position:absolute;right:236px;top:12px;z-index:700;width:300px;max-height:calc(100% - 24px);overflow:auto;padding:12px 14px;border-radius:6px;background:#0B1216F7;font-size:14px}
 #info p+p{margin-top:8px}
 #imagetime{position:absolute;right:12px;bottom:12px;z-index:500;padding:5px 10px;border-radius:6px;background:var(--panel);font-size:13px}
 
-#scale{position:absolute;right:12px;bottom:48px;z-index:500;padding:6px 10px;border-radius:6px;background:var(--panel);font-size:13px}
-#scale div{display:flex;margin-top:4px}
-#scale span{width:25px;font-size:12px;color:var(--muted)}
-#scale span::before{content:"";display:block;height:9px;margin-bottom:1px;background:var(--c)}
+#scales{position:absolute;right:12px;bottom:48px;z-index:500;display:flex;flex-direction:column;align-items:flex-end;gap:6px;max-width:320px}
+.scalebox{padding:6px 10px;border-radius:6px;background:var(--panel);font-size:13px}
+.scalebox div{display:flex;margin-top:4px}
+.scalebox div span{width:25px;font-size:12px;color:var(--muted)}
+.scalebox div span::before{content:"";display:block;height:9px;margin-bottom:1px;background:var(--c)}
+
+.scalebox small{display:block;font-size:12px;color:var(--muted)}
+.scalebox button{min-height:24px}
 
 /* side panel */
 aside section{margin-bottom:14px}
@@ -110,7 +120,10 @@ tr.open>*{border-bottom:0}
 .extremes button{display:block;width:100%;min-height:26px}
 .extremes button:hover span,.extremes button span{text-decoration:underline;text-decoration-color:#6E8088}
 #extremes>p{margin-top:6px;font-size:13px}
-#top3{min-height:28px;font-size:14px}
+#near p{font-size:13px;margin-top:4px}
+#near button{display:block;width:100%;padding:6px;border-bottom:1px solid var(--line);font-size:14px}
+#near button small{display:block;color:var(--muted);font-size:13px}
+#top3,#nearall{min-height:28px;font-size:14px}
 #station{padding:10px 12px;border-radius:6px;background:var(--raised)}
 #station header{all:unset;display:flex;justify-content:space-between;gap:10px}
 #station dl{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0}
@@ -179,14 +192,16 @@ footer p+p{margin-top:4px}
   .inset{width:128px;height:104px}
   .inset>button{height:30px;padding:0 6px;font-size:14px}
   .inset>button span:not(.dot),.inset em{display:none}
-  #region,.whole #region{position:static;margin:8px 14px 0;flex-direction:row;background:var(--raised)}
-  #region button{flex:1 1 auto;height:44px;justify-content:center;padding:0 6px}
+  #region,.whole #region{position:static;margin:8px 14px 0;flex-flow:row wrap;background:var(--raised);font-size:13px}
+  #region button{flex:1 1 auto;height:44px;justify-content:center;padding:0 3px;gap:4px}
   .leaflet-control-zoom{display:none}
-  #controls{position:static;width:auto;padding:8px 14px 0;display:grid;grid-template-columns:1fr 1fr}
+  #controls{position:static;width:auto;padding:8px 14px 0}
+  #controls>*,#controls select,#about{height:44px;grid-column:auto}
   #controls>*{background:var(--raised)}
   #info{position:static;width:auto;margin:8px 14px 0;max-height:none}
-  #scale{position:static;margin:8px 14px 0;background:var(--raised)}
-  #scale span{flex:1}
+  #scales{position:static;max-width:none;align-items:stretch;margin:8px 14px 0}
+  .scalebox{background:var(--raised)}
+  .scalebox div span{flex:1}
   #imagetime{right:auto;left:8px;top:304px;bottom:auto}
   .hint,#share span{display:none}
   #controls select{padding:0 6px;font-size:14px}

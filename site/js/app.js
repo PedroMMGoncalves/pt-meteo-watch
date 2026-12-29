@@ -3,13 +3,16 @@ import * as m from "./model.js";
 import * as sat from "./satellite.js";
 import * as measured from "./measured.js";
 import { extremes, rainTotal } from "./extremes.js";
+import * as fc from "./forecast.js";
+import { createParticles, paintField } from "./wind.js";
 
 const IPMA = "https://api.ipma.pt/open-data/";
 const STATIONS = `${IPMA}observation/meteorology/stations/`;
 const ARCHIVE = "https://raw.githubusercontent.com/PedroMMGoncalves/pt-meteo-watch/main/data/";
 const REFRESH = 5 * 60e3;
-const REGION = { p: "Tudo", c: "Continente", a: "Açores", m: "Madeira" };
-const FIT = { p: [[32.3, -31.4], [42.3, -6.1]], c: [[36.85, -9.6], [42.25, -6.1]], a: [[36.8, -31.5], [39.9, -24.8]], m: [[32.35, -17.35], [33.2, -16.2]] };
+const REGION = { n: "Atlântico", p: "Tudo", c: "Continente", a: "Açores", m: "Madeira" };
+const wide = (r) => r === "p" || r === "n"; // views without insets
+const FIT = { n: [[24, -46], [59, 6]], p: [[32.3, -31.4], [42.3, -6.1]], c: [[36.85, -9.6], [42.25, -6.1]], a: [[36.8, -31.5], [39.9, -24.8]], m: [[32.35, -17.35], [33.2, -16.2]] };
 const COLOR = { green: "#7FB58F", yellow: "#F6D72E", orange: "#F28C1E", red: "#E5383B" };
 
 const $ = (id) => document.getElementById(id);
@@ -20,12 +23,14 @@ const small = () => matchMedia("(max-width:700px)").matches;
 const state = {
   t: null, // null follows the clock
   selected: null, // {area} or {group}
-  main: "c", // region on the main map; "p" is the whole country
+  main: "c", // region on the main map; "p" is the whole country, "n" the North Atlantic
   product: "geocolour", latest: null, imageError: false,
   warnings: null, readAt: null, warningsError: false,
   snapshots: [], runs: [], // from the archive
   stations: new Map(), stationsError: false, station: null, observations: null, series: new Map(), top3: false, observationsError: false, areaStations: new Map(), chart: "temp",
-  areas: null, playing: false, zone: "",
+  areas: null, playing: false, zone: "", nearAll: false,
+  forecast: "", isobars: false, autoIsobars: false, grid: null, forecastRun: null, forecastError: false,
+  particles: !matchMedia("(prefers-reduced-motion:reduce)").matches,
 };
 const now = () => Date.now();
 const cursor = () => state.t ?? now();
@@ -51,24 +56,26 @@ function createMaps() {
       maxBoundsViscosity: 1,
     });
     if (main) L.control.zoom({ position: "bottomleft", zoomInTitle: "Aproximar", zoomOutTitle: "Afastar" }).addTo(map);
+    ["sat", "field", "isobars"].forEach((name, k) => { map.createPane(name).style.zIndex = 210 + k; });
     const areas = L.geoJSON(state.areas, {
       onEachFeature: (f, layer) => layer.on("click", () => pickArea(i, f.properties.code)),
     });
-    slots.push({ map, areas, dots: L.layerGroup().addTo(map), image: null, region: null, el });
+    slots.push({ map, areas, dots: L.layerGroup().addTo(map), image: null, layers: {}, region: null, el });
     new ResizeObserver(() => { if (!el.clientWidth) return; map.invalidateSize({ animate: false }); fit(slots[i]); }).observe(el);
   });
-  // At the widest zoom of a region, "−" goes on to the whole country.
+  particles = createParticles(slots[0].map);
+  // At the widest zoom of a region, "−" goes on to the country and then to the Atlantic.
   slots[0].map.on("zoomend zoomlevelschange", () => {
     const out = $("map").querySelector(".leaflet-control-zoom-out");
-    if (slots[0].region === "p") return;
+    if (slots[0].region === "n") return;
     out.classList.remove("leaflet-disabled");
     out.setAttribute("aria-disabled", "false");
   });
   $("map").addEventListener("click", (e) => {
     const { map, region } = slots[0];
-    if (e.target.closest(".leaflet-control-zoom-out") && region !== "p" && map.getZoom() <= map.getMinZoom() + 0.01) {
+    if (e.target.closest(".leaflet-control-zoom-out") && region !== "n" && map.getZoom() <= map.getMinZoom() + 0.01) {
       e.preventDefault();
-      showRegion("p");
+      showRegion(region === "p" ? "n" : "p");
     }
   }, true);
   assignRegions();
@@ -83,13 +90,14 @@ function pickArea(slot, code) {
 /** The chosen region takes the main map and the other two stay in the insets. The
  *  view of the whole country has everything, so it hides the insets. */
 function assignRegions() {
-  $("mapbox").classList.toggle("whole", state.main === "p");
+  $("mapbox").classList.toggle("whole", wide(state.main));
   const others = ["a", "m", "c"].filter((r) => r !== state.main).slice(0, 2);
   [state.main, ...others].forEach((region, i) => {
     const s = slots[i];
     s.region = region;
     s.image?.remove();
     s.image = null;
+    for (const k of Object.keys(s.layers)) dropLayer(s, k);
     s.map.setMaxBounds(null);
     fit(s);
     s.areas.addTo(s.map);
@@ -99,16 +107,16 @@ function assignRegions() {
 function fit(slot) {
   if (!slot.region || !slot.el.clientWidth) return;
   const inset = slot !== slots[0];
-  const box = slot.region === "p" ? (small() ? -10 : $("region").offsetWidth + 4) : document.querySelector(".inset").offsetWidth;
+  const box = wide(slot.region) ? (small() ? -10 : $("region").offsetWidth + 4) : document.querySelector(".inset").offsetWidth;
   slot.map.setMinZoom(0);
   slot.map.fitBounds(FIT[slot.region], {
     animate: false,
     paddingTopLeft: inset ? [4, small() ? 30 : 38] : [box + 20, 10],
-    paddingBottomRight: inset ? [4, 4] : small() ? [8, 10] : [slot.region === "p" ? 220 : Math.min(210, slot.el.clientWidth * 0.2), 10],
+    paddingBottomRight: inset ? [4, 4] : small() ? [8, 10] : [slot.region === "n" ? 10 : slot.region === "p" ? 228 : Math.min(210, slot.el.clientWidth * 0.2), 10],
   });
   if (!inset) {
     slot.map.setMinZoom(slot.map.getZoom());
-    slot.map.setMaxZoom(slot.map.getZoom() + (slot.region === "p" ? 6 : 4));
+    slot.map.setMaxZoom(slot.map.getZoom() + (wide(slot.region) ? 6 : 4));
     slot.map.setMaxBounds(sat.bounds(slot.region));
   }
 }
@@ -121,14 +129,13 @@ function drawImages() {
     const url = sat.frameUrl(state.product, s.region, t);
     if (!s.image) {
       Object.assign(s, { url, tries: 0, failed: false });
-      s.image = L.imageOverlay(url, sat.bounds(s.region), { className: "sat", alt: "" }).addTo(s.map);
+      s.image = L.imageOverlay(url, sat.bounds(s.region), { className: "sat", alt: "", pane: "sat" }).addTo(s.map);
       s.image.on("load", () => { s.tries = 0; s.failed = false; showImageState(); });
       s.image.on("error", () => { // EUMETSAT fails now and then: try again after 2, 6 and 15 s
         const failed = s.image, wanted = s.url, wait = [2e3, 6e3, 15e3][s.tries++];
         if (wait) setTimeout(() => { if (s.image === failed && s.url === wanted) failed.setUrl(`${wanted}&retry=${s.tries}`); }, wait);
         else { s.failed = true; showImageState(); }
       });
-      s.image.bringToBack();
     } else if (s.url !== url || s.failed) { // a failed image is asked for again at every refresh
       Object.assign(s, { url, tries: 0, failed: false });
       s.image.setUrl(url);
@@ -186,7 +193,7 @@ function drawAreas() {
 
   const region = (r) => {
     if (!warnings) return { level: "", state: "", text: "sem dados" };
-    const s = m.summary(warnings.filter((w) => r === "p" || m.regionOf(w.area) === r), t);
+    const s = m.summary(warnings.filter((w) => wide(r) || m.regionOf(w.area) === r), t);
     return { ...s, text: s.state === "on" ? m.LEVEL_NAME[s.level] : s.state === "future" ? "mais tarde" : "sem avisos" };
   };
   document.querySelectorAll(".inset>button").forEach((b, i) => {
@@ -196,6 +203,7 @@ function drawAreas() {
     b.dataset.region = r;
   });
   $("region").innerHTML = Object.entries(REGION).map(([r, name]) => {
+    if (r === "n") return `<button type="button" data-region="n" aria-pressed="${r === state.main}">${name}</button>`;
     const s = region(r);
     return `<button type="button" data-region="${r}" aria-pressed="${r === state.main}" aria-label="${name}, ${s.text}"><span class="dot ${s.level} ${s.state}"></span>${name}</button>`;
   }).join("");
@@ -205,9 +213,12 @@ function drawAreas() {
 function showRegion(r) {
   if (r === state.main) return;
   stop();
+  // The Atlantic view is there to follow the depressions, so it opens with isobars.
+  if (r === "n" && !state.isobars) state.isobars = state.autoIsobars = true;
+  else if (r !== "n" && state.autoIsobars) state.isobars = state.autoIsobars = false;
   state.main = r;
   state.t = state.t !== null && state.t < now() ? null : state.t;
-  assignRegions(); drawImages(); drawDots(); drawExtremes(); render();
+  assignRegions(); drawImages(); drawDots(); drawExtremes(); render(); loadForecast();
 }
 
 function drawImageTime() {
@@ -217,6 +228,7 @@ function drawImageTime() {
     return;
   }
   const t = sat.frameAt(state.product, Math.min(cursor(), now()), state.latest);
+  if (sat.PRODUCTS[state.product].daily) { el.textContent = `Imagem do dia ${m.local(t).day}, passagens da manhã`; return; }
   const age = Math.round((now() - t) / 60e3);
   const ago = age < 60 ? `${age} min` : `${Math.floor(age / 60)} h ${String(age % 60).padStart(2, "0")}`;
   el.textContent = cursor() > now() + 60e3 ? `Última imagem: ${m.clock(t)}, há ${ago}` : `Imagem ${m.clock(t)}, há ${ago}`;
@@ -225,8 +237,8 @@ function drawImageTime() {
 function drawInfo() {
   const p = sat.PRODUCTS[state.product];
   $("info").innerHTML = `<p><strong>${p.name}</strong></p><p>${p.read}</p>
-    <p class="muted">${p.source}. Uma imagem a cada ${p.step} min, publicada com cerca de meia hora de atraso.</p>
-    <p class="muted">Portugal fica longe do centro da imagem: a resolução real é pior do que a nominal, sobretudo nos Açores, e as nuvens altas surgem deslocadas da posição real.</p>`;
+    <p class="muted">${p.source}. ${p.daily ? "Uma imagem por dia, só com luz do dia." : `Uma imagem a cada ${p.step} min, publicada com cerca de meia hora de atraso.`}</p>
+    ${p.daily ? "" : `<p class="muted">Portugal fica longe do centro da imagem: a resolução real é pior do que a nominal, sobretudo nos Açores, e as nuvens altas surgem deslocadas da posição real.</p>`}${forecastInfo()}`;
 }
 
 // ------------------------------------------------------------------- warnings
@@ -302,7 +314,7 @@ function setZone(code) {
   state.zone = code;
   try { localStorage.setItem("zone", code); } catch { /* private browsing: kept for this visit only */ }
   state.selected = code ? { area: code } : null;
-  if (code && state.main !== "p") showRegion(m.regionOf(code));
+  if (code && !wide(state.main)) showRegion(m.regionOf(code));
   render();
 }
 
@@ -413,9 +425,9 @@ function drawDots() {
       const r = total ? rainTotal(state.series.get(s.id) ?? [], total, past ? state.t : now()) : past ? m.recordAt(s, state.t) : s;
       const value = (total ? r?.value : r?.[field]) ?? null, sel = s.id === state.station;
       if (r) hours.push(r.t);
-      const radius = (slot.region === "p" ? 2.5 : inset ? 3.5 : small() ? 6 : 5) + (sel ? 3 : 0);
+      const radius = (slot.region === "n" ? 1.5 : slot.region === "p" ? 2.5 : inset ? 3.5 : small() ? 6 : 5) + (sel ? 3 : 0);
       L.circleMarker([s.lat, s.lon], { radius: value === null && !sel ? radius - 1.5 : radius,
-        color: sel ? "#fff" : value === null ? "#8FA3AB" : "#0B1216", weight: sel ? 2.5 : inset || slot.region === "p" ? 0.75 : 1.5, interactive: !(inset && small()),
+        color: sel ? "#fff" : value === null ? "#8FA3AB" : "#0B1216", weight: sel ? 2.5 : inset || wide(slot.region) ? 0.75 : 1.5, interactive: !(inset && small()),
         fillColor: m.colorOf(scale, value) ?? "#0B1216", fillOpacity: value === null ? 0.4 : 1, bubblingMouseEvents: false })
         .bindTooltip(`${esc(s.name)}: ${value === null ? "sem dados" : `${fmt(value)} ${scale.unit}, ${m.clock(r.t)}`}`)
         .on("click", () => openStation(s.id)).addTo(slot.dots);
@@ -435,7 +447,7 @@ const EXTREMES = { rain: ["Mais chuva", "mm"], hot: ["Mais calor", "°C"], cold:
 
 /** Ranking for the region on the main map. Each station opens its panel. */
 function drawExtremes() {
-  const where = state.main === "p" ? "Portugal" : REGION[state.main];
+  const where = wide(state.main) ? "Portugal" : REGION[state.main];
   $("h-extremes").textContent = `Extremos das últimas 24 h, ${where}`;
   if (!state.observations || !state.stations.size) {
     $("extremes").innerHTML = `<p class="muted">${state.observationsError || state.stationsError ? "Observações indisponíveis." : "A ler as observações…"}</p>`;
@@ -454,6 +466,122 @@ function drawExtremes() {
     <p class="muted">Só estações do IPMA, sem controlo de qualidade. São valores horários: os extremos reais podem ser mais acentuados.</p>`;
 }
 
+/** Support for reading the warnings: it never assigns a level of its own. */
+function drawNear() {
+  const el = $("near");
+  if (!state.observations || !state.warnings) {
+    el.innerHTML = `<p class="muted">${state.observationsError || state.warningsError ? "Comparação indisponível." : "A ler as observações…"}</p>`;
+    return;
+  }
+  const list = measured.nearCriteria(state.areaStations, state.series, state.warnings, now());
+  const items = list.slice(0, state.nearAll ? 40 : 4);
+  el.innerHTML = (items.length ? items.map((x) => `<button type="button" data-station="${esc(x.id)}"><strong>${fmt(x.value)} ${x.unit}</strong> ${x.label}, ${esc(x.station)}
+      <small>${x.level ? `Atinge o critério ${m.LEVEL_NAME[x.level]}` : `Perto do critério amarelo (${fmt(x.limits[0])} ${x.unit})`}, ${x.warned ? "com aviso em vigor" : "sem aviso em vigor"}. ${esc(m.areaName(x.area))}, ${m.dayClock(x.t)}</small></button>`).join("")
+    : "<p>Nenhuma estação perto dos critérios de chuva, nem do de vento médio nos Açores.</p>")
+    + (list.length > 4 ? `<button type="button" class="link" id="nearall" aria-expanded="${state.nearAll}">${state.nearAll ? "Mostrar menos" : `Mostrar ${list.length > 40 ? "40" : "todas"} (${list.length})`}</button>` : "")
+    + `<p class="muted">Não significa ausência de perigo: rajadas, mar e trovoada não são medidos, e as observações chegam com atraso. Chuva em 1 h e em 6 h; o vento médio só tem critério nos Açores; as temperaturas exigem 48 h e não são comparadas aqui. <a href="${measured.CRITERIA_URL}">Critérios do IPMA</a></p>`;
+}
+
+// ------------------------------------------------------------------- forecast
+
+let particles = null;
+
+function dropLayer(slot, key) {
+  slot.layers[key]?.overlay.remove();
+  delete slot.layers[key];
+}
+/** Show a forecast map on one of the maps, and try once more if it fails. */
+function putMap(slot, key, url, className) {
+  const old = slot.layers[key];
+  if (old?.url === url && !old.failed) return;
+  if (old) { Object.assign(old, { url, failed: false, tries: 0 }); old.overlay.setUrl(url); return; }
+  const entry = { url, failed: false, tries: 0,
+    overlay: L.imageOverlay(url, sat.bounds(slot.region), { className, alt: "", pane: key === "isobars" ? "isobars" : "field" }).addTo(slot.map) };
+  slot.layers[key] = entry;
+  entry.overlay.on("load", () => { entry.failed = false; drawForecastScale(); });
+  entry.overlay.on("error", () => {
+    const wanted = entry.url;
+    if (!entry.tries++) setTimeout(() => { if (entry.url === wanted && slot.layers[key] === entry) entry.overlay.setUrl(`${wanted}&retry=1`); }, 3000);
+    else { entry.failed = true; drawForecastScale(); }
+  });
+}
+
+function drawForecast() {
+  const layer = fc.LAYERS[state.forecast], t = cursor(), [main] = slots;
+  for (const s of slots) {
+    if (!s.el.clientWidth) continue;
+    if (state.forecast === "rain") putMap(s, "rain", fc.rainUrl(s.region, t), "rainmap"); else dropLayer(s, "rain");
+  }
+  if (state.isobars) putMap(main, "isobars", fc.pressureUrl(main.region, t), "isobarmap"); else dropLayer(main, "isobars");
+  // Values are asked for the main map only, to stay within the limits of the source.
+  const grid = layer?.kind === "grid" ? state.grid : null, h = grid ? fc.hourIndex(grid, t) : -1;
+  if (h < 0) { dropLayer(main, "field"); particles.show(null); } else {
+    const values = grid[layer.field][h];
+    if (!main.layers.field) {
+      const canvas = document.createElement("canvas");
+      canvas.setAttribute("aria-hidden", "true");
+      main.layers.field = { canvas, overlay: L.svgOverlay(canvas, sat.bounds(main.region), { className: "field", pane: "field" }).addTo(main.map) };
+    }
+    const f = main.layers.field;
+    if (f.values !== values) { f.values = values; paintField(f.canvas, grid, values, layer, sat.bounds(main.region)); }
+    particles.show(grid.u ? { grid, u: grid.u[h], v: grid.v[h] } : null);
+  }
+  drawForecastScale();
+}
+
+function drawForecastScale() {
+  const el = $("fscale"), key = state.forecast || (state.isobars ? "pressure" : ""), layer = fc.LAYERS[state.forecast];
+  el.hidden = !key;
+  if (!key) { el.dataset.html = el.innerHTML = ""; return; }
+  const t = cursor(), rain = key === "rain", end = fc.mapTime(t);
+  const time = rain ? `${m.dayClock(end - 3 * m.HOUR)} às ${m.clock(end)}` : key === "pressure" ? m.dayClock(fc.pressureTime(t)) : m.dayClock(Math.round(t / m.HOUR) * m.HOUR);
+  const failed = state.forecastError || Object.values(slots[0].layers).some((x) => x.failed);
+  const status = failed ? "Previsão em falta, nova tentativa em breve" : layer?.kind === "grid" && !state.grid ? "A carregar a previsão…" : "";
+  const run = state.forecastRun?.key === key ? `, cálculo de ${m.dayClock(state.forecastRun.t)}` : "";
+  const source = !layer || rain ? '<a href="https://www.dwd.de/">Fonte: Deutscher Wetterdienst</a>' : '<a href="https://open-meteo.com/" lang="en">Weather data by Open-Meteo.com</a>';
+  const colors = layer ? layer.colors.map((c, i) => (c ? `<span style="--c:${c}">${i ? fmt(layer.from[i - 1]) : `&lt;${fmt(layer.from[0])}`}</span>` : "")).join("") : "";
+  const html = `<p><strong>Previsão</strong>: ${layer ? `${layer.name.toLowerCase()}, ${layer.unit}` : "pressão, hPa"}</p>${colors ? `<div>${colors}</div>` : ""}
+    <small>${status || time}</small><small>Modelo ${fc.modelOf(key, state.main)}${run}. Não é do IPMA</small><small>${source}</small>${
+    layer?.set === "wind" ? `<button type="button" class="link" id="particles">${state.particles ? "Parar partículas" : "Mover partículas"}</button>` : ""}`;
+  if (el.dataset.html === html) return; // keeps the focus on its button
+  const focus = document.activeElement?.id === "particles";
+  el.dataset.html = html;
+  el.innerHTML = html;
+  if (focus) $("particles")?.focus();
+}
+
+function forecastInfo() {
+  if (!state.forecast && !state.isobars) return "";
+  const what = { rain: "Chuva acumulada em cada período de 3 h.", wind: "As cores e as partículas mostram o vento médio a 10 m. A velocidade das partículas é proporcional ao vento, mas não está à escala do mapa.",
+    gusts: "As cores mostram as rajadas e as partículas seguem o vento médio.", waves: "Altura significativa: a média do terço mais alto das ondas. Junto à costa o valor é aproximado." }[state.forecast] ?? "";
+  const grid = fc.LAYERS[state.forecast]?.kind === "grid";
+  return `<p><strong>Previsão</strong></p><p>${what}${state.isobars ? " As isóbaras unem pontos com a mesma pressão ao nível do mar. As frentes não são mostradas." : ""}</p>
+    <p class="muted">Resultado de um modelo, sem revisão de um meteorologista. Pode não coincidir com os avisos do IPMA, que são a informação oficial.${grid ? " Os valores são pedidos em pontos separados por cerca de 50 km no continente e na Madeira, e mais no mar e nos Açores: os extremos locais ficam suavizados." : ""}</p>
+    ${state.isobars ? '<p class="muted"><a href="https://www.dwd.de/DWD/wetter/wv_spez/hobbymet/wetterkarten/bwk_bodendruck_na_ana.png">Carta de superfície com frentes, do DWD (4,7 MB)</a></p>' : ""}`;
+}
+
+let asked = 0; // identifies the newest request; answers to older ones are ignored
+async function loadForecast() {
+  const id = ++asked, key = state.forecast || (state.isobars ? "pressure" : ""), layer = fc.LAYERS[state.forecast];
+  state.forecastError = false;
+  if (state.gridKey !== `${state.main} ${layer?.set}`) state.grid = null;
+  $("isobars").setAttribute("aria-pressed", String(state.isobars));
+  $("forecast").value = state.forecast;
+  if (!state.playing) playLabel();
+  drawForecast();
+  drawInfo();
+  if (!key) return;
+  fc.loadRun(key, state.main).then((t) => { if (id === asked && t) { state.forecastRun = { key, t }; drawForecastScale(); } }).catch(console.error);
+  if (layer?.kind !== "grid") return;
+  try {
+    const region = state.main, grid = await fc.loadGrid(region, layer.set);
+    if (id !== asked) return;
+    state.grid = grid;
+    state.gridKey = `${region} ${layer.set}`;
+  } catch (e) { console.error(e); if (id === asked && !state.grid) state.forecastError = true; }
+  if (id === asked) drawForecast();
+}
+
 async function openStation(id) {
   state.station = id;
   drawDots();
@@ -470,6 +598,7 @@ async function loadObservations() {
   } catch (e) { console.error(e); state.observationsError = true; }
   drawDots();
   drawExtremes();
+  drawNear();
   drawStation();
   render();
 }
@@ -562,34 +691,42 @@ function render() {
 function setTime(t) {
   state.t = t;
   drawImages();
+  drawForecast();
   drawDots();
   render();
 }
 
+const ahead = () => Boolean(state.forecast || state.isobars); // the animation shows the forecast
+function playLabel() {
+  $("play").textContent = ahead() ? "Animar 72 h" : "Animar 3 h";
+  $("play").disabled = !ahead() && Boolean(sat.PRODUCTS[state.product].daily);
+}
 let run = 0; // identifies the animation in progress; a new one stops the old
 function stop() {
   run++;
   state.playing = false;
-  $("play").textContent = "Animar 3 h";
+  playLabel();
   $("play").setAttribute("aria-pressed", "false");
 }
 async function play() {
   if (state.playing) { stop(); setTime(null); return; }
-  if (state.latest === null) return;
+  const future = ahead();
+  if (state.latest === null && !future) return;
   const id = ++run;
   state.playing = true;
   $("play").setAttribute("aria-pressed", "true");
   $("play").textContent = "A carregar…";
-  const times = sat.frames(state.product, now(), state.latest);
-  const urls = times.map((t) => sat.frameUrl(state.product, state.main, t));
-  const ok = new Set(await sat.preload(urls));
+  const times = future ? fc.steps(now()) : sat.frames(state.product, now(), state.latest);
+  const urls = times.map((t) => (!future ? [sat.frameUrl(state.product, state.main, t)]
+    : [state.forecast === "rain" && fc.rainUrl(state.main, t), state.isobars && fc.pressureUrl(state.main, t)].filter(Boolean)));
+  const ok = new Set(await sat.preload(urls.flat()));
   if (id !== run) return;
-  const ready = times.filter((_, i) => ok.has(urls[i]));
-  if (ready.length < 2) { stop(); state.imageError = true; drawImageTime(); return; }
-  $("play").textContent = "Parar animação";
+  const ready = times.filter((_, i) => urls[i].every((u) => ok.has(u)));
+  if (ready.length < 2) { stop(); if (future) notice("Não foi possível carregar a previsão. Tente mais tarde."); else { state.imageError = true; drawImageTime(); } return; }
+  $("play").textContent = "Parar";
   for (let i = 0; id === run; i = (i + 1) % ready.length) {
     setTime(ready[i]);
-    await new Promise((done) => setTimeout(done, i === ready.length - 1 ? 1200 : 300));
+    await new Promise((done) => setTimeout(done, i === ready.length - 1 ? 1200 : future ? 600 : 300));
   }
 }
 
@@ -602,6 +739,7 @@ async function loadWarnings() {
     state.warningsError = false;
   } catch (e) { console.error(e); state.warningsError = true; }
   render();
+  drawNear();
   drawStation();
 }
 async function loadStations() {
@@ -632,6 +770,7 @@ async function refresh() {
   last = now();
   loadImage();
   loadChanges();
+  if (ahead()) loadForecast();
   await Promise.all([loadWarnings(), loadStations()]);
   loadObservations(); // after the stations, which it needs
 }
@@ -646,7 +785,8 @@ function notice(text) {
 async function share() {
   const areas = selectedAreas();
   const url = `${location.origin}${location.pathname}#${m.toLink({ main: state.main, product: state.product, dots: $("dots").value,
-    area: areas.length === 1 ? areas[0] : null, station: state.station, t: state.playing ? null : state.t })}`;
+    area: areas.length === 1 ? areas[0] : null, station: state.station,
+    forecast: state.forecast, isobars: state.isobars, t: state.playing ? null : state.t })}`;
   if (navigator.share && L.Browser.mobile) {
     try { await navigator.share({ title: document.title, url }); } catch { /* closed by the person */ }
     return;
@@ -657,20 +797,25 @@ async function share() {
 
 /** A link says what to show; it never changes the saved "A minha zona". */
 function openLink() {
-  const link = m.fromLink(location.hash, sat.PRODUCTS, now());
+  const link = m.fromLink(location.hash, sat.PRODUCTS, now(), fc.LAYERS);
   if (!Object.keys(link).length) return;
   if (link.main) state.main = link.main;
   if (link.product) { state.product = link.product; $("layer").value = link.product; }
   if (link.dots) $("dots").value = link.dots;
   if (link.area) state.selected = { area: link.area };
   if (link.station) state.station = link.station;
+  if (link.forecast) state.forecast = link.forecast;
+  if (link.isobars) state.isobars = true;
   if (link.t) state.t = link.t;
   if (link.expired) notice("A hora desta ligação já não está disponível. A página mostra o momento atual.");
 }
 
 function listen() {
   $("layer").innerHTML = Object.entries(sat.PRODUCTS).map(([k, p]) => `<option value="${k}">${p.name}</option>`).join("");
-  $("layer").onchange = (e) => { stop(); state.t = null; state.product = e.target.value; state.latest = null; state.imageError = false; drawInfo(); drawDots(); render(); loadImage(); };
+  $("forecast").insertAdjacentHTML("beforeend", Object.entries(fc.LAYERS).map(([k, l]) => `<option value="${k}">Previsão: ${l.short ?? l.name.toLowerCase()}</option>`).join(""));
+  $("forecast").onchange = (e) => { stop(); state.forecast = e.target.value; loadForecast(); };
+  $("isobars").onclick = () => { stop(); state.isobars = !state.isobars; state.autoIsobars = false; loadForecast(); };
+  $("layer").onchange = (e) => { stop(); if (isPast()) state.t = null; state.product = e.target.value; playLabel(); state.latest = null; state.imageError = false; drawInfo(); drawDots(); render(); loadImage(); };
   $("zone").insertAdjacentHTML("beforeend", [["Continente", "c"], ["Madeira", "m"], ["Açores", "a"]].map(([name, region]) =>
     `<optgroup label="${name}">${Object.entries(m.AREAS).filter(([c]) => m.regionOf(c) === region)
       .sort((a, b) => a[1].localeCompare(b[1], "pt")).map(([c, n]) => `<option value="${c}">${n}</option>`).join("")}</optgroup>`).join(""));
@@ -697,12 +842,14 @@ function listen() {
     if (b.dataset.area) select({ area: b.dataset.area });
     if (b.dataset.group) select({ group: b.dataset.group });
     if (b.dataset.station) openStation(b.dataset.station);
+    if (b.id === "particles") { state.particles = !state.particles; particles.move(state.particles); drawForecastScale(); }
+    if (b.id === "nearall") { state.nearAll = !state.nearAll; drawNear(); $("nearall").focus(); }
     if (b.id === "top3") { state.top3 = !state.top3; drawExtremes(); $("top3").focus(); }
     if ("clear" in b.dataset) { state.selected = null; render(); }
     if ("close" in b.dataset) { state.station = null; drawStation(); drawDots(); }
     if (b.dataset.chart) { state.chart = b.dataset.chart; drawStation(); document.querySelector(`[data-chart=${state.chart}]`)?.focus(); }
   });
-  setInterval(() => { if (state.t === null) render(); }, 60e3);
+  setInterval(() => { if (state.t === null) { drawForecast(); render(); } }, 60e3);
   setInterval(() => { if (!document.hidden) refresh(); }, REFRESH);
   document.addEventListener("visibilitychange", () => { if (!document.hidden && now() - last > REFRESH) refresh(); });
 }
@@ -710,8 +857,10 @@ function listen() {
 $("year").textContent = new Date().getFullYear();
 listen();
 openLink();
+playLabel();
 drawInfo();
 state.areas = await (await sat.get("data/areas.json")).json();
 createMaps();
+particles.move(state.particles);
 render();
 refresh();

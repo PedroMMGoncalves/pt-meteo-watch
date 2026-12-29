@@ -3,11 +3,11 @@
 Weather warnings, station observations and satellite imagery for mainland
 Portugal, Madeira and the Azores.
 
-**Status:** data archive and first version of the map dashboard.
+**Status:** data archive and map dashboard with satellite imagery and model forecast.
 
 Website: <https://pedrommgoncalves.github.io/pt-meteo-watch/>
 
-> Independent project, not affiliated with IPMA, EUMETSAT or any civil
+> Independent project, not affiliated with IPMA, EUMETSAT, DWD, Open-Meteo or any civil
 > protection authority. Do not use it for safety decisions. Official warnings:
 > <https://www.ipma.pt>.
 
@@ -43,7 +43,8 @@ available: a total over few hours is not a daily total.
 ## Dashboard
 
 `site/` is a static page without a build step, published by the `Pages` workflow.
-The browser reads IPMA and EUMETSAT directly every 5 min; "what changed today"
+The browser reads IPMA and EUMETSAT directly every 5 min, and the forecast sources
+when a forecast layer is on; "what changed today"
 comes from `data/warnings`.
 
 - Warning areas: CAOP 2025 (Direção-Geral do Território), simplified by
@@ -62,6 +63,16 @@ comes from `data/warnings`.
   previous 3 h, the page says so and shows the current warnings.
 - Satellite: EUMETSAT EUMETView. High clouds appear displaced from their true
   position, and the resolution over Portugal is lower than nominal.
+- Forecast: model output, not reviewed by a forecaster and not from IPMA. Rain in 3 h
+  (ICON-EU; ICON global for the Azores and wide views) and sea level pressure (ICON) are
+  WMS maps from Deutscher Wetterdienst. Mean wind, gusts (ICON) and significant wave
+  height (ECMWF WAM) are values from Open-Meteo at up to about 300 points per region,
+  interpolated in the browser. Points are 0.5° apart over the mainland and Madeira and
+  wider elsewhere, so local extremes are smoothed.
+- Wind particles follow the mean wind at 10 m. They stop on request, and start still when
+  the system asks for reduced motion.
+- Stations close to a criterion: rain in 1 h and 6 h, and mean wind in the Azores, from
+  80 % of the yellow limit. An empty list does not mean that there is no hazard.
 - Libraries stored in `site/vendor`: Leaflet 1.9.4 (BSD-2) and Barlow (OFL).
 
 ## Limits
@@ -94,5 +105,8 @@ python -m http.server -d site   # dashboard at http://localhost:8000
 ## Sources and licence
 
 Warnings and observations: Instituto Português do Mar e da Atmosfera (IPMA),
-<https://api.ipma.pt>, under IPMA's terms of use. The MIT licence covers the
+<https://api.ipma.pt>, under IPMA's terms of use. Satellite: contains modified
+EUMETSAT Meteosat data and Copernicus Sentinel data. Forecast: Deutscher Wetterdienst
+and [Open-Meteo.com](https://open-meteo.com/), CC BY 4.0. Open-Meteo's free service is
+for non-commercial use. The MIT licence covers the
 code only, not the data.

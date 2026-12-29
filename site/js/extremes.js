@@ -18,18 +18,18 @@ export function rainTotal(rows, hours, t) {
 /** Values outside these limits are taken as sensor errors and left out of the ranking.
  *  Portuguese records are about -16 and 47 °C; the observations have no quality control. */
 const PLAUSIBLE = { temp: [-20, 50], wind: [0, 200], rain: [0, 150] };
-const ok = (field, v) => v !== null && v >= PLAUSIBLE[field][0] && v <= PLAUSIBLE[field][1];
+export const plausible = (field, v) => v !== null && v >= PLAUSIBLE[field][0] && v <= PLAUSIBLE[field][1];
 
 /** The three most extreme stations of each kind.
  *  @param list [{id, name, rows}] */
 export function extremes(list, now) {
   const peak = (field, sign) => list.flatMap(({ id, name, rows }) => {
-    const known = rows.filter((r) => ok(field, r[field]) && r.t > now - 25 * HOUR);
+    const known = rows.filter((r) => plausible(field, r[field]) && r.t > now - 25 * HOUR);
     if (!known.length) return [];
     const best = known.reduce((a, b) => ((b[field] - a[field]) * sign > 0 ? b : a));
     return [{ id, name, value: best[field], t: best.t }];
   }).sort((a, b) => (b.value - a.value) * sign).slice(0, 3);
-  const rain = list.filter(({ rows }) => rows.every((r) => r.rain === null || ok("rain", r.rain)))
+  const rain = list.filter(({ rows }) => rows.every((r) => r.rain === null || plausible("rain", r.rain)))
     .flatMap(({ id, name, rows }) => { const x = rainTotal(rows, 24, now); return x && x.value > 0 ? [{ id, name, ...x }] : []; })
     .sort((a, b) => b.value - a.value).slice(0, 3);
   return { rain, hot: peak("temp", 1), cold: peak("temp", -1), wind: peak("wind", 1) };

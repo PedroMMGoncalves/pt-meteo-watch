@@ -1,6 +1,7 @@
 // Compares a warning with what the stations of its area measured. No DOM.
 // Criteria: IPMA, "Critérios de Emissão dos Avisos Meteorológicos", read on 2026-12-28.
-import { HOUR, regionOf, series } from "./model.js";
+import { HOUR, LEVELS, regionOf, series, stateAt } from "./model.js";
+import { plausible, rainTotal } from "./extremes.js";
 
 export const CRITERIA_URL = "https://www.ipma.pt/pt/enciclopedia/otempo/sam/index.html?page=criterios.xml";
 
@@ -72,4 +73,38 @@ export function measure({ type, start, end }, area, stations, observations, now)
     }
     return { ...metric, area, best, count, level: best && metric.limits ? reached(best.value, metric.limits, cold) : null };
   });
+}
+
+/** Share of the yellow criterion from which a value is worth showing. */
+const NEAR = 0.8;
+
+/** Stations that meet or are close to IPMA's criteria for rain (1 h and 6 h) and mean
+ *  wind (Azores only). Temperature is left out: its criteria need 48 h, and there are
+ *  observations for 24 h. One entry per station and type, and those without a
+ *  warning of that type in force come first.
+ *  @param stations Map of area to [{id, name}]; @param rows Map of station id to series */
+export function nearCriteria(stations, rows, warnings, now) {
+  const out = [];
+  for (const [area, list] of stations) for (const type of ["precipitação", "vento"]) {
+    const warned = warnings.some((w) => w.area === area && w.type.toLowerCase() === type && stateAt(w, now) === "on");
+    for (const s of list) {
+      let best = null;
+      for (const metric of metrics(type, area)) {
+        const { field, hours, limits } = metric;
+        if (!limits) continue;
+        const known = (rows.get(s.id) ?? []).filter((r) => plausible(field, r[field]) && r.t <= now);
+        const recent = known.filter((r) => r.t > now - 4 * HOUR);
+        const values = hours > 1 ? [rainTotal(known, hours, now)].filter(Boolean) : recent.map((r) => ({ value: r[field], t: r.t }));
+        if (!values.length) continue;
+        const top = values.reduce((a, b) => (b.value > a.value ? b : a));
+        if (top.value < NEAR * limits[0]) continue;
+        const level = reached(top.value, limits);
+        const rank = (level ? LEVELS[level] : 0) + top.value / limits[0] / 100;
+        if (!best || rank > best.rank) best = { ...metric, id: s.id, station: s.name, area, type, value: top.value, t: top.t, level, warned, rank };
+      }
+      if (best) out.push(best);
+    }
+  }
+  const order = (x) => (x.level ? (x.warned ? 1 : 0) : 2);
+  return out.sort((a, b) => order(a) - order(b) || b.rank - a.rank);
 }

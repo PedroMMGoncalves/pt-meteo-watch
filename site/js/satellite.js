@@ -5,7 +5,9 @@ const HOST = "https://view.eumetsat.int/geoserver/";
 const MTG = "Meteosat (MTG), instrumento FCI";
 const MSG = "Meteosat Segunda Geração (MSG), instrumento SEVIRI";
 
-/** `layers` are drawn in order; `step` is the interval in minutes. */
+/** `layers` are drawn in order; `step` is the interval in minutes. EUMETSAT leaves out
+ *  `msg_fes:rdt` and `mtg_fd:frp` without an error over other backgrounds, such as
+ *  GeoColour: over `ir105_hrfi` they are drawn. */
 export const PRODUCTS = {
   geocolour: { name: "GeoColour", layers: ["mtg_fd:rgb_geocolour"], step: 10, source: MTG,
     read: "Cores próximas do natural durante o dia. À noite passa a usar infravermelho." },
@@ -25,10 +27,19 @@ export const PRODUCTS = {
     read: "Mostra a humidade nas camadas médias e altas. Claro é húmido ou nublado, escuro é seco. Não mostra o que se passa junto ao solo." },
   airmass: { name: "Massas de ar", layers: ["msg_fes:rgb_airmass"], step: 15, source: MSG,
     read: "Verde é ar quente, azul é ar frio, e tons avermelhados indicam ar seco a descer de grande altitude. Nuvens altas surgem brancas." },
+  storms: { name: "Trovoadas a formar-se", layers: ["mtg_fd:ir105_hrfi", "msg_fes:rdt"], step: 15,
+    source: `${MSG}, produto RDT da NWC-SAF sobre infravermelho`,
+    read: "O contorno vermelho marca nuvens que o produto identifica como convectivas, com potencial de trovoada. O número é a temperatura do topo, em °C. Nem todas dão trovoada, e uma célula recente pode ainda não estar marcada." },
+  fires: { name: "Focos de incêndio", layers: ["mtg_fd:ir105_hrfi", "mtg_fd:frp"], step: 10,
+    source: "Meteosat (MTG), produto FRP (energia radiativa) sobre infravermelho",
+    read: "Os quadrados vermelhos marcam pontos muito quentes. Fogos pequenos ou debaixo de nuvens não aparecem, e indústrias ou reflexos podem dar falsos focos." },
+  sentinel: { name: "Sentinel-3, imagem do dia", layers: ["copernicus:daily_sentinel3ab_olci_l1_rgb_fulres"], step: 1440, daily: true,
+    source: "Copernicus Sentinel-3A e 3B, instrumento OLCI, 300 m nominais",
+    read: "Imagem de pormenor, montada com as passagens da manhã. Não mostra o tempo de agora. As faixas escuras são zonas sem passagem." },
 };
 
 /** Image extent of each region: west, south, east, north in degrees. */
-const EXTENT = { p: [-46, 20, 8, 51], c: [-18, 35, 2, 44], a: [-38, 32.5, -18, 43.5], m: [-20.5, 30.5, -13.5, 35] };
+const EXTENT = { n: [-70, 15, 30, 65], p: [-46, 20, 8, 51], c: [-18, 35, 2, 44], a: [-38, 32.5, -18, 43.5], m: [-20.5, 30.5, -13.5, 35] };
 export const bounds = (r) => { const [w, s, e, n] = EXTENT[r]; return [[s, w], [n, e]]; };
 
 const R = 6378137;
@@ -36,16 +47,20 @@ const mx = (lon) => (R * lon * Math.PI) / 180;
 const my = (lat) => R * Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
 const WIDTH = Math.min(window.innerWidth * Math.min(devicePixelRatio, 2), 1280) < 900 ? 900 : 1280;
 
-export function frameUrl(product, region, t) {
-  const p = PRODUCTS[product];
+/** Projected limits and size in pixels of the image of a region, for a WMS request. */
+export function mapBox(region) {
   const [w, s, e, n] = EXTENT[region];
   const box = [mx(w), my(s), mx(e), my(n)].map(Math.round);
-  const width = region === "p" ? 1600 : WIDTH; // the wide view needs more pixels
+  const width = region === "p" || region === "n" ? 1600 : WIDTH; // the wide views need more pixels
+  return { bbox: box.join(","), width, height: Math.round((width * (box[3] - box[1])) / (box[2] - box[0])) };
+}
+
+export function frameUrl(product, region, t) {
+  const p = PRODUCTS[product];
   return `${HOST}wms?${new URLSearchParams({
     service: "WMS", version: "1.3.0", request: "GetMap", layers: p.layers.join(","),
-    styles: p.layers.map(() => "").join(","), crs: "EPSG:3857", bbox: box.join(","), width,
-    height: Math.round((width * (box[3] - box[1])) / (box[2] - box[0])),
-    format: "image/jpeg", time: new Date(t).toISOString().slice(0, 19) + "Z" })}`;
+    styles: p.layers.map(() => "").join(","), crs: "EPSG:3857", ...mapBox(region),
+    format: "image/jpeg", bgcolor: "0x14202A", time: new Date(t).toISOString().slice(0, 19) + "Z" })}`;
 }
 
 /** Newest time that every layer of the product has. */
@@ -58,15 +73,19 @@ export async function newest(product) {
     if (Number.isNaN(t)) throw new Error("Hora da imagem em falta");
     return t;
   }));
+  // The day of a daily image counts once its morning passes over the Azores are in.
+  if (PRODUCTS[product].daily) return Math.floor((Math.min(...times) - 14 * HOUR) / (24 * HOUR)) * 24 * HOUR + 12 * HOUR;
   return Math.floor(Math.min(...times) / (step * 60e3)) * step * 60e3;
 }
 
 /** Frame to show at time t: the last one available at or before it. */
 export const frameAt = (product, t, latest) => {
+  if (PRODUCTS[product].daily) return latest;
   const ms = PRODUCTS[product].step * 60e3;
   return Math.min(latest, Math.floor(t / ms) * ms);
 };
 export function frames(product, now, latest) {
+  if (PRODUCTS[product].daily) return [latest];
   const ms = PRODUCTS[product].step * 60e3, out = [];
   for (let t = Math.ceil((now - 3 * HOUR) / ms) * ms; t <= latest; t += ms) out.push(t);
   return out;
