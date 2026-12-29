@@ -35,7 +35,7 @@ const state = {
   stations: new Map(), stationsError: false, station: null, observations: null, series: new Map(), top3: false, observationsError: false, areaStations: new Map(), chart: "temp",
   areas: null, playing: false, zone: "", nearAll: false,
   forecast: "", isobars: false, autoIsobars: false, fieldError: false,
-  fronts: false, autoFronts: false, frontChart: null, frontError: false, frontForecast: null, frontForecastError: false, pressureError: false, grid: null, forecastRun: null, forecastError: false,
+  fronts: false, autoFronts: false, frontCharts: null, frontError: false, pressureError: false, grid: null, forecastRun: null, forecastError: false,
   lines: null, minMag: 0,
   extra: "", extraError: false, fire: null, municipalities: null, quakes: null,
   towns: [], town: "", townData: null, townError: false,
@@ -271,8 +271,7 @@ function showRegion(r) {
   // The Atlantic view is there to follow the depressions, so it opens with isobars.
   if (r === "n" && !state.isobars) state.isobars = state.autoIsobars = true;
   else if (r !== "n" && state.autoIsobars) state.isobars = state.autoIsobars = false;
-  // The chart with the fronts is large (about 5 MB): on a phone it is loaded only on request.
-  if (r === "n" && !state.fronts && !small()) state.fronts = state.autoFronts = true;
+  if (r === "n" && !state.fronts) state.fronts = state.autoFronts = true;
   else if (r !== "n" && state.autoFronts) state.fronts = state.autoFronts = false;
   state.main = r;
   state.t = state.t !== null && state.t < now() ? null : state.t;
@@ -648,45 +647,32 @@ function drawIsobars() {
   }
 }
 
-/** Up to now, the analysis of DWD. For the future, the forecast chart of NOAA closest in time. */
+/** The analysis of DWD up to now and, for the future, the chart closest in time. */
 function drawFronts() {
-  const [main] = slots, chart = state.frontChart, t = cursor(), future = t > now() + 60e3;
-  const on = state.fronts && !future && chart && fr.covers(chart.t, t, now());
-  const close = state.fronts && !on ? fr.forecastAt(state.frontForecast, t) : null, forecast = future || Math.abs(Date.parse(close?.valid) - t) <= 6 * m.HOUR ? close : null;
-  const shownChart = on ? chart : forecast;
-  if (!shownChart) dropLayer(main, "fronts");
-  else if (main.layers.fronts?.chart !== shownChart) {
+  const [main] = slots, t = cursor(), chart = state.fronts ? fr.chartAt(state.frontCharts, t, now()) : null;
+  if (!chart) dropLayer(main, "fronts");
+  else if (main.layers.fronts?.chart !== chart) {
     dropLayer(main, "fronts");
-    let overlay;
-    if (on) {
-      const canvas = document.createElement("canvas");
-      canvas.setAttribute("aria-hidden", "true");
-      fr.paintFronts(canvas, chart.mask, main.region);
-      overlay = L.svgOverlay(canvas, sat.bounds(main.region), { className: "fronts", pane: "isobars" });
-    } else {
-      overlay = L.layerGroup(Object.entries(forecast.fronts).filter(([, rings]) => rings.length).map(([kind, rings]) =>
-        L.polygon(rings.map((ring) => [ring]), { pane: "isobars", interactive: false, stroke: false, fillColor: fr.FRONTS[kind][1], fillOpacity: 1, smoothFactor: 0.5, className: "fronts" })));
-    }
-    main.layers.fronts = { chart: shownChart, overlay: overlay.addTo(main.map) };
+    const overlay = L.layerGroup(Object.entries(chart.fronts).filter(([, rings]) => rings.length).map(([kind, rings]) =>
+      L.polygon(rings, { pane: "isobars", interactive: false, stroke: false, fillColor: fr.FRONTS[kind][1], fillOpacity: 1, smoothFactor: 0.5, className: "fronts" })));
+    main.layers.fronts = { chart, overlay: overlay.addTo(main.map) };
   }
-  const text = on ? `Análise de ${m.dayClock(chart.t)}` : forecast ? `Previstas para ${m.fullClock(Date.parse(forecast.valid))}, a carta mais próxima`
-    : future ? (state.frontForecast ? "Sem carta prevista para esta hora" : state.frontForecastError ? "Carta indisponível, nova tentativa em breve" : "A carregar a carta…")
-      : !chart ? (state.frontError ? "Carta indisponível, nova tentativa em breve" : "A carregar a carta…") : "Sem análise para esta hora";
-  setLegend("frontscale", state.fronts ? "Frentes" : "", `${shownChart ? `<p class="kinds">${Object.values(fr.FRONTS).map(([name, c]) => `<span style="--c:${c}">${name}</span>`).join("")}</p>` : ""}<small>${text}</small>
-    <small>${on || !(forecast || future) ? 'Com base na carta do <a href="https://www.dwd.de/">Deutscher Wetterdienst</a>' : 'Com base na carta da <a href="https://ocean.weather.gov/Atl_tab.php">NOAA, Ocean Prediction Center</a>'}</small>`);
+  const text = !chart ? (state.frontCharts ? "Sem carta para esta hora" : state.frontError ? "Cartas indisponíveis, nova tentativa em breve" : "A carregar as cartas…")
+    : chart.hours ? `Previstas para ${m.fullClock(Date.parse(chart.valid))}, a carta mais próxima` : `Análise de ${m.dayClock(Date.parse(chart.valid))}, a mais recente até esta hora`;
+  setLegend("frontscale", state.fronts ? "Frentes" : "", `${chart ? `<p class="kinds">${Object.values(fr.FRONTS).map(([name, c]) => `<span style="--c:${c}">${name}</span>`).join("")}</p>` : ""}<small>${text}</small>${
+    !chart ? "" : `<small>${chart.hours ? 'Com base na carta da <a href="https://ocean.weather.gov/Atl_tab.php">NOAA, Ocean Prediction Center</a>' : 'Com base na carta do <a href="https://www.dwd.de/">Deutscher Wetterdienst</a>'}</small>`}`);
 }
 
 async function loadFronts() {
   $("fronts").setAttribute("aria-pressed", String(state.fronts));
   drawFronts();
   if (!state.fronts) return;
-  sat.get(`${ARCHIVE}fronts.json`, { cache: "no-cache" }).then((r) => r.json()).then((f) => {
+  try {
+    const { charts } = await (await sat.get(`${ARCHIVE}fronts.json`, { cache: "no-cache" })).json();
     // The same objects are kept while nothing changed, so that the map is not drawn again.
-    if (JSON.stringify(f.charts) !== JSON.stringify(state.frontForecast)) state.frontForecast = f.charts;
-    state.frontForecastError = false; drawFronts();
-  }).catch((e) => { console.error(e); state.frontForecastError = true; drawFronts(); });
-  try { state.frontChart = await fr.loadFronts(); state.frontError = false; }
-  catch (e) { console.error(e); state.frontError = true; }
+    if (JSON.stringify(charts) !== JSON.stringify(state.frontCharts)) state.frontCharts = charts;
+    state.frontError = false;
+  } catch (e) { console.error(e); state.frontError = true; }
   drawFronts();
 }
 

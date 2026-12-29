@@ -1,7 +1,9 @@
 """Tests of the extraction of fronts, with drawn shapes and without network."""
 import datetime as dt
+import struct
 import sys
 import unittest
+import zlib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -48,12 +50,45 @@ class Chart(unittest.TestCase):
         self.assertEqual(f.valid_time(at, 24, 12), dt.datetime(2026, 12, 29, 12, tzinfo=UTC))
 
     def test_a_failure_keeps_the_charts_and_drops_the_old_ones(self):
-        def fail(url):
+        def fail(url, known):
             raise OSError("no network")
         old = [{"valid": v, "published": "2026-12-28T04:00Z", "hours": 24, "fronts": {}} for v in ("2026-12-27T00:00Z", "2026-12-30T00:00Z")]
         charts, errors = f.update(old, dt.datetime(2026, 12, 29, tzinfo=UTC), fail)
         self.assertEqual([c["valid"] for c in charts], ["2026-12-30T00:00Z"])
-        self.assertEqual(len(errors), 4)
+        self.assertEqual(len(errors), 5)
+
+
+class Analysis(unittest.TestCase):
+    def test_png_with_every_filter(self):
+        rows = [bytes((x * 7 + y * 31 + c * 50) & 255 for x in range(6) for c in range(3)) for y in range(5)]
+        packed, above = b"", bytes(18)
+        for kind, row in enumerate(rows):
+            packed += bytes((kind,))
+            for i, v in enumerate(row):
+                a, b, c = row[i - 3] if i > 2 else 0, above[i], above[i - 3] if i > 2 else 0
+                paeth = min((a, b, c), key=lambda q: abs(a + b - c - q))
+                packed += bytes(((v - (0, a, b, (a + b) // 2, paeth)[kind]) & 255,))
+            above = row
+        chunks = ((b"IHDR", struct.pack(">IIBBBBB", 6, 5, 8, 2, 0, 0, 0)), (b"IDAT", zlib.compress(packed)), (b"IEND", b""))
+        data = b"\x89PNG\r\n\x1a\n" + b"".join(struct.pack(">I", len(d)) + n + d + bytes(4) for n, d in chunks)
+        self.assertEqual(f.read_png(data), (6, 5, 3, rows))
+
+    def test_colours_and_projection(self):
+        colours = ((0, 0, 255), (255, 0, 0), (238, 130, 238), (133, 146, 163), (200, 200, 200), (0, 0, 0))
+        self.assertEqual([f.analysis_kind(*c) for c in colours], [f.COLD, f.WARM, f.OCCLUDED, 0, 0, 0])
+        for place in ((-9.1, 38.7), (-25.7, 37.7), (10, 60)):
+            lat, lon = f.analysis_geo(*f.analysis_xy(*place))
+            self.assertEqual((lon, lat), place)
+        with self.assertRaises(f.ChartError):
+            f.check_analysis(lambda x, y: (133, 146, 163))  # no land where it should be
+
+    def test_known_charts_are_not_read_again(self):
+        old = [{"valid": "2026-12-29T06:00Z", "published": "2026-12-29T08:31Z", "hours": 0, "fronts": {}}]
+        def get(url, known):
+            if url == f.ANALYSIS_URL:
+                self.assertEqual(known, {"2026-12-29T08:31Z"})
+            return None, dt.datetime(2026, 12, 29, tzinfo=UTC)
+        self.assertEqual(f.update(old, dt.datetime(2026, 12, 29, 13, tzinfo=UTC), get), (old, []))
 
 
 if __name__ == "__main__":

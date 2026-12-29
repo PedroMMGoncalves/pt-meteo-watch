@@ -6,7 +6,7 @@ globalThis.devicePixelRatio = 1;
 const { centres, gridPoints, hourIndex, LAYERS, mapTime, parseGrid, parseTiff, pressureTime, rainUrl, sample, steps } = await import("../site/js/forecast.js");
 const { frameAt, frames, PRODUCTS } = await import("../site/js/satellite.js");
 const { contours, labels, refine } = await import("../site/js/isobars.js");
-const { analysisTime, COLD, covers, fits, forecastAt, frontAt, OCCLUDED, toChart, WARM } = await import("../site/js/fronts.js");
+const { chartAt } = await import("../site/js/fronts.js");
 const { nearCriteria } = await import("../site/js/measured.js");
 const { HOUR, fromLink, toLink } = await import("../site/js/model.js");
 
@@ -63,15 +63,6 @@ test("pressure centres: one high and one low, no letters on flat pressure", () =
   assert.deepEqual(centres({ xs, ys }, field(25)).map((c) => [c.high, Math.round(c.lon), Math.round(c.lat), c.value]), [[true, -20, 38, 1040], [false, -40, 50, 990]]);
   assert.deepEqual(centres({ xs, ys }, field(1)), []);
   assert.deepEqual(centres({ xs, ys }, field(0)), []);
-});
-
-test("fronts: colours, projection check and validity", () => {
-  assert.deepEqual([[0, 0, 255], [255, 0, 0], [238, 130, 238], [133, 146, 163], [200, 200, 200], [0, 0, 0]].map((c) => frontAt(...c)), [COLD, WARM, OCCLUDED, 0, 0, 0]);
-  const [x, y] = toChart(10, 90);
-  assert.ok(Math.abs(x - 2791.4) < 0.1 && Math.abs(y + 617.2) < 0.1); // the pole
-  assert.equal(fits(() => [133, 146, 163]), false); // no land where it should be
-  assert.equal(analysisTime(Date.parse("2026-12-28T10:40:04Z")), Date.parse("2026-12-28T06:00:00Z"));
-  assert.deepEqual([covers(T, T + 4 * HOUR, T + 4 * HOUR), covers(T, T + 6 * HOUR, T + 4 * HOUR), covers(T, T + 13 * HOUR, T + 13 * HOUR)], [true, false, false]);
 });
 
 test("waves have no value on land, and an incomplete answer is an error", () => {
@@ -132,8 +123,10 @@ test("isobars: a round low gives closed circles, and the finer grid keeps the va
   assert.ok(labels(contours(fine, 5), [[-15, -15], [15, 15]], 5).some((l) => l.level === 1000));
 });
 
-test("forecast fronts: the closest chart, and none when all are far", () => {
-  const charts = [{ valid: "2026-12-30T00:00Z" }, { valid: "2026-12-30T12:00Z" }], at = (t) => forecastAt(charts, Date.parse(t))?.valid;
-  assert.deepEqual([at("2026-12-29T18:00Z"), at("2026-12-30T07:00Z"), at("2026-12-31T01:00Z")], ["2026-12-30T00:00Z", "2026-12-30T12:00Z", undefined]);
-  assert.equal(forecastAt(null, 0), null);
+test("fronts: the last analysis up to now, then the closest chart", () => {
+  const charts = [["2026-12-29T00:00Z", 0], ["2026-12-29T06:00Z", 0], ["2026-12-29T12:00Z", 24], ["2026-12-30T00:00Z", 24], ["2026-12-30T12:00Z", 48]].map(([valid, hours]) => ({ valid, hours }));
+  const now = Date.parse("2026-12-29T13:00Z"), at = (t) => chartAt(charts, Date.parse(t), now)?.valid;
+  assert.deepEqual([at("2026-12-29T05:00Z"), at("2026-12-29T13:00Z"), at("2026-12-28T22:00Z")], ["2026-12-29T00:00Z", "2026-12-29T06:00Z", "2026-12-29T00:00Z"]);
+  assert.deepEqual([at("2026-12-29T14:00Z"), at("2026-12-30T07:00Z"), at("2026-12-31T01:00Z")], ["2026-12-29T12:00Z", "2026-12-30T12:00Z", undefined]);
+  assert.equal(chartAt(null, 0, 0), null);
 });

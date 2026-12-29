@@ -73,13 +73,12 @@ comes from `data/warnings`.
     300 points per region, 0.5° apart over the mainland and Madeira and wider elsewhere.
     Each point counts for its limit of 5000 per hour and address, so answers are kept in
     the browser for 3 h.
-- Fronts: drawn by DWD forecasters every 6 h and published only as an image. The page
-  separates them by colour and moves them to the map projection. It refuses the chart if
-  its size, colours or the position of land and sea change. The fronts for the coming days
-  come from the charts of NOAA's Ocean Prediction Center (24, 48, 72 and 96 h, public
-  domain). `scripts/fronts.py` separates them by colour and shape and writes their outlines
-  to `data/fronts.json`. They are for 00 and 12 UTC, and the page shows the closest chart
-  without moving the fronts between charts.
+- Fronts: drawn by forecasters and published only as images. The analyses are from DWD
+  (every 6 h) and the forecasts from NOAA's Ocean Prediction Center (24, 48, 72 and 96 h,
+  public domain). In each archive run, `scripts/fronts.py` separates the fronts by colour
+  and shape and writes their outlines to `data/fronts.json`. It refuses a chart if its size,
+  colours or projection change. The forecasts are for 00 and 12 UTC, and the page shows the
+  closest chart without moving the fronts between charts.
 - Wind particles follow the mean wind at 10 m. They stop on request, and start still when
   the system asks for reduced motion.
 - Municipal forecast: rain and gusts (ICON) at the point that IPMA uses for its own
