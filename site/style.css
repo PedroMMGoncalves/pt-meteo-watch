@@ -32,6 +32,7 @@ button{border:0;background:none;padding:0;text-align:left}
 header a b{display:none;font-weight:400}
 /* Icons take the colour of the text beside them. */
 .pick>span::before,.tool::before,#play::before,#legendtoggle::before,.enlarge::before,.glyph::before{content:"";flex:none;width:1.125rem;height:1.125rem;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
+.tool.radar{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 12 18.500 5.500M12 3a9 9 0 1 0 9 9M12 7.500a4.500 4.500 0 1 0 4.500 4.500'/%3E%3C/svg%3E")}
 .sat{--i:var(--sat)}.model{--i:var(--model)}.gauge{--i:var(--gauge)}.hazard{--i:var(--hazard)}.iso{--i:var(--iso)}.front{--i:var(--front)}.info{--i:var(--info)}.enlarge{--i:var(--zoom)}
 /* One symbol for each phenomenon. */
 .sea{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 9c2.500 0 2.500-2 5-2s2.500 2 5 2 2.500-2 5-2 2.500 2 5 2M2 14c2.500 0 2.500-2 5-2s2.500 2 5 2 2.500-2 5-2 2.500 2 5 2M2 19c2.500 0 2.500-2 5-2s2.500 2 5 2 2.500-2 5-2 2.500 2 5 2'/%3E%3C/svg%3E")}
@@ -89,8 +90,9 @@ aside{grid-area:side;padding:0 1.25rem 0 1.125rem;overflow:auto;height:0;min-hei
 .future .sat{filter:brightness(.78) saturate(.75)}
 .field{opacity:.62}
 .rainmap{opacity:.8}
+.radar canvas,canvas.radar{opacity:.9}
 .floods{filter:url(#tint);opacity:.85}
-.fronts{filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000)}
+.frontmark svg{position:absolute;width:1.5rem;height:1.5rem;left:-.75rem;top:-.75rem;filter:drop-shadow(0 0 1px #0B1216)}
 .isobar span{position:absolute;transform:translate(-50%,-50%);padding:0 .25rem;border-radius:.1875rem;background:#0B1216D9;color:#fff;font:600 .75rem/1rem Barlow,sans-serif}
 .centre{display:flex;flex-direction:column;align-items:center;justify-content:center;font:600 1.375rem/1.25rem Barlow,sans-serif;text-shadow:0 0 3px #000,0 0 3px #000,0 0 2px #000;pointer-events:none}
 .centre small{font-size:.75rem;line-height:.8125rem;color:#fff}
@@ -124,7 +126,7 @@ aside{grid-area:side;padding:0 1.25rem 0 1.125rem;overflow:auto;height:0;min-hei
 #region .enlarge{margin-left:.25rem;padding:0 .5625rem;color:var(--link);box-shadow:-.1875rem 0 0 -2px var(--edge)}
 .whole #insets{display:none}
 /* Above the map, so that it never covers the country. */
-#controls{position:absolute;inset:0 0 auto;z-index:600;height:var(--bar);padding:.5rem .75rem;display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) repeat(3,auto);align-content:start;gap:.375rem .5rem;background:var(--bg)}
+#controls{position:absolute;inset:0 0 auto;z-index:600;height:var(--bar);padding:.5rem .75rem;display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) repeat(4,auto);align-content:start;gap:.375rem .5rem;background:var(--bg)}
 .pick{position:relative;height:3.375rem;border:1px solid var(--line);border-radius:var(--r);background:var(--raised)}
 .pick:hover{border-color:#6E8088}
 .pick:focus-within{outline:2px solid #fff;outline-offset:1px}
@@ -366,7 +368,7 @@ footer p+p{margin-top:.25rem}
   .leaflet-control-zoom{display:none}
   #controls{position:static;height:auto;padding:.5rem .875rem 0;grid-template-columns:repeat(6,minmax(0,1fr));gap:.375rem;background:none}
   .pick{grid-column:span 3}
-  .tool{flex-direction:row;grid-column:span 2;height:2.75rem;padding:0 .375rem;font-size:.8125rem;gap:.3125rem}
+  .tool{flex-direction:row;grid-column:span 3;height:2.75rem;padding:0 .375rem;font-size:.8125rem;gap:.3125rem}
   #info{position:static;width:auto;margin:.5rem .875rem 0;max-height:none}
   #legends,#legends.closed{position:static;width:auto;max-height:none;margin:.5rem .875rem 0;box-shadow:none}
   #imagetime{right:auto;left:.5rem;top:calc(var(--maph) - 2.25rem);bottom:auto}
@@ -378,7 +380,7 @@ footer p+p{margin-top:.25rem}
 }
 @media (min-width:35em) and (max-width:53.6875em),(max-width:62.5em) and (max-height:31.25em){
   #controls{grid-template-columns:repeat(12,minmax(0,1fr))}
-  .tool{grid-column:span 4}
+  .tool{grid-column:span 3}
   #scales{display:flex;flex-flow:row wrap}
   .closed #scales{display:none}
   .scalebox{flex:1 1 17rem}

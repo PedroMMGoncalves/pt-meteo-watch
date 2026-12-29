@@ -29,11 +29,20 @@ class Shapes(unittest.TestCase):
         kept = f.fronts({f.WARM: front | box(50, 0, 53, 60)})[f.WARM]
         self.assertTrue(all(18 <= y <= 30 for _, y in kept))
 
-    def test_outline_is_closed_around_the_shape(self):
-        cells = box(5, 5, 15, 15)
-        (ring,) = f.outlines(lambda x, y: float((x, y) in cells), cells)
-        xs = [p[0] for p in ring]
-        self.assertEqual((min(xs), max(xs)), (4.5, 14.5))
+    def test_line_and_symbols_of_a_front(self):
+        front = box(0, 20, 80, 23) | box(20, 23, 29, 30) | box(55, 23, 64, 30)
+        ((line, marks),) = f.trace(front, 2, 8, 16)
+        self.assertTrue(all(19 <= y <= 24 for _, y in line))
+        self.assertGreater(abs(line[0][0] - line[-1][0]), 75)
+        self.assertEqual(sorted(round(m[0][0] / 5) * 5 for m in marks), [25, 60])
+        # Both point down on the chart, to the south, whatever the direction of the line.
+        (one,) = f.describe(front, f.to_geo, 2, 8, 16)
+        self.assertTrue(all(abs(s[2] - 180) < 12 for s in one["symbols"]))
+
+    def test_pieces_in_line_are_joined_and_others_are_not(self):
+        first, second = [(x, 0) for x in range(20)], [(x, 1) for x in range(30, 50)]
+        self.assertEqual(len(f.join([first, second[::-1]], 16)), 1)
+        self.assertEqual(len(f.join([first, [(25, y) for y in range(5, 30)]], 16)), 2)
 
 
 class Chart(unittest.TestCase):
@@ -52,7 +61,7 @@ class Chart(unittest.TestCase):
     def test_a_failure_keeps_the_charts_and_drops_the_old_ones(self):
         def fail(url, known):
             raise OSError("no network")
-        old = [{"valid": v, "published": "2026-12-28T04:00Z", "hours": 24, "fronts": {}} for v in ("2026-12-27T00:00Z", "2026-12-30T00:00Z")]
+        old = [{"valid": v, "published": "2026-12-28T04:00Z", "hours": 24, "lines": {}} for v in ("2026-12-27T00:00Z", "2026-12-30T00:00Z")]
         charts, errors = f.update(old, dt.datetime(2026, 12, 29, tzinfo=UTC), fail)
         self.assertEqual([c["valid"] for c in charts], ["2026-12-30T00:00Z"])
         self.assertEqual(len(errors), 5)
@@ -83,7 +92,7 @@ class Analysis(unittest.TestCase):
             f.check_analysis(lambda x, y: (133, 146, 163))  # no land where it should be
 
     def test_known_charts_are_not_read_again(self):
-        old = [{"valid": "2026-12-29T06:00Z", "published": "2026-12-29T08:31Z", "hours": 0, "fronts": {}}]
+        old = [{"valid": "2026-12-29T06:00Z", "published": "2026-12-29T08:31Z", "hours": 0, "lines": {}}]
         def get(url, known):
             if url == f.ANALYSIS_URL:
                 self.assertEqual(known, {"2026-12-29T08:31Z"})

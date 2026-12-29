@@ -7,7 +7,7 @@ Portugal, Madeira and the Azores.
 
 Website: <https://pedrommgoncalves.github.io/pt-meteo-watch/>
 
-> Independent project, not affiliated with IPMA, EUMETSAT, DWD, Open-Meteo, APA or any civil
+> Independent project, not affiliated with IPMA, EUMETSAT, EUMETNET, DWD, Open-Meteo, APA or any civil
 > protection authority. Do not use it for safety decisions. Official warnings:
 > <https://www.ipma.pt>.
 
@@ -27,6 +27,7 @@ what was warned can be compared with what was measured.
 | `data/stations/YYYY/YYYY-MM-DD.csv.gz` | Hourly observations of finished days | daily |
 | `data/stations/stations.csv` | Stations, with first and last date seen | every 6 h |
 | `data/daily/YYYY.csv` | Daily summary per station | daily |
+| `data/fronts.json` | Fronts of the current analysis and forecast charts, without history | when a chart is new |
 | `data/runs/YYYY-MM.csv` | Log of every run, failures included | every run |
 
 **Reading the warnings.** A snapshot holds until the next one. An empty list
@@ -76,9 +77,16 @@ comes from `data/warnings`.
 - Fronts: drawn by forecasters and published only as images. The analyses are from DWD
   (every 6 h) and the forecasts from NOAA's Ocean Prediction Center (24, 48, 72 and 96 h,
   public domain). In each archive run, `scripts/fronts.py` separates the fronts by colour
-  and shape and writes their outlines to `data/fronts.json`. It refuses a chart if its size,
+  and shape and writes their lines and symbols to `data/fronts.json`. It refuses a chart if its size,
   colours or projection change. The forecasts are for 00 and 12 UTC, and the page shows the
-  closest chart without moving the fronts between charts.
+  closest chart. Fronts are moved from the time of the chart to the time of the map with
+  the geostrophic wind across them, from the pressure of ICON, times 0.8.
+  This is an estimate: the shape does not change, and the error
+  grows with the time difference, so the move stops at 9 h.
+- Radar: rain rate composite of EUMETNET OPERA (CC BY 4.0), every 15 min, about 13 min late,
+  2 km (4 km in the wide views). The browser reads only the tiles over the region. It
+  includes the radars of mainland Portugal and Spain, but not all contribute at all times,
+  and it does not reach Madeira or the Azores.
 - Wind particles follow the mean wind at 10 m. They stop on request, and start still when
   the system asks for reduced motion.
 - Municipal forecast: rain and gusts (ICON) at the point that IPMA uses for its own

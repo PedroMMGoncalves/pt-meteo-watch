@@ -6,7 +6,7 @@ globalThis.devicePixelRatio = 1;
 const { centres, gridPoints, hourIndex, LAYERS, mapTime, parseGrid, parseTiff, pressureTime, rainUrl, sample, steps } = await import("../site/js/forecast.js");
 const { frameAt, frames, PRODUCTS } = await import("../site/js/satellite.js");
 const { contours, labels, refine } = await import("../site/js/isobars.js");
-const { chartAt } = await import("../site/js/fronts.js");
+const { across, chartAt, COLD, curve, moved } = await import("../site/js/fronts.js");
 const { nearCriteria } = await import("../site/js/measured.js");
 const { HOUR, fromLink, toLink } = await import("../site/js/model.js");
 
@@ -129,4 +129,23 @@ test("fronts: the last analysis up to now, then the closest chart", () => {
   assert.deepEqual([at("2026-12-29T05:00Z"), at("2026-12-29T13:00Z"), at("2026-12-28T22:00Z")], ["2026-12-29T00:00Z", "2026-12-29T06:00Z", "2026-12-29T00:00Z"]);
   assert.deepEqual([at("2026-12-29T14:00Z"), at("2026-12-30T07:00Z"), at("2026-12-31T01:00Z")], ["2026-12-29T12:00Z", "2026-12-30T12:00Z", undefined]);
   assert.equal(chartAt(null, 0, 0), null);
+});
+
+test("fronts move across the pressure gradient along them, and wait for the pressure", () => {
+  // Pressure grows to the north: east wind behind and ahead of a front that runs south to north.
+  const xs = Array.from({ length: 41 }, (_, i) => -40 + i), ys = Array.from({ length: 31 }, (_, i) => 30 + i);
+  const grid = { xs, ys, values: Float32Array.from(ys.flatMap((y) => xs.map(() => 1010 - (y - 45)))) }; // 1 hPa per degree, lower to the north
+  const wind = 100 / 111200 / (1.25 * 2 * 7.292e-5 * Math.sin((45 * Math.PI) / 180)) * 3.6;
+  assert.ok(Math.abs(across(grid, 45, -20, [1, 0]) + wind) < 0.1); // to the right of north, which is east
+  const chart = { valid: "2026-12-29T06:00Z", lines: { [COLD]: [{ line: [[42, -20], [43, -20], [44, -20], [45, -20], [46, -20]], symbols: [[44, -20, 90]] }] } };
+  const at = (h, p = () => grid) => moved(chart, Date.parse(chart.valid) + h * HOUR, p);
+  const [{ line, symbols: [[lat, lon, turn]] }] = at(6)[COLD];
+  assert.ok(line.every((p) => p[1] > -20 && p[1] < -17)); // 6 h of west wind
+  assert.ok(Math.abs(lat - 44) < 0.05 && lon > -20 && Math.abs(turn - 90) < 3);
+  assert.ok(at(-6)[COLD][0].line.every((p) => p[1] < -20));
+  assert.equal(at(6, () => null), null);
+  // Fronts of two kinds that touch stay together.
+  const pair = { ...chart, lines: { 1: chart.lines[1], 2: [{ line: [[46, -20], [46.5, -18], [46.5, -16]], symbols: [] }] } }, both = moved(pair, Date.parse(chart.valid) + 6 * HOUR, () => grid);
+  assert.ok(Math.hypot(...both[1][0].line.at(-1).map((x, q) => x - both[2][0].line[0][q])) < 0.01);
+  assert.equal(curve([[0, 0], [1, 1], [2, 0]], 4).length, 9);
 });

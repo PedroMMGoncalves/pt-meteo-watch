@@ -4,7 +4,8 @@
 Deutscher Wetterdienst (DWD) publishes a surface analysis every 6 h, and the Ocean
 Prediction Center (OPC) of NOAA publishes surface forecasts for 24, 48, 72 and 96 h. In
 both, forecasters draw the fronts, and the charts are only images. This script separates
-the fronts by colour and shape and writes their outlines in geographic coordinates.
+the fronts by colour and shape and writes their lines and symbols in geographic
+coordinates.
 
 Usage:
     python scripts/fronts.py [--data DIR]      # writes DIR/fronts.json when a chart is new
@@ -25,6 +26,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import email.utils
+import heapq
 import json
 import math
 import sys
@@ -46,6 +48,7 @@ Y0, PER_RADIAN = 908.6, 620.1
 COLUMNS, ROWS = (97, 205, 313, 529, 1070), (92, 282, 568)
 WEST = 200  # column where the map of the page starts, about 80 degrees west
 COLD, WARM, OCCLUDED = 1, 2, 3
+STEPS = [(a, b) for a in (-1, 0, 1) for b in (-1, 0, 1) if a or b]
 # The chart of DWD is polar stereographic, fitted to its meridians and parallels.
 A_SIZE, A_X0, A_Y0, A_K, A_LON0 = (4389, 3114), 2791.4, -617.2, 6613.6, 10
 SEA = ((-23, 43.5), (-28, 36.5), (-15.5, 48.3), (-33, 44), (-12.7, 37.6), (-23, 53.5), (5, 38.7))
@@ -242,59 +245,134 @@ def fronts(cells: dict[int, set]) -> dict[int, set]:
     return out
 
 
-def outlines(value, cells: set) -> list[list[tuple[float, float]]]:
-    """Closed lines where the strength of the colour is one half, in pixels."""
-    def at(x: int, y: int) -> float:
-        return value(x, y) if (x, y) in area else 0.0
-
-    area = dilate(cells, 1)
-    link: dict = {}
-    for x, y in dilate(area, 1):
-        a, b, c, d = at(x, y), at(x + 1, y), at(x + 1, y + 1), at(x, y + 1)
-        cuts = []  # crossings of the four sides, in order; `up` when the inside begins
-        for side, (p, q) in enumerate(((a, b), (b, c), (c, d), (d, a))):
-            if (p >= 0.5) != (q >= 0.5):
-                f = (0.5 - p) / (q - p)
-                point = ((x + f, y), (x + 1, y + f), (x + 1 - f, y + 1), (x, y + 1 - f))[side]
-                key = ((x, y, 0), (x + 1, y, 1), (x, y + 1, 0), (x, y, 1))[side]
-                cuts.append((q >= 0.5, key, point))
-        for k, (up, key, point) in enumerate(cuts):
-            if up:  # the inside lies between this crossing and the next one
-                link[key] = (point, cuts[(k + 1) % len(cuts)][1])
-    rings = []
-    while link:
-        key = next(iter(link))
-        ring = []
-        while key in link:
-            point, key = link.pop(key)
-            ring.append(point)
-        if len(ring) > 5:
-            rings.append(ring)
-    return rings
+def far(cells: set, start: tuple, avoid: set) -> tuple[tuple, dict]:
+    """The cell farthest from the start, walking inside the cells, and the way back. Cells to
+    avoid, such as the tips of the symbols, can be on the way but not at the end."""
+    back, dist, heap, last = {start: None}, {start: 0.0}, [(0.0, start)], start
+    while heap:
+        d, here = heapq.heappop(heap)
+        if d > dist[here]:
+            continue
+        if here not in avoid:
+            last = here
+        x, y = here
+        for a, b in STEPS:
+            n, e = (x + a, y + b), d + math.hypot(a, b)
+            if n in cells and e < dist.get(n, math.inf):
+                dist[n], back[n] = e, here
+                heapq.heappush(heap, (e, n))
+    return last, back
 
 
-def simplify(line: list, tolerance: float) -> list:
-    """Remove points closer than the tolerance to the line without them."""
-    if len(line) < 3:
-        return line
-    (ax, ay), (bx, by) = line[0], line[-1]
-    size = math.hypot(bx - ax, by - ay)
+def smooth(line: list, half: int) -> list:
+    """Moving mean; the window shrinks near the ends, which stay where they are."""
+    out = []
+    for i in range(len(line)):
+        k = min(half, i, len(line) - 1 - i)
+        part = line[i - k: i + k + 1]
+        out.append((sum(p[0] for p in part) / len(part), sum(p[1] for p in part) / len(part)))
+    return out
 
-    def distance(p) -> float:
-        if not size:
-            return math.hypot(p[0] - ax, p[1] - ay)
-        return abs((bx - ax) * (ay - p[1]) - (ax - p[0]) * (by - ay)) / size
 
-    far = max(range(1, len(line) - 1), key=lambda i: distance(line[i]))
-    if distance(line[far]) <= tolerance:
-        return [line[0], line[-1]]
-    return simplify(line[: far + 1], tolerance)[:-1] + simplify(line[far:], tolerance)
+def join(lines: list[list], gap: float) -> list[list]:
+    """Connect pieces of the same front that text or a symbol of another line cut."""
+    def heading(a, b) -> float:
+        return math.atan2(b[1] - a[1], b[0] - a[0])
+
+    def bend(a: float, b: float) -> float:
+        return abs((a - b + math.pi) % (2 * math.pi) - math.pi)
+
+    lines = [list(x) for x in lines]
+    while True:
+        best = None
+        for i, first in enumerate(lines):
+            for j, second in enumerate(lines):
+                if i == j:
+                    continue
+                for a in (first, first[::-1]):
+                    for b in (second, second[::-1]):
+                        d = math.dist(a[-1], b[0])
+                        if d >= gap or (best and d >= best[0]):
+                            continue
+                        out, on = heading(a[-min(12, len(a))], a[-1]), heading(b[0], b[min(11, len(b) - 1)])
+                        if bend(out, on) < 0.8 and (d < 3 or bend(out, heading(a[-1], b[0])) < 0.6):
+                            best = (d, i, j, a + b)
+        if not best:
+            return lines
+        _, i, j, line = best
+        lines = [x for k, x in enumerate(lines) if k not in (i, j)] + [line]
+
+
+def trace(cells: set, core: int, least: float, gap: float) -> list[tuple[list, list]]:
+    """Lines and symbols of the fronts of one kind, in cells.
+
+    Each line is the longest shortest way through a group of cells, which follows the front
+    and passes along the base of its symbols. A symbol is where a square of side 2 core + 1
+    fits; it is kept as its place on the line and the side to which it points (1 or -1).
+    """
+    symbols = [dilate(g, core) & cells for g in parts(erode(cells, core))]
+    tips = set().union(*symbols)
+    lines = []
+    left = set(cells)
+    while left:
+        for g in parts(left):
+            left = left - g
+            if length(g) < least:
+                continue
+            start, _ = far(g, min(g), tips)
+            end, back = far(g, start, tips)
+            line = []
+            while end is not None:
+                line.append(end)
+                end = back[end]
+            if len(line) < least:
+                continue
+            lines.append(line)
+            # What is left may be a branch; symbols on the line are not.
+            rest = g - dilate(set(line), 2)
+            for sym in symbols:
+                rest -= dilate(sym, 1)
+            left |= {c for part in parts(rest) if length(part) >= 2 * least for c in part}
+    out = []
+    lines = [smooth(smooth(x, 7), 7) for x in join(lines, gap)]
+    marks: list[dict] = [{} for _ in lines]
+    for sym in symbols:
+        cx, cy = sum(c[0] for c in sym) / len(sym), sum(c[1] for c in sym) / len(sym)
+        d, k, i = min(((x - cx) ** 2 + (y - cy) ** 2, k, i) for k, line in enumerate(lines) for i, (x, y) in enumerate(line)) if lines else (1e9, 0, 0)
+        if d > (4 * core) ** 2:
+            continue
+        line = lines[k]
+        (ax, ay), (bx, by) = line[max(0, i - 5)], line[min(len(line) - 1, i + 5)]
+        size = math.hypot(bx - ax, by - ay) or 1
+        # Height of the symbol on each side of the line. It points to the higher one.
+        tip = max((((bx - ax) * (y - line[i][1]) - (by - ay) * (x - line[i][0])) / size for x, y in sym), key=abs)
+        if abs(tip) >= core + 1.5 and all(abs(i - n) > 3 * core for n in marks[k]):
+            marks[k][i] = 1 if tip > 0 else -1
+    for line, found in zip(lines, marks):
+        if not found and len(line) < 4 * least:
+            continue  # a short piece without symbols is seldom a front
+        out.append((line, [(line[i], line[max(0, i - 5)], line[min(len(line) - 1, i + 5)], found[i]) for i in sorted(found)]))
+    return out
+
+
+def describe(cells: set, geo, core: int, least: float, gap: float) -> list[dict]:
+    """Fronts of one kind: line and symbols in geographic coordinates. A symbol is [latitude,
+    longitude, direction], with the direction in which it points in degrees from north."""
+    out = []
+    for line, marks in trace(cells, core, least, gap):
+        symbols = []
+        for at, before, after, side in marks:
+            (la, lo), (lb, lp) = geo(*before), geo(*after)
+            along = math.degrees(math.atan2((lp - lo) * math.cos(math.radians((la + lb) / 2)), lb - la))
+            symbols.append([*geo(*at), round((along + 90 * side) % 360)])
+        out.append({"line": [geo(*p) for p in line[:-1:6] + line[-1:]], "symbols": symbols})
+    return out
 
 
 def to_geo(x: float, y: float) -> list[float]:
     """Latitude and longitude of a chart position."""
     lat = 2 * math.atan(math.exp((Y0 - y) / PER_RADIAN)) - math.pi / 2
-    return [round(math.degrees(lat), 2), round((x - X0) / PER_DEGREE, 2)]
+    return [round(math.degrees(lat), 3), round((x - X0) / PER_DEGREE, 3)]
 
 
 def analysis_xy(lon: float, lat: float) -> tuple[float, float]:
@@ -307,7 +385,7 @@ def analysis_geo(x: float, y: float) -> list[float]:
     """Latitude and longitude of a position on the chart of DWD."""
     dx, dy = x - A_X0, y - A_Y0
     lat = 90 - 2 * math.degrees(math.atan(math.hypot(dx, dy) / A_K))
-    return [round(lat, 2), round(A_LON0 + math.degrees(math.atan2(dx, dy)), 2)]
+    return [round(lat, 3), round(A_LON0 + math.degrees(math.atan2(dx, dy)), 3)]
 
 
 # ------------------------------------------------------------------------- chart
@@ -340,7 +418,7 @@ def valid_time(published: dt.datetime, hours: int, hour: int) -> dt.datetime:
 
 
 def read_chart(data: bytes, published: dt.datetime, hours: int) -> dict:
-    """Validity and outlines of the fronts of one chart."""
+    """Validity and fronts of one chart."""
     w, h, palette, index = read_gif(data)
     if (w, h) != SIZE:
         raise ChartError(f"another size: {w} x {h}")
@@ -356,18 +434,9 @@ def read_chart(data: bytes, published: dt.datetime, hours: int) -> dict:
         kind, value = kinds[index[i]]
         if value >= 0.5 and i % w >= WEST and not (i % w < 345 and i // w < 72):
             cells[kind].add((i % w, i // w))
-    out = {}
-    for kind, kept in fronts(cells).items():
-        def value(x: int, y: int, kind=kind) -> float:
-            if not (0 <= x < w and 0 <= y < h):
-                return 0.0
-            k, v = kinds[index[y * w + x]]
-            return v if k == kind else 0.0
-
-        rings = [[to_geo(*p) for p in simplify(r, 0.25)] for r in outlines(value, kept)]
-        out[str(kind)] = [r for r in rings if len(r) > 3]
+    out = {str(kind): describe(kept, to_geo, 2, 8, 16) for kind, kept in fronts(cells).items()}
     return {"valid": f"{valid:%Y-%m-%dT%H:%MZ}", "published": f"{published:%Y-%m-%dT%H:%MZ}",
-            "hours": hours, "fronts": out}
+            "hours": hours, "lines": out}
 
 
 def analysis_kind(r: int, g: int, b: int) -> int:
@@ -392,7 +461,7 @@ def check_analysis(pixel) -> None:
 
 
 def read_analysis(data: bytes, published: dt.datetime) -> dict:
-    """Validity and outlines of the fronts of the analysis of DWD."""
+    """Validity and fronts of the analysis of DWD."""
     w, h, n, rows = read_png(data)
     if (w, h) != A_SIZE:
         raise ChartError(f"another size: {w} x {h}")
@@ -411,20 +480,17 @@ def read_analysis(data: bytes, published: dt.datetime) -> dict:
                 count += 1
     if count > w * h * 0.04:
         raise ChartError("other colours")
-    out = {}
-    for kind, cells in share.items():
-        def value(x: int, y: int, cells=cells) -> float:
-            return min(1.0, cells.get((x, y), 0) * 2 / GROUP ** 2)
+    def geo(x: float, y: float) -> list[float]:
+        return analysis_geo(x * GROUP + (GROUP - 1) / 2, y * GROUP + (GROUP - 1) / 2)
 
-        kept = {c for g in parts(set(cells)) if length(g) > 4 for c in g}
-        centre = (GROUP - 1) / 2
-        rings = [[analysis_geo(x * GROUP + centre, y * GROUP + centre) for x, y in simplify(r, 0.3)]
-                 for r in outlines(value, kept)]
-        out[str(kind)] = [r for r in rings if len(r) > 3]
+    out = {}
+    for kind, count_of in share.items():
+        cells = {c for c, n in count_of.items() if n * 4 > GROUP ** 2}
+        out[str(kind)] = describe(cells, geo, 2, 8, 12)
     # Analyses are for 00, 06, 12 and 18 UTC and are published less than 6 h later.
     valid = published.replace(hour=published.hour // 6 * 6, minute=0, second=0, microsecond=0)
     return {"valid": f"{valid:%Y-%m-%dT%H:%MZ}", "published": f"{published:%Y-%m-%dT%H:%MZ}",
-            "hours": 0, "fronts": out}
+            "hours": 0, "lines": out}
 
 
 # -------------------------------------------------------------------------- main
@@ -462,6 +528,7 @@ def main(argv=None, now=None, get=fetch) -> int:
     ap.add_argument("--data", type=Path, default=Path("data"))
     path = ap.parse_args(argv).data / "fronts.json"
     old = json.loads(path.read_text("utf-8"))["charts"] if path.exists() else []
+    old = [c for c in old if "lines" in c]
     charts, errors = update(old, now or dt.datetime.now(dt.timezone.utc), get)
     if charts != old:
         path.parent.mkdir(parents=True, exist_ok=True)

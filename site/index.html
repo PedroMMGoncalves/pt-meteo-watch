@@ -59,6 +59,7 @@
         <option value="wind">Vento médio</option>
       </select></label>
       <label class="pick hazard"><span>Outros perigos</span><select id="extra"><option value="">Nenhum</option></select></label>
+      <button type="button" class="tool radar" id="radar" aria-pressed="false">Radar</button>
       <button type="button" class="tool iso" id="isobars" aria-pressed="false">Isóbaras</button>
       <button type="button" class="tool front" id="fronts" aria-pressed="false">Frentes</button>
       <button type="button" class="tool info" id="about" aria-expanded="false" aria-controls="info">Sobre o mapa</button>
@@ -68,6 +69,7 @@
       <button type="button" id="legendtoggle" aria-expanded="true" aria-controls="scales">Legendas</button>
       <div id="scales">
         <details id="extrascale" class="scalebox" open hidden><summary></summary><div class="body"></div></details>
+        <details id="radarscale" class="scalebox" open hidden><summary></summary><div class="body"></div></details>
         <details id="frontscale" class="scalebox" open hidden><summary></summary><div class="body"></div></details>
         <details id="fscale" class="scalebox" open hidden><summary></summary><div class="body"></div></details>
         <details id="scale" class="scalebox" open hidden><summary></summary><div class="body"></div></details>
@@ -127,7 +129,7 @@
   <a class="logo" href="https://www.ipma.pt/"><img src="img/ipma.svg" alt="IPMA" width="116" height="26"></a>
   <div>
     <p><strong>Página independente e não oficial.</strong> Não a use para decisões de segurança. Em emergência, siga a Proteção Civil e ligue 112.</p>
-    <p>Avisos e observações: Instituto Português do Mar e da Atmosfera (IPMA). Imagens: <span lang="en">Contains modified EUMETSAT Meteosat data and Copernicus Sentinel data <span id="year">2026</span></span>. Previsão, que não é do IPMA: chuva, temperatura, vento médio, pressão e análise das frentes do <a href="https://www.dwd.de/">Deutscher Wetterdienst</a> (as frentes foram extraídas da carta e redesenhadas); frentes previstas da <a href="https://ocean.weather.gov/">NOAA, Ocean Prediction Center</a>, também redesenhadas; rajadas, ondas, marés e previsão por concelho <a href="https://open-meteo.com/" lang="en">Weather data by Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.pt">CC BY 4.0</a>), interpolados nesta página. Perigo de incêndio e sismos: IPMA. Zonas inundáveis: Agência Portuguesa do Ambiente. Limites: CAOP 2025, Direção-Geral do Território; costas e fronteiras de outros países, Natural Earth; placas tectónicas, <a href="https://doi.org/10.1029/2001GC000252">Bird (2003)</a>, dados de Hugo Ahlenius, Nordpil (<a href="https://github.com/fraxen/tectonicplates">ODC-BY</a>); na Madeira, a divisão entre costas e montanhas é aproximada.</p>
+    <p>Avisos e observações: Instituto Português do Mar e da Atmosfera (IPMA). Imagens: <span lang="en">Contains modified EUMETSAT Meteosat data and Copernicus Sentinel data <span id="year">2026</span></span>. Previsão, que não é do IPMA: chuva, temperatura, vento médio, pressão e análise das frentes do <a href="https://www.dwd.de/">Deutscher Wetterdienst</a> (as frentes foram extraídas da carta e redesenhadas); frentes previstas da <a href="https://ocean.weather.gov/">NOAA, Ocean Prediction Center</a>, também redesenhadas; rajadas, ondas, marés e previsão por concelho <a href="https://open-meteo.com/" lang="en">Weather data by Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.pt">CC BY 4.0</a>), interpolados nesta página. Radar: mosaico <a href="https://www.eumetnet.eu/">EUMETNET OPERA</a> (CC BY 4.0), com as classes de chuva desenhadas aqui. Perigo de incêndio e sismos: IPMA. Zonas inundáveis: Agência Portuguesa do Ambiente. Limites: CAOP 2025, Direção-Geral do Território; costas e fronteiras de outros países, Natural Earth; placas tectónicas, <a href="https://doi.org/10.1029/2001GC000252">Bird (2003)</a>, dados de Hugo Ahlenius, Nordpil (<a href="https://github.com/fraxen/tectonicplates">ODC-BY</a>); na Madeira, a divisão entre costas e montanhas é aproximada.</p>
     <p>As observações não têm controlo de qualidade documentado. O vento das estações é a média horária, sem rajadas. <a href="https://github.com/PedroMMGoncalves/pt-meteo-watch">Código e arquivo de dados</a></p>
   </div>
 </footer>

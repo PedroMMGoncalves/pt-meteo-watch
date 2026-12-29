@@ -5,6 +5,7 @@ import * as measured from "./measured.js";
 import { extremes, rainTotal } from "./extremes.js";
 import * as fc from "./forecast.js";
 import * as fr from "./fronts.js";
+import * as rd from "./radar.js";
 import { contours, labels, refine } from "./isobars.js";
 import * as ex from "./extra.js";
 import * as tw from "./town.js";
@@ -36,6 +37,7 @@ const state = {
   areas: null, playing: false, zone: "", nearAll: false,
   forecast: "", isobars: false, autoIsobars: false, fieldError: false,
   fronts: false, autoFronts: false, frontCharts: null, frontError: false, pressureError: false, grid: null, forecastRun: null, forecastError: false,
+  radar: false, radarFrames: null, radarError: false,
   lines: null, minMag: 0,
   extra: "", extraError: false, fire: null, municipalities: null, quakes: null,
   towns: [], town: "", townData: null, townError: false,
@@ -73,6 +75,7 @@ function createMaps() {
     ["sat", "field", "isobars"].forEach((name, k) => { map.createPane(name).style.zIndex = 210 + k; });
     map.createPane("fire").style.zIndex = 210; // created after the satellite, so it is above it
     map.createPane("floods").style.zIndex = 213;
+    map.createPane("fronts").style.zIndex = 214;
     map.createPane("lines").style.zIndex = 211;
     map.createPane("plates").style.zIndex = 214;
     const areas = L.geoJSON(state.areas, {
@@ -275,7 +278,7 @@ function showRegion(r) {
   else if (r !== "n" && state.autoFronts) state.fronts = state.autoFronts = false;
   state.main = r;
   state.t = state.t !== null && state.t < now() ? null : state.t;
-  assignRegions(); drawImages(); drawDots(); drawExtremes(); render(); loadForecast(); loadFronts(); drawExtra();
+  assignRegions(); drawImages(); drawDots(); drawExtremes(); render(); loadForecast(); loadFronts(); drawRadar(); drawExtra();
 }
 
 function drawImageTime() {
@@ -291,11 +294,13 @@ function drawImageTime() {
   el.textContent = cursor() > now() + 60e3 ? `Última imagem: ${m.clock(t)}, há ${ago}` : `Imagem ${m.clock(t)}, há ${ago}`;
 }
 
+const RADAR_INFO = `<p><strong>Radar</strong></p><p>Intensidade da chuva neste momento, em mm por hora. Mosaico dos radares europeus, que inclui os do continente e os de Espanha, com uma imagem a cada 15 min e cerca de 13 min de atraso.</p>
+    <p class="muted">Longe dos radares e atrás das serras a chuva fraca pode não ser vista, e podem surgir ecos falsos. Os radares que contribuem variam ao longo do dia. A Madeira e os Açores ficam fora do mosaico.</p>`;
 function drawInfo() {
   const p = sat.PRODUCTS[state.product];
   $("info").innerHTML = `<p><strong>${p.name}</strong></p><p>${p.read}</p>
     <p class="muted">${p.source}. ${p.daily ? "Uma imagem por dia, só com luz do dia." : `Uma imagem a cada ${p.step} min, publicada com cerca de meia hora de atraso.`}</p>
-    ${p.daily ? "" : `<p class="muted">Portugal fica longe do centro da imagem: a resolução real é pior do que a nominal, sobretudo nos Açores, e as nuvens altas surgem deslocadas da posição real.</p>`}${forecastInfo()}${EXTRA_INFO[state.extra] ?? ""}`;
+    ${p.daily ? "" : `<p class="muted">Portugal fica longe do centro da imagem: a resolução real é pior do que a nominal, sobretudo nos Açores, e as nuvens altas surgem deslocadas da posição real.</p>`}${state.radar ? RADAR_INFO : ""}${forecastInfo()}${EXTRA_INFO[state.extra] ?? ""}`;
 }
 
 // ------------------------------------------------------------------- warnings
@@ -647,21 +652,43 @@ function drawIsobars() {
   }
 }
 
-/** The analysis of DWD up to now and, for the future, the chart closest in time. */
-function drawFronts() {
-  const [main] = slots, t = cursor(), chart = state.fronts ? fr.chartAt(state.frontCharts, t, now()) : null;
-  if (!chart) dropLayer(main, "fronts");
-  else if (main.layers.fronts?.chart !== chart) {
+/** The analysis of DWD up to now and, for the future, the chart closest in time. Each chart is
+ *  for a fixed hour, so its fronts are moved to the time of the map with the wind of the model. */
+function drawFronts(loaded = false) {
+  const [main] = slots, chart = state.fronts ? fr.chartAt(state.frontCharts, cursor(), now()) : null, valid = Date.parse(chart?.valid);
+  const t = !chart ? 0 : Math.min(valid + fr.REACH, Math.max(valid - fr.REACH, Math.round(cursor() / 6e5) * 6e5));
+  const still = !chart || Math.abs(t - valid) < 9e5, moved = still ? null : fr.moved(chart, t, fc.pressureAt);
+  if (!still && !moved && !loaded) {
+    clearTimeout(waiting.fronts);
+    waiting.fronts = setTimeout(() => fc.preloadFields(pressureFor(chart, t)).then(() => drawFronts(true)), 60);
+  }
+  const lines = moved ?? chart?.lines, key = chart ? `${chart.valid} ${chart.published} ${moved ? t : ""}` : "";
+  if (!lines) dropLayer(main, "fronts");
+  // The previous position stays while the pressure is on its way.
+  else if (main.layers.fronts?.key !== key && (still || moved || loaded || !main.layers.fronts?.key.startsWith(chart.valid))) {
     dropLayer(main, "fronts");
-    const overlay = L.layerGroup(Object.entries(chart.fronts).filter(([, rings]) => rings.length).map(([kind, rings]) =>
-      L.polygon(rings, { pane: "isobars", interactive: false, stroke: false, fillColor: fr.FRONTS[kind][1], fillOpacity: 1, smoothFactor: 0.5, className: "fronts" })));
-    main.layers.fronts = { chart, overlay: overlay.addTo(main.map) };
+    const overlay = L.layerGroup(), style = { pane: "isobars", interactive: false };
+    for (const [kind, list] of Object.entries(lines)) for (const { line, symbols } of list) {
+      const color = fr.FRONTS[kind][1], path = fr.curve(line);
+      L.polyline(path, { ...style, color: "#0B1216", weight: 5.5, opacity: 0.55, className: "fronts" }).addTo(overlay);
+      L.polyline(path, { ...style, color, weight: 3, className: "fronts" }).addTo(overlay);
+      symbols.forEach(([lat, lon, turn], i) => L.marker([lat, lon], { interactive: false, keyboard: false, pane: "fronts", icon: L.divIcon({ className: "frontmark", iconSize: [0, 0],
+        html: `<svg viewBox="-12 -12 24 24" style="transform:rotate(${turn}deg)"><path d="${fr.symbol(kind, i)}" fill="${color}"/></svg>` }) }).addTo(overlay));
+    }
+    main.layers.fronts = { key, overlay: overlay.addTo(main.map) };
   }
   const text = !chart ? (state.frontCharts ? "Sem carta para esta hora" : state.frontError ? "Cartas indisponíveis, nova tentativa em breve" : "A carregar as cartas…")
-    : chart.hours ? `Previstas para ${m.fullClock(Date.parse(chart.valid))}, a carta mais próxima` : `Análise de ${m.dayClock(Date.parse(chart.valid))}, a mais recente até esta hora`;
+    : `${chart.hours ? "Carta prevista para" : "Análise de"} ${m.dayClock(valid)}${moved ? `. Posição às ${m.clock(t)} estimada com o vento do modelo` : still ? "" : ", sem ajuste à hora do mapa"}`;
   setLegend("frontscale", state.fronts ? "Frentes" : "", `${chart ? `<p class="kinds">${Object.values(fr.FRONTS).map(([name, c]) => `<span style="--c:${c}">${name}</span>`).join("")}</p>` : ""}<small>${text}</small>${
     !chart ? "" : `<small>${chart.hours ? 'Com base na carta da <a href="https://ocean.weather.gov/Atl_tab.php">NOAA, Ocean Prediction Center</a>' : 'Com base na carta do <a href="https://www.dwd.de/">Deutscher Wetterdienst</a>'}</small>`}`);
 }
+
+/** Pressure needed to move the fronts of a chart to time t. */
+const pressureFor = (chart, t) => {
+  const from = Math.min(t, Date.parse(chart.valid)), to = Math.max(t, Date.parse(chart.valid)), times = new Set();
+  for (let x = fc.around(from)[0]; x <= fc.around(to)[1]; x += 3 * m.HOUR) times.add(x);
+  return [...times].map((x) => ["pressure", "", x]);
+};
 
 async function loadFronts() {
   $("fronts").setAttribute("aria-pressed", String(state.fronts));
@@ -674,6 +701,48 @@ async function loadFronts() {
     state.frontError = false;
   } catch (e) { console.error(e); state.frontError = true; }
   drawFronts();
+}
+
+const radarOn = (slot) => ["n", "p", "c"].includes(slot.region); // the composite does not reach the islands
+const radarFrame = () => (cursor() > now() + 60e3 ? null : rd.frameAt(state.radarFrames, cursor(), state.t === null ? 90 * 60e3 : 30 * 60e3));
+/** Rain seen by the radars, up to now. */
+function drawRadar() {
+  const frame = state.radar ? radarFrame() : null;
+  for (const slot of slots) {
+    if (!frame || !slot.el.clientWidth || !radarOn(slot)) { dropLayer(slot, "radar"); continue; }
+    const { width, height } = sat.mapBox(slot.region), box = sat.bounds(slot.region), key = `${slot.region} ${frame.t}`;
+    if (slot.layers.radar?.key === key) continue;
+    const classes = rd.loaded(frame, slot.region);
+    if (!classes) {
+      rd.load(frame, slot.region, box, width, height).then(() => { state.radarError = false; if (radarFrame() === frame) drawRadar(); })
+        .catch((e) => { console.error(e); state.radarError = true; drawRadarScale(); });
+      continue; // the previous image stays until the new one arrives
+    }
+    const canvas = document.createElement("canvas");
+    canvas.setAttribute("aria-hidden", "true");
+    rd.paint(canvas, classes, width, height);
+    dropLayer(slot, "radar");
+    slot.layers.radar = { key, dry: !classes.some((c) => c > 0), overlay: L.svgOverlay(canvas, box, { className: "radar", pane: "field" }).addTo(slot.map) };
+  }
+  drawRadarScale();
+}
+function drawRadarScale() {
+  if (!state.radar) { setLegend("radarscale", ""); return; }
+  const frame = radarFrame(), age = frame && Math.round((now() - frame.t) / 60e3), shownNow = slots[0].layers.radar;
+  const text = cursor() > now() + 60e3 ? "O radar só mostra até agora" : !radarOn(slots[0]) ? "Sem radar aqui: o mosaico não chega às ilhas"
+    : state.radarError ? "Radar em falta, nova tentativa em breve" : !state.radarFrames ? "A carregar o radar…" : !frame ? "Sem radar para esta hora"
+      : !shownNow ? "A carregar o radar…" : `Radar das ${m.clock(frame.t)}, há ${age < 120 ? `${age} min` : `${Math.round(age / 60)} h`}${shownNow.dry ? ". Sem chuva detetada nesta região" : ""}`;
+  setLegend("radarscale", "Radar: chuva, mm/h", `${ramp(rd.SCALE.colors.slice(1).map((c, i) => [c, fmt(rd.SCALE.from[i])]))}
+    <small>${text}</small>${radarOn(slots[0]) ? "<small>Linha tracejada: limite da cobertura</small>" : ""}<small>Radares de Portugal, Espanha e vizinhos. <a href="https://www.eumetnet.eu/">Fonte: EUMETNET OPERA</a></small>`);
+}
+async function loadRadar() {
+  $("radar").setAttribute("aria-pressed", String(state.radar));
+  if (!state.playing) playLabel();
+  drawRadar();
+  if (!state.radar) return;
+  try { state.radarFrames = await rd.list(now()); state.radarError = !rd.frameAt(state.radarFrames, now(), 90 * 60e3); }
+  catch (e) { console.error(e); state.radarError = true; }
+  drawRadar();
 }
 
 function drawForecastScale() {
@@ -695,8 +764,9 @@ function drawForecastScale() {
 
 function forecastInfo() {
   const fronts = !state.fronts ? "" : `<p><strong>Frentes</strong></p><p>Uma frente separa massas de ar diferentes e costuma trazer nuvens e chuva. Os triângulos (fria) e semicírculos (quente) apontam para onde a frente avança; a oclusa tem os dois.</p>
-    <p class="muted">Traçadas por meteorologistas do DWD para as 00, 06, 12 e 18 UTC e publicadas 1 a 5 h depois. Como a imagem de satélite é mais recente, a frente pode já ter avançado. <a href="https://www.dwd.de/DWD/wetter/wv_spez/hobbymet/wetterkarten/bwk_bodendruck_na_ana.png">Carta original (5 MB)</a></p>
-    <p class="muted">Para as horas futuras são as cartas previstas da NOAA, traçadas por meteorologistas a 24, 48, 72 e 96 h. Só existem para as 00 e as 12 UTC: aparece a mais próxima, e a posição das frentes entre cartas não é calculada. <a href="https://ocean.weather.gov/Atl_tab.php">Cartas originais</a></p>`;
+    <p class="muted">Traçadas por meteorologistas do DWD para as 00, 06, 12 e 18 UTC e publicadas 1 a 5 h depois. <a href="https://www.dwd.de/DWD/wetter/wv_spez/hobbymet/wetterkarten/bwk_bodendruck_na_ana.png">Carta original (5 MB)</a></p>
+    <p class="muted">Para as horas futuras são as cartas previstas da NOAA, traçadas por meteorologistas a 24, 48, 72 e 96 h. Só existem para as 00 e as 12 UTC: aparece a mais próxima. <a href="https://ocean.weather.gov/Atl_tab.php">Cartas originais</a></p>
+    <p class="muted">Entre a hora da carta e a hora do mapa, as frentes são deslocadas com o vento calculado a partir da pressão do modelo. É uma estimativa nossa: a forma não muda, o erro cresce com as horas de diferença e a deslocação para às 9 horas.</p>`;
   if (!state.forecast && !state.isobars) return fronts;
   const what = { rain: "Chuva acumulada em cada período de 3 h.", wind: "As cores e as partículas mostram o vento médio a 10 m. A velocidade das partículas é proporcional ao vento, mas não está à escala do mapa.",
     temp: "Temperatura do ar a 2 m do solo, com as cores das estações para se poderem comparar. O modelo usa uma altitude média em cada célula: nas serras e nos vales a diferença pode ser de vários graus.",
@@ -847,7 +917,7 @@ function setLegend(id, title, body = "") {
   $("legends").hidden = [...document.querySelectorAll(".scalebox")].every((x) => x.hidden);
 }
 const ramp = (list, kind = "") => `<div class="ramp ${kind}">${list.map(([c, text]) => `<span style="--c:${c}">${text}</span>`).join("")}</div>`;
-const LEGENDS = ["extrascale", "frontscale", "fscale", "scale"];
+const LEGENDS = ["extrascale", "radarscale", "frontscale", "fscale", "scale"];
 function saveLegends() {
   const closed = LEGENDS.filter((id) => !$(id).open);
   if ($("legends").classList.contains("closed")) closed.push("all");
@@ -1060,12 +1130,14 @@ function setTime(t) {
   drawImages();
   drawForecast();
   drawFronts();
+  drawRadar();
   drawFire(); drawExtraScale();
   drawDots();
   render();
 }
 
-const ahead = () => Boolean(state.forecast || state.isobars || state.fronts); // the animation shows the forecast
+// The animation shows the forecast, except with the radar, which only has the past.
+const ahead = () => !state.radar && Boolean(state.forecast || state.isobars || state.fronts);
 function playLabel() {
   $("play").textContent = ahead() ? "Animar 72 h" : "Animar 3 h";
   $("play").disabled = !ahead() && Boolean(sat.PRODUCTS[state.product].daily);
@@ -1087,13 +1159,16 @@ async function play() {
   $("play").textContent = "A carregar…";
   const start = now(), steps = future ? fc.steps(start) : sat.frames(state.product, start, state.latest);
   const rain = future && state.forecast === "rain", set = fc.LAYERS[state.forecast]?.source === "dwd" ? fc.LAYERS[state.forecast].set : state.forecast === "gusts" ? "wind" : "";
-  const jobs = !future ? [] : [...new Set(steps.flatMap(fc.around))].flatMap((t) => [set && [set, state.main, t], state.isobars && ["pressure", "", t]].filter(Boolean));
+  const jobs = !future ? [] : [...new Set(steps.flatMap(fc.around))].flatMap((t) => [set && [set, state.main, t], (state.isobars || state.fronts) && ["pressure", "", t]].filter(Boolean));
   const urls = !future ? steps.map((t) => sat.frameUrl(state.product, state.main, t)) : rain ? steps.map((t) => fc.rainUrl(state.main, t)) : [];
   let loaded = 0;
   const progress = () => { loaded++; if (id === run && $("play").textContent !== "Parar") $("play").textContent = `A carregar, ${Math.round((loaded / (urls.length + jobs.length)) * 100)} %`; };
   let ok = new Set(), finished = false;
   const all = Promise.all([future ? sat.keep(urls, progress) : sat.preload(urls), fc.preloadFields(jobs, progress)]).then(([list]) => { ok = new Set(list); finished = true; });
   if (rain) all.then(() => id === run && sat.keep(slots.slice(1).filter((s) => s.el.clientWidth).flatMap((s) => steps.map((t) => fc.rainUrl(s.region, t)))));
+  const box = sat.mapBox(state.main), radar = !future && state.radar && radarOn(slots[0]) ? state.radarFrames ?? [] : [];
+  // The frames in the insets are drawn when they arrive.
+  await Promise.all(radar.filter((f) => f.t > start - 3.5 * m.HOUR).map((f) => rd.load(f, state.main, sat.bounds(state.main), box.width, box.height).catch(console.error)));
   if (!future) await all;
   // The forecast moves hour by hour and starts with the first 12 h, while the rest arrives.
   const times = future ? Array.from({ length: 73 }, (_, h) => start + h * m.HOUR) : steps;
@@ -1153,7 +1228,8 @@ async function refresh() {
   last = now();
   loadImage();
   loadChanges();
-  if (ahead()) loadForecast();
+  if (state.forecast || state.isobars || state.fronts) loadForecast();
+  if (state.radar) loadRadar();
   if (state.fronts) loadFronts();
   if (state.extra) loadExtra();
   if (state.town && state.towns.length) loadTown();
@@ -1172,7 +1248,7 @@ async function share() {
   const areas = selectedAreas();
   const url = `${location.origin}${location.pathname}#${m.toLink({ main: state.main, product: state.product, dots: $("dots").value,
     area: areas.length === 1 ? areas[0] : null, station: state.station,
-    forecast: state.forecast, isobars: state.isobars, fronts: state.fronts, extra: state.extra, town: state.town, t: state.playing ? null : state.t })}`;
+    forecast: state.forecast, isobars: state.isobars, fronts: state.fronts, radar: state.radar, extra: state.extra, town: state.town, t: state.playing ? null : state.t })}`;
   if (navigator.share && L.Browser.mobile) {
     try { await navigator.share({ title: document.title, url }); } catch { /* closed by the person */ }
     return;
@@ -1193,6 +1269,7 @@ function openLink() {
   if (link.forecast) state.forecast = link.forecast;
   if (link.isobars) state.isobars = true;
   if (link.fronts) state.fronts = true;
+  if (link.radar) state.radar = true;
   if (link.extra) state.extra = link.extra;
   if (link.town) state.town = link.town;
   if (link.t) state.t = link.t;
@@ -1225,6 +1302,7 @@ function listen() {
   $("legendtoggle").onclick = () => { foldLegends(!$("legends").classList.contains("closed")); saveLegends(); };
   $("isobars").onclick = () => { stop(); state.isobars = !state.isobars; state.autoIsobars = false; loadForecast(); };
   $("fronts").onclick = () => { state.fronts = !state.fronts; state.autoFronts = false; stop(); loadFronts(); drawInfo(); };
+  $("radar").onclick = () => { stop(); state.radar = !state.radar; if (state.radar && state.t > now()) setTime(null); loadRadar(); drawInfo(); };
   $("layer").onchange = (e) => { stop(); if (isPast()) state.t = null; state.product = e.target.value; playLabel(); state.latest = null; state.imageError = false; drawInfo(); drawDots(); render(); loadImage(); };
   $("zone").insertAdjacentHTML("beforeend", [["Continente", "c"], ["Madeira", "m"], ["Açores", "a"]].map(([name, region]) =>
     `<optgroup label="${name}">${Object.entries(m.AREAS).filter(([c]) => m.regionOf(c) === region)
@@ -1263,7 +1341,7 @@ function listen() {
   });
   let resized = 0; // the maps follow their own size; marks and lists follow the window
   addEventListener("resize", () => { clearTimeout(resized); resized = setTimeout(() => { drawDots(); drawQuakes(); render(); }, 200); });
-  setInterval(() => { if (state.t === null) { drawForecast(); drawFronts(); render(); } }, 60e3);
+  setInterval(() => { if (state.t === null) { drawForecast(); drawFronts(); drawRadar(); render(); } }, 60e3);
   setInterval(() => { if (!document.hidden) refresh(); }, REFRESH);
   document.addEventListener("visibilitychange", () => { if (!document.hidden && now() - last > REFRESH) refresh(); });
 }
