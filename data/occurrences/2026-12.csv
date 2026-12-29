@@ -6,3 +6,6 @@ seen_at,event,number,code,type,municipality,started_at
 2026-12-29T14:53:02Z,open,20261831151,3103,Mato,Sever do Vouga,2026-12-29T11:50:00Z
 2026-12-29T14:53:02Z,open,20261831562,3101,Povoamento Florestal,Vale de Cambra,2026-12-29T13:16:00Z
 2026-12-29T14:53:02Z,open,20261832069,3301,Queda de Árvore,Guarda,2026-12-29T14:46:00Z
+2026-12-29T15:48:46Z,open,20261832026,3103,Mato,Maia,2026-12-29T14:44:00Z
+2026-12-29T15:48:46Z,open,20261832116,3301,Queda de Árvore,Macedo de Cavaleiros,2026-12-29T14:52:00Z
+2026-12-29T15:48:46Z,closed,20261831151,3103,Mato,Sever do Vouga,2026-12-29T11:50:00Z
