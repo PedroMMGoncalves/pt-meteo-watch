@@ -8,6 +8,8 @@ import * as fr from "./fronts.js";
 import * as rd from "./radar.js";
 import { contours, labels, refine } from "./isobars.js";
 import * as ex from "./extra.js";
+import * as hm from "./hazardmap.js";
+import { EXTRAS as MORE } from "./hazards.js";
 import * as tw from "./town.js";
 import * as sr from "./series.js";
 import * as mt from "./metar.js";
@@ -20,6 +22,8 @@ const IPMA = "https://api.ipma.pt/open-data/";
 const STATIONS = `${IPMA}observation/meteorology/stations/`;
 const ARCHIVE = "https://raw.githubusercontent.com/PedroMMGoncalves/pt-meteo-watch/main/data/";
 const REFRESH = 5 * 60e3;
+const EXTRAS = { ...ex.EXTRAS, ...MORE };
+const EXTRA_GROUPS = { "Avisado ou previsto": ["espanha", "incendio", "caudal", "poeiras"], Registado: ["sismos", "ardida"], Cartografia: ["inundacao"] };
 const REGION = { p: "Tudo", c: "Continente", a: "Açores", m: "Madeira", n: "Atlântico" };
 const wide = (r) => r === "p" || r === "n"; // views without insets
 const FIT = { n: [[24, -46], [59, 6]], p: [[32.3, -31.4], [42.3, -6.1]], c: [[36.85, -9.6], [42.25, -6.1]], a: [[36.8, -31.5], [39.9, -24.8]], m: [[32.35, -17.35], [33.2, -16.2]] };
@@ -311,7 +315,7 @@ function drawInfo() {
   const p = sat.PRODUCTS[state.product];
   $("info").innerHTML = `<p><strong>${p.name}</strong></p><p>${p.read}</p>
     <p class="muted">${p.source}. ${p.daily ? "Uma imagem por dia, só com luz do dia." : `Uma imagem a cada ${p.step} min, publicada com cerca de meia hora de atraso.`}</p>
-    ${p.daily ? "" : `<p class="muted">Portugal fica longe do centro da imagem: a resolução real é pior do que a nominal, sobretudo nos Açores, e as nuvens altas surgem deslocadas da posição real.</p>`}${state.radar ? RADAR_INFO : ""}${forecastInfo()}${EXTRA_INFO[state.extra] ?? ""}${DOTS_INFO[$("dots").value] ?? ""}`;
+    ${p.daily ? "" : `<p class="muted">Portugal fica longe do centro da imagem: a resolução real é pior do que a nominal, sobretudo nos Açores, e as nuvens altas surgem deslocadas da posição real.</p>`}${state.radar ? RADAR_INFO : ""}${forecastInfo()}${EXTRA_INFO[state.extra] ?? hm.INFO[state.extra] ?? ""}${DOTS_INFO[$("dots").value] ?? ""}`;
 }
 
 // ------------------------------------------------------------------- warnings
@@ -1009,11 +1013,12 @@ async function loadExtra() {
   try {
     if (key === "incendio") [state.fire, state.municipalities] = await Promise.all([ex.loadFire(), state.municipalities ?? ex.loadMunicipalities()]);
     if (key === "sismos") state.quakes = await ex.loadQuakes();
+    if (hm.has(key)) await hm.load(key);
   } catch (e) { console.error(e); if (key === state.extra) state.extraError = true; }
   if (key === state.extra) drawExtra();
 }
 
-function drawExtra() { drawFire(); drawQuakes(); drawFloods(); drawExtraScale(); }
+function drawExtra() { drawFire(); drawQuakes(); drawFloods(); hm.draw(); drawExtraScale(); }
 
 function drawFire() {
   const day = state.extra === "incendio" && state.municipalities ? ex.fireAt(state.fire, cursor()) : null;
@@ -1127,6 +1132,7 @@ function quakeSizes() {
 function drawExtraScale() {
   const key = state.extra, failed = state.extraError ? "<small>Dados em falta, nova tentativa em breve</small>" : "";
   if (!key) { setLegend("extrascale", ""); return; }
+  if (hm.has(key)) { setLegend("extrascale", ...hm.legend(key, failed)); return; }
   if (key === "incendio") {
     const day = ex.fireAt(state.fire, cursor()), l = m.local(cursor());
     setLegend("extrascale", `Perigo de incêndio rural, ${l.week} ${l.day}`, (failed || (!state.fire ? "<small>A carregar…</small>" : !day ? "<small>Sem previsão para este dia</small>"
@@ -1327,7 +1333,7 @@ function setTime(t) {
   drawForecast();
   drawFronts();
   drawRadar();
-  drawFire(); drawExtraScale();
+  drawFire(); hm.draw(); drawExtraScale();
   drawDots();
   render();
 }
@@ -1473,7 +1479,7 @@ async function share() {
 
 /** A link says what to show; it never changes the saved "A minha zona". */
 function openLink() {
-  const link = m.fromLink(location.hash, sat.PRODUCTS, now(), fc.LAYERS, ex.EXTRAS);
+  const link = m.fromLink(location.hash, sat.PRODUCTS, now(), fc.LAYERS, EXTRAS);
   if (!Object.keys(link).length) return;
   if (link.main) state.main = link.main;
   if (link.product) { state.product = link.product; $("layer").value = link.product; }
@@ -1499,7 +1505,7 @@ function listen() {
   $("layer").innerHTML = Object.entries(sat.PRODUCTS).map(([k, p]) => `<option value="${k}">${p.name}</option>`).join("");
   $("forecast").insertAdjacentHTML("beforeend", Object.entries(fc.LAYERS).map(([k, l]) => `<option value="${k}">${m.typeName(l.short ?? l.name)}</option>`).join(""));
   $("forecast").onchange = (e) => { stop(); state.forecast = e.target.value; loadForecast(); };
-  $("extra").insertAdjacentHTML("beforeend", Object.entries(ex.EXTRAS).map(([k, name]) => `<option value="${k}">${name}</option>`).join(""));
+  $("extra").insertAdjacentHTML("beforeend", Object.entries(EXTRA_GROUPS).map(([group, keys]) => `<optgroup label="${group}">${keys.map((k) => `<option value="${k}">${EXTRAS[k]}</option>`).join("")}</optgroup>`).join(""));
   $("extra").onchange = (e) => { state.extra = e.target.value; loadExtra(); };
   try { state.town = localStorage.getItem("town") ?? ""; } catch { /* storage blocked */ }
   $("town").onchange = (e) => {
@@ -1553,6 +1559,7 @@ function listen() {
     if (b.dataset.region) showRegion(b.dataset.region);
     if (b.dataset.goto) { stop(); setTime(b.dataset.goto === "now" ? null : +b.dataset.goto); }
     if (b.dataset.mag) { state.minMag = +b.dataset.mag; drawQuakes(); drawExtraScale(); document.querySelector(`[data-mag="${state.minMag}"]`)?.focus(); }
+    if (b.dataset.dust) { hm.setField(b.dataset.dust); hm.draw(); drawExtraScale(); document.querySelector(`[data-dust="${b.dataset.dust}"]`)?.focus(); }
     if (b.dataset.view) { showRegion(b.dataset.view); document.querySelector("[data-view]").focus({ preventScroll: true }); }
     if (b.dataset.area) select({ area: b.dataset.area });
     if (b.dataset.group) select({ group: b.dataset.group });
@@ -1576,6 +1583,7 @@ $("year").textContent = new Date().getFullYear();
 listen();
 sr.setup({ archive: ARCHIVE, redraw: drawStation });
 tg.setup({ redraw: drawTown });
+hm.setup({ archive: ARCHIVE, slots, state, cursor, now, isWide: wide, small, reload: loadExtra });
 openLink();
 placePlay();
 playLabel();

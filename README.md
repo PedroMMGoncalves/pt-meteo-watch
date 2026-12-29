@@ -7,7 +7,7 @@ Portugal, Madeira and the Azores.
 
 Website: <https://pedrommgoncalves.github.io/pt-meteo-watch/>
 
-> Independent project, not affiliated with IPMA, EUMETSAT, EUMETNET, DWD, NOAA, IOC, Open-Meteo, APA or any civil
+> Independent project, not affiliated with IPMA, AEMET, EUMETSAT, EUMETNET, DWD, NOAA, IOC, Copernicus, Open-Meteo, APA or any civil
 > protection authority. Do not use it for safety decisions. Official warnings:
 > <https://www.ipma.pt>.
 
@@ -40,6 +40,8 @@ what was warned can be compared with what was measured.
 | `data/criteria/<time>.txt` | Text of IPMA's warning criteria, one file per version | read daily, on change |
 | `data/fire/YYYY.csv` | IPMA's fire risk class of the 278 mainland municipalities | read every 6 h, one row per day |
 | `pressure.gz` in branch `model` | Sea level pressure of the newest ICON run, without history | when a run is new |
+| `data/spain/latest.json` | Warnings of AEMET for the zones of Spain near Portugal, without history | hourly |
+| `data/burnt/latest.json` | Burnt areas of the last 12 months, 10 ha or more, simplified, without history | daily |
 | `data/runs/YYYY-MM.csv` | Log of every run, failures included | every run |
 
 **Reading the warnings.** A snapshot holds until the next one. An empty list
@@ -226,6 +228,31 @@ comes from `data/warnings`.
 - Flood zones: areas flooded with a return period of 100 years, mapped by Agência
   Portuguesa do Ambiente under the Floods Directive (mainland 2nd cycle, Madeira 1st cycle,
   nothing for the Azores). Only selected critical zones are mapped. It is not a forecast.
+- Warnings of Spain: AEMET, through MeteoAlarm, for the 23 land and coastal zones within
+  about 25 km of the mainland. MeteoAlarm does not let other pages read its feed, so
+  `scripts/spain.py` does it in the archive runs. The level is AEMET's and is shown as a word
+  and a density of lines, never with the colours of IPMA. The criteria of the two services
+  differ. Outlines: `scripts/build_spain.py`. After 24 h without a new read nothing is shown.
+- Burnt areas: perimeters mapped by EFFIS on satellite images. Small fires are often missing,
+  and `scripts/burnt.py` leaves out those under 10 ha (on 29 December 2026, 61 % of the
+  fires and 2 % of the area). They are not the official figures, and not active fires.
+- River discharge: GloFAS model (about 5 km) at six points, read by the browser from Open-Meteo,
+  against the middle half of the days of the same month in 1997-2020, with a tolerance of 10 %. It is
+  not measured and not a flood warning. The cell nearest to a place can belong to a stream, so
+  each one was compared with a gauge of SNIRH by `scripts/build_rivers.py`:
+
+  | Point | Period of the gauge | Gauge, m³/s | Model / gauge |
+  |---|---|---|---|
+  | Minho, Foz do Mouro | 2003-2020 | 216 | 1.09 |
+  | Douro, Régua | 1939-1969 | 515 | 0.88 (other period) |
+  | Vouga, Pessegueiro | 1936-1949 | 21.5 | 0.94 (other period) |
+  | Mondego, Coimbra | 1955-1985 | 92 | 0.61 (other period) |
+  | Tejo, Almourol | 1997-2020 | 285 | 1.15 |
+  | Guadiana, Pulo do Lobo | 1997-2020 | 46 | 1.32 |
+  | Sado, Moinho da Gamitinha | 1997-2020 | 5.8 | 2.93, left out |
+
+- Dust and PM10: CAMS global model (about 45 km), hourly, at up to 100 points per view, read by the
+  browser from Open-Meteo. PM10 includes sea salt and smoke, not only dust.
 - Stations close to a criterion: rain in 1 h and 6 h, and mean wind in the Azores, from
   80 % of the yellow limit. An empty list does not mean that there is no hazard.
 - Layout: sizes are in `rem`, and the base size grows with the window from about 1920x1000
@@ -375,6 +402,8 @@ python scripts/keep.py fronts    # or criteria, or fire
 python scripts/rain.py           # rain of 7 and 30 days
 python scripts/metar.py          # reports of the aerodromes since the last run
 python scripts/metar.py --past LPPT 2025-03-19T22:00 2025-03-20T06:00  # old reports, one request
+python scripts/spain.py          # warnings of Spain
+python scripts/burnt.py          # burnt areas
 python -m unittest discover -s tests
 node --test tests/*.test.mjs
 python -m http.server -d site   # dashboard at http://localhost:8000
@@ -387,7 +416,10 @@ Warnings, observations, criteria and fire risk: Instituto Português do Mar e da
 `data/radar` holds values extracted from its composites. Fronts: Deutscher Wetterdienst, CC BY 4.0 (analyses, lines
 extracted from the images), and NOAA Ocean Prediction Center, public domain (forecasts). Satellite: contains modified
 EUMETSAT Meteosat data and Copernicus Sentinel data. Flood zones: Agência Portuguesa
-do Ambiente. Administrative limits: CAOP 2025, Direção-Geral do Território.
+do Ambiente. Warnings of Spain: © AEMET, via MeteoAlarm (CC BY 4.0); zones © AEMET, derived from BDLJE
+CC BY, Instituto Geográfico Nacional. Burnt areas: EFFIS, Copernicus Emergency Management Service
+(CC BY 4.0), reduced and simplified. River discharge: GloFAS, and dust: CAMS, both Copernicus,
+through Open-Meteo. Administrative limits: CAOP 2025, Direção-Geral do Território.
 Other countries: Natural Earth (public domain). Plate boundaries: Bird (2003),
 doi:10.1029/2001GC000252, data by Hugo Ahlenius, Nordpil (ODC-BY 1.0). Forecast: Deutscher Wetterdienst
 and [Open-Meteo.com](https://open-meteo.com/), CC BY 4.0. Reanalysis: ERA5 and ERA5-Land,
