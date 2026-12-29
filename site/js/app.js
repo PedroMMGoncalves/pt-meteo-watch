@@ -52,6 +52,11 @@ const shown = () => archived()?.warnings ?? state.warnings;
 
 // ---------------------------------------------------------------------- maps
 
+// Leaflet keeps the labels met while dragging and opens them all when the drag ends, with the
+// pointer already elsewhere, so they never close. No label is opened during a drag.
+const openLabel = L.Layer.prototype._openTooltip;
+L.Layer.include({ _openTooltip(e) { if (!this._map?.dragging?.moving()) openLabel.call(this, e); } });
+
 const slots = []; // [main, inset, inset]: {map, image, areas, region}
 
 function createMaps() {
