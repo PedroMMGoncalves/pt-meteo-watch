@@ -344,6 +344,12 @@ export const SCALES = {
     colors: ["#5E7078", "#D6ECFF", "#9CCBFF", "#5FA3FA", "#3F6FE8", "#8A5CF0", "#E05AE0"] },
   rain24: { name: "Chuva em 24 h", unit: "mm", from: [0.1, 10, 20, 40, 60, 100],
     colors: ["#5E7078", "#D6ECFF", "#9CCBFF", "#5FA3FA", "#3F6FE8", "#8A5CF0", "#E05AE0"] },
+  rain7: { name: "Chuva em 7 dias", unit: "mm", from: [1, 10, 25, 50, 100, 200],
+    colors: ["#5E7078", "#D6ECFF", "#9CCBFF", "#5FA3FA", "#3F6FE8", "#8A5CF0", "#E05AE0"] },
+  rain30: { name: "Chuva em 30 dias", unit: "mm", from: [1, 25, 50, 100, 200, 400],
+    colors: ["#5E7078", "#D6ECFF", "#9CCBFF", "#5FA3FA", "#3F6FE8", "#8A5CF0", "#E05AE0"] },
+  gust: { name: "Rajada comunicada", unit: "km/h", from: [20, 35, 50, 70, 90, 110], // as the forecast of gusts
+    colors: ["#5E7078", "#BDEBDD", "#6FD3B5", "#22B08D", "#6C8CF5", "#8A5CF0", "#E05AE0"] },
   wind: { name: "Vento médio", unit: "km/h", from: [10, 20, 35, 50, 65],
     colors: ["#5E7078", "#BDEBDD", "#6FD3B5", "#22B08D", "#8A5CF0", "#E05AE0"] },
 };

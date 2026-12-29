@@ -10,6 +10,10 @@ import { contours, labels, refine } from "./isobars.js";
 import * as ex from "./extra.js";
 import * as tw from "./town.js";
 import * as sr from "./series.js";
+import * as mt from "./metar.js";
+import * as rs from "./rainsum.js";
+import * as es from "./spain.js";
+import * as tg from "./gauge.js";
 import { createParticles, paintField } from "./wind.js";
 
 const IPMA = "https://api.ipma.pt/open-data/";
@@ -42,6 +46,7 @@ const state = {
   lines: null, minMag: 0,
   extra: "", extraError: false, fire: null, municipalities: null, quakes: null,
   towns: [], town: "", townData: null, townError: false,
+  reports: null, sums: null, spain: false, spainStations: null, spainAt: 0, dotsError: "", // more stations
   particles: !matchMedia("(prefers-reduced-motion:reduce)").matches,
 };
 const now = () => Date.now();
@@ -284,7 +289,7 @@ function showRegion(r) {
   else if (r !== "n" && state.autoFronts) state.fronts = state.autoFronts = false;
   state.main = r;
   state.t = state.t !== null && state.t < now() ? null : state.t;
-  assignRegions(); drawImages(); drawDots(); drawExtremes(); render(); loadForecast(); loadFronts(); drawRadar(); drawExtra();
+  assignRegions(); drawImages(); loadDots(); drawExtremes(); render(); loadForecast(); loadFronts(); drawRadar(); drawExtra();
 }
 
 function drawImageTime() {
@@ -306,7 +311,7 @@ function drawInfo() {
   const p = sat.PRODUCTS[state.product];
   $("info").innerHTML = `<p><strong>${p.name}</strong></p><p>${p.read}</p>
     <p class="muted">${p.source}. ${p.daily ? "Uma imagem por dia, só com luz do dia." : `Uma imagem a cada ${p.step} min, publicada com cerca de meia hora de atraso.`}</p>
-    ${p.daily ? "" : `<p class="muted">Portugal fica longe do centro da imagem: a resolução real é pior do que a nominal, sobretudo nos Açores, e as nuvens altas surgem deslocadas da posição real.</p>`}${state.radar ? RADAR_INFO : ""}${forecastInfo()}${EXTRA_INFO[state.extra] ?? ""}`;
+    ${p.daily ? "" : `<p class="muted">Portugal fica longe do centro da imagem: a resolução real é pior do que a nominal, sobretudo nos Açores, e as nuvens altas surgem deslocadas da posição real.</p>`}${state.radar ? RADAR_INFO : ""}${forecastInfo()}${EXTRA_INFO[state.extra] ?? ""}${DOTS_INFO[$("dots").value] ?? ""}`;
 }
 
 // ------------------------------------------------------------------- warnings
@@ -491,9 +496,18 @@ async function loadChanges() {
 
 // ------------------------------------------------------------------- stations
 
+const dotRadius = (slot, inset) => (slot.region === "n" ? 1.5 : slot.region === "p" ? Math.min(4.5, Math.max(2.5, slot.el.clientWidth / 350)) / unit() : inset ? 3.5 : small() ? 6 / unit() : 5) * unit();
+/** Stations report with different delays: the hour that most of them show. */
+function commonHour(hours) {
+  const count = new Map();
+  for (const h of hours) count.set(h, (count.get(h) ?? 0) + 1);
+  return [...count].sort((x, y) => y[1] - x[1])[0]?.[0];
+}
+
 function drawDots() {
   const field = $("dots").value, scale = m.SCALES[field];
-  const past = isPast(), future = cursor() > now() + 60e3, hours = [], k = unit();
+  if (field === "gust" || field in rs.DAYS) { drawArchived(field, scale); return; }
+  const past = isPast(), future = cursor() > now() + 60e3, hours = [];
   // The 24 h file covers the part of the past that the file of the last 3 h does not.
   const at = (s) => m.recordAt(s, state.t) ?? m.recordAt({ history: state.series.get(s.id) ?? [] }, state.t);
   for (const slot of slots) {
@@ -507,7 +521,7 @@ function drawDots() {
       const known = (total ? r?.value : r?.[field]) ?? null, sel = s.id === state.station;
       const value = future ? null : known; // nothing measured yet: a colour would read as a forecast
       if (r) hours.push(r.t);
-      const radius = (slot.region === "n" ? 1.5 : slot.region === "p" ? Math.min(4.5, Math.max(2.5, slot.el.clientWidth / 350)) / k : inset ? 3.5 : small() ? 6 / k : 5) * k + (sel ? 3 : 0);
+      const radius = dotRadius(slot, inset) + (sel ? 3 : 0);
       L.circleMarker([s.lat, s.lon], { radius: value === null && !sel ? radius - 1.5 : radius,
         color: sel ? "#fff" : value === null ? "#8FA3AB" : "#0B1216", weight: sel ? 2.5 : inset || wide(slot.region) ? 0.75 : 1.5, interactive: !(inset && small()),
         fillColor: m.colorOf(scale, value) ?? "#0B1216", fillOpacity: value === null ? 0.4 : 1, opacity: future && !sel ? 0.5 : 1, bubblingMouseEvents: false })
@@ -515,12 +529,116 @@ function drawDots() {
         .on("click", () => openStation(s.id)).addTo(slot.dots);
     }
   }
+  drawSpain(field, scale);
   if (!scale) { setLegend("scale", ""); return; }
-  // Stations report with different delays: name the hour that most of them show.
-  const count = new Map();
-  for (const h of hours) count.set(h, (count.get(h) ?? 0) + 1);
-  const hour = [...count].sort((x, y) => y[1] - x[1])[0]?.[0];
-  setLegend("scale", `${scale.name}, ${scale.unit}`, `${ramp(scale.colors.map((c, i) => [c, i ? fmt(scale.from[i - 1]) : `&lt;${fmt(scale.from[0])}`]))}<small>${future ? "As estações só têm valores até agora" : `Estações, ${hour ? m.dayClock(hour) : "sem observações nessa hora"}`}</small>`);
+  const hour = commonHour(hours), focus = document.activeElement?.id === "spain";
+  setLegend("scale", `${scale.name}, ${scale.unit}`, `${ramp(scale.colors.map((c, i) => [c, i ? fmt(scale.from[i - 1]) : `&lt;${fmt(scale.from[0])}`]))}<small>${future ? "As estações só têm valores até agora" : `Estações, ${hour ? m.dayClock(hour) : "sem observações nessa hora"}`}</small>${spainLegend(field)}`);
+  if (focus) $("spain")?.focus();
+}
+
+// Gusts of aerodromes and rain of 7 and 30 days (files of the archive), and stations of Spain.
+// Each is read only after it is chosen.
+
+const DOTS_INFO = {
+  gust: `<p><strong>Rajadas em aeródromos</strong></p><p>Rajadas comunicadas pelos aeródromos (METAR), em geral de meia em meia hora. As estações do IPMA só publicam o vento médio.</p>
+    <p class="muted">A rajada só é comunicada quando se destaca do vento médio, em regra 19 km/h ou mais acima dele. Sem rajada comunicada não quer dizer sem vento nem zero. O comunicado descreve os 10 min anteriores, por isso podem faltar rajadas entre comunicados, e o aeródromo não representa o distrito. Os dados chegam pelo arquivo, com uma a várias horas de atraso.</p>`,
+  rain7: `<p><strong>Chuva em 7 e 30 dias</strong></p><p>Soma das horas medidas em cada estação, até à última hora do arquivo. Não muda com a linha do tempo.</p>
+    <p class="muted">As horas em falta não são estimadas. Quando faltam, o valor é um mínimo: pode ter chovido mais. O arquivo começou em 27 de dezembro de 2026. Os valores são só do local da estação.</p>`,
+};
+DOTS_INFO.rain30 = DOTS_INFO.rain7;
+
+function drawArchived(field, scale) {
+  const gust = field === "gust", future = cursor() > now() + 60e3, t = Math.min(cursor(), now()), hours = [], best = { v: 0 };
+  let points = [], given = 0;
+  if (gust && state.reports) {
+    points = Object.entries(mt.AERODROMES).map(([id, [name, lat, lon]]) => {
+      const list = state.reports.get(id), r = mt.reportAt(list, t, isPast() ? undefined : 4 * m.HOUR), top = mt.highest(list, t), said = r?.gust ?? null;
+      if (r) hours.push(r.t);
+      if (said !== null) { given++; if (said > best.v) Object.assign(best, { v: said, name }); }
+      return { lat, lon, value: said, look: said !== null ? "full" : r ? "open" : "none",
+        text: `<strong>${name}, aeródromo</strong><br>${!r ? "sem comunicado recente" : `${said === null ? "sem rajada comunicada" : `rajada comunicada: ${fmt(said, 0)} km/h`}${r.wind === null ? "" : `, vento médio ${fmt(r.wind, 0)} km/h`}, ${m.dayClock(r.t)}`}${top ? `<br>Mais alta em 24 h: ${fmt(top.gust, 0)} km/h, ${m.dayClock(top.t)}` : ""}` };
+    });
+  } else if (!gust && state.sums) {
+    points = [...state.stations.values()].map((s) => {
+      const x = state.sums.get(s.id)?.[field], value = x?.value ?? null;
+      // Without rain in the hours measured and with hours missing, a colour would read as dry weather
+      return { id: s.id, lat: s.lat, lon: s.lon, value, look: value === null ? "none" : x.enough ? "full" : value >= scale.from[0] ? "ring" : "none",
+        text: `<strong>${esc(s.name)}</strong><br>${scale.name}: ${rs.sumText(x)}` };
+    });
+  }
+  for (const slot of slots) {
+    slot.dots.clearLayers();
+    slot.spain?.clearLayers();
+    const inset = slot !== slots[0], extent = L.latLngBounds(sat.bounds(slot.region));
+    for (const p of points) {
+      if (!extent.contains([p.lat, p.lon])) continue;
+      const sel = p.id && p.id === state.station, look = future ? "none" : p.look, color = m.colorOf(scale, p.value), base = dotRadius(slot, inset);
+      const radius = (gust ? base + 2 * unit() : look === "ring" ? Math.max(base, 4 * unit()) : base) + (sel ? 3 : 0) - (look === "none" && !sel ? 1.5 : 0);
+      const dot = L.circleMarker([p.lat, p.lon], { radius, interactive: !(inset && small()), bubblingMouseEvents: false, opacity: future && !sel ? 0.5 : 1,
+        color: sel ? "#fff" : { full: "#0B1216", ring: color, open: "#DCE8EC", none: "#8FA3AB" }[look], weight: sel ? 2.5 : look === "ring" ? 2.25 : look === "open" ? 1.75 : 0.75,
+        fillColor: look === "full" ? color : "#0B1216", fillOpacity: { full: 1, ring: 0.85, open: 0.6, none: 0.4 }[look] }).bindTooltip(p.text).addTo(slot.dots);
+      if (p.id) dot.on("click", () => openStation(p.id));
+    }
+  }
+  const status = state.dotsError === field ? "Dados em falta, nova tentativa em breve" : !(gust ? state.reports : state.sums) ? "A carregar…" : !(gust ? state.reports : state.sums).size ? "O arquivo ainda não tem estes dados" : "";
+  const parts = [ramp(scale.colors.map((c, i) => [c, i ? fmt(scale.from[i - 1]) : `&lt;${fmt(scale.from[0])}`]))];
+  if (status) parts.push(`<small>${status}</small>`);
+  else if (gust) {
+    const hour = commonHour(hours);
+    parts.push('<small class="pt open">Sem rajada comunicada (não é zero)</small>', '<small class="pt none">Sem comunicado recente</small>',
+      `<small>${future ? "Os aeródromos só têm valores até agora" : hour ? `Aeródromos, ${m.dayClock(hour)}. ${given ? `${given} de ${hours.length} com rajada comunicada, a mais alta em ${best.name}: ${fmt(best.v, 0)} km/h` : `Nenhum dos ${hours.length} comunicou rajadas`}` : "Sem comunicados nessa hora"}</small>`);
+  } else {
+    const c = rs.coverage(state.sums, field);
+    parts.push(`<small>${c.whole ? `De ${m.fullClock(c.since)} a ${m.fullClock(c.end)}` : `<strong>O arquivo só cobre ${fmt(c.days)} de ${rs.DAYS[field]} dias</strong>, de ${m.fullClock(c.since)} a ${m.fullClock(c.end)}`}</small>`,
+      `<small class="pt ring7">Faltam horas: choveu pelo menos isto</small>`, '<small class="pt none">Faltam horas e as medidas não têm chuva, ou sem dados</small>',
+      `<small>${c.enough} de ${c.count} estações com 92 % das horas ou mais</small>`);
+  }
+  parts.push(gust ? '<small><a href="https://aviationweather.gov/">Fonte: NOAA, Aviation Weather Center</a></small>' : "<small>Medido nas estações do IPMA, só no local</small>");
+  setLegend("scale", `${scale.name}, ${scale.unit}`, parts.join(""));
+}
+
+/** A diamond, so that other stations are never taken for those of IPMA. */
+const Diamond = L.CircleMarker.extend({ _updatePath() {
+  const { x, y } = this._point, r = this._radius * 1.3;
+  this._renderer._setPath(this, this._empty() ? "M0 0" : `M${x} ${y - r}L${x + r} ${y}L${x} ${y + r}L${x - r} ${y}Z`);
+} });
+/** Only where there is room: the main map of a large window, with the mainland in it. */
+const spainFits = (field) => es.FIELDS.includes(field) && !small() && ["c", "p"].includes(state.main);
+function drawSpain(field, scale) {
+  const [slot] = slots, future = cursor() > now() + 60e3;
+  slot.spain ??= L.layerGroup().addTo(slot.map);
+  slot.spain.clearLayers();
+  if (!state.spain || !spainFits(field)) return;
+  for (const s of state.spainStations ?? []) {
+    const r = es.valueAt(s, field, Math.min(cursor(), now()), (isPast() ? 2 : 4) * m.HOUR), value = future ? null : r?.[field] ?? null, radius = dotRadius(slot, false);
+    new Diamond([s.lat, s.lon], { radius: value === null ? radius - 1 : radius, color: value === null ? "#8FA3AB" : "#fff", weight: value === null ? 0.75 : 1, fillColor: m.colorOf(scale, value) ?? "#0B1216",
+      fillOpacity: value === null ? 0.4 : 1, opacity: future ? 0.5 : 1, bubblingMouseEvents: false })
+      .bindTooltip(`<strong>${esc(s.name)}, Espanha</strong><br>${r ? `${fmt(r[field])} ${scale.unit}${field === "wind" ? " (média de 10 min)" : ""}, ${future ? "última observação, " : ""}${m.dayClock(r.t)}` : "sem dados"}<br>Fonte: EUMETNET`).addTo(slot.spain);
+  }
+}
+function spainLegend(field) {
+  if (!spainFits(field)) return "";
+  const text = state.dotsError === "spain" && !state.spainStations ? "Estações de Espanha em falta, nova tentativa em breve" : !state.spainStations ? "A carregar as estações de Espanha…"
+    : `Losango: estações de Espanha${field === "wind" ? ", média de 10 min" : ""}. <a href="https://www.eumetnet.eu/">Fonte: EUMETNET</a>`;
+  return `${state.spain ? `<small class="pt diamond">${text}</small>` : ""}<button type="button" class="link" id="spain">${state.spain ? "Ocultar estações de Espanha" : "Mostrar estações de Espanha"}</button>`;
+}
+
+/** Draw the chosen stations, and read what they need beyond IPMA's observations. */
+async function loadDots() {
+  const field = $("dots").value, spain = state.spain && spainFits(field) && now() - state.spainAt > 15 * 60e3;
+  const what = field === "gust" || field in rs.DAYS ? field : spain ? "spain" : "";
+  drawDots();
+  if (!what) return;
+  let failed = "";
+  try {
+    if (what === "gust") state.reports = await mt.loadReports(ARCHIVE, now());
+    else if (what === "spain") { state.spainStations = await es.loadSpain(now()); state.spainAt = now(); }
+    else state.sums = await rs.loadSums(ARCHIVE).catch((e) => { if (e.status === 404) return new Map(); throw e; });
+  } catch (e) { console.error(e); failed = what; }
+  if (field !== $("dots").value) return;
+  state.dotsError = failed;
+  drawDots();
+  drawStation();
 }
 
 const EXTREMES = { rain: ["Mais chuva", "mm"], hot: ["Mais calor", "°C"], cold: ["Mais frio", "°C"], wind: ["Mais vento médio", "km/h"] };
@@ -1066,7 +1184,7 @@ function drawTown() {
     const days = [now(), m.midnights(now())[0] + 12 * m.HOUR].map((t, d) => [["Hoje", "amanhã"][d], ex.fireAt(state.fire, t)?.values.get(town.code)]).filter(([, v]) => v);
     html = tw.townHtml(town, data, tw.warningsOf(town, state.warnings), m.areaName, now())
       .replace(/^/, town.areas.some((a) => m.regionOf(a) === "a") ? AZORES_TIME : "")
-      .replace("<details>", `${nearestStation(town)}${days.length ? `<p><strong>Perigo de incêndio rural</strong> (IPMA)<br>${days.map(([n, v]) => `${n}: ${ex.FIRE[v - 1][0].toLowerCase()}`).join(", ")}</p>` : ""}<details>`);
+      .replace("<details>", `${tg.html(town)}${nearestStation(town)}${days.length ? `<p><strong>Perigo de incêndio rural</strong> (IPMA)<br>${days.map(([n, v]) => `${n}: ${ex.FIRE[v - 1][0].toLowerCase()}`).join(", ")}</p>` : ""}<details>`);
   }
   if (el.dataset.html !== html) {
     const open = el.querySelector("details")?.open;
@@ -1171,6 +1289,7 @@ function drawStation() {
     <dl><div><dt>Temperatura</dt><dd>${fmt(s.temp)} °C</dd></div><div><dt>Humidade</dt><dd>${fmt(s.hum, 0)} %</dd></div>
     <div><dt>Vento médio</dt><dd>${fmt(s.wind, 0)} km/h ${s.wind === null ? "" : m.windDir(s.dir)}</dd></div><div><dt>Chuva na hora</dt><dd>${fmt(s.rain)} mm</dd></div></dl>
     ${s.press === null ? "" : `<p class="muted">Pressão: ${fmt(s.press)} hPa</p>`}
+    ${state.sums?.size ? `<p>${Object.entries(rs.DAYS).map(([k, n]) => `Chuva em ${n} dias: ${rs.sumText(state.sums.get(s.id)?.[k])}`).join("<br>")}</p>` : ""}
     <p>${esc(m.areaName(area))}${approx}: ${warned}</p>
     <div class="tabs" role="group" aria-label="Variável do gráfico">${Object.entries(CHARTS).map(([k, c]) => `<button type="button" data-chart="${k}" aria-pressed="${k === state.chart}">${c.name}</button>`).join("")}</div>
     ${sr.tabs(s.id)}
@@ -1326,6 +1445,7 @@ async function refresh() {
   if (state.radar) loadRadar();
   if (state.fronts) loadFronts();
   if (state.extra) loadExtra();
+  loadDots();
   if (state.town && state.towns.length) loadTown();
   await Promise.all([loadWarnings(), loadStations()]);
   loadObservations(); // after the stations, which it needs
@@ -1410,7 +1530,7 @@ function listen() {
   $("play").onclick = () => play(true);
   $("playpast").onclick = () => play(false);
   $("dots").value = Math.min(innerWidth, innerHeight) <= 700 && small() ? "off" : "temp";
-  $("dots").onchange = drawDots;
+  $("dots").onchange = () => { loadDots(); drawInfo(); };
   $("now").onclick = () => { stop(); setTime(null); };
   // The arrow keys go hour by hour; the step of the slider itself is 13 minutes.
   $("slider").onkeydown = (e) => {
@@ -1438,6 +1558,7 @@ function listen() {
     if (b.dataset.group) select({ group: b.dataset.group });
     if (b.dataset.station) openStation(b.dataset.station);
     if (b.id === "particles") { state.particles = !state.particles; particles.move(state.particles); drawForecastScale(); }
+    if (b.id === "spain") { state.spain = !state.spain; loadDots(); }
     if (b.id === "nearall") { state.nearAll = !state.nearAll; drawNear(); $("nearall").focus(); }
     if (b.id === "top3") { state.top3 = !state.top3; drawExtremes(); $("top3").focus(); }
     if ("clear" in b.dataset) { state.selected = null; render(); }
@@ -1454,6 +1575,7 @@ function listen() {
 $("year").textContent = new Date().getFullYear();
 listen();
 sr.setup({ archive: ARCHIVE, redraw: drawStation });
+tg.setup({ redraw: drawTown });
 openLink();
 placePlay();
 playLabel();
