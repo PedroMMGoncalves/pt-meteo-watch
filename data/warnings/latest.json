@@ -1,85 +1,101 @@
 {
- "fetched_at": "2026-12-29T11:43:01Z",
- "source_last_modified": "Tue, 29 Dec 2026 11:15:01 GMT",
+ "fetched_at": "2026-12-29T14:24:13Z",
+ "source_last_modified": "Tue, 29 Dec 2026 13:15:01 GMT",
  "warnings": [
   {
    "idAreaAviso": "AVR",
    "awarenessTypeName": "Agitação Marítima",
    "awarenessLevelID": "orange",
-   "startTime": "2026-12-31T12:00:00",
-   "endTime": "2027-01-01T00:00:00",
+   "startTime": "2026-12-31T09:00:00",
+   "endTime": "2027-01-01T06:00:00",
    "text": "Ondas de noroeste com 5 a 5,5 metros de altura significativa e período de 15 a 16 segundos, podendo atingir 10 metros de altura máxima.Impactos: Probabilidade de ocorrência de perturbações significativas causadas por fortes correntes de retorno, perigo elevado de arrastamento para o mar em atividades desportivas e/ou de lazer junto da orla costeira; perigo elevado para a navegação costeira; possíveis galgamentos em áreas urbanas, danos em infraestruturas e condicionamento da circulação em vias junto da orla costeira."
   },
   {
    "idAreaAviso": "AVR",
    "awarenessTypeName": "Agitação Marítima",
    "awarenessLevelID": "yellow",
-   "startTime": "2026-12-31T06:00:00",
-   "endTime": "2026-12-31T12:00:00",
+   "startTime": "2026-12-31T03:00:00",
+   "endTime": "2026-12-31T09:00:00",
    "text": "Ondas de noroeste com 4 a 5 metros de altura significativa e período de pico entre 14 e 16 segundos. Impactos: Probabilidade de ocorrência de correntes de retorno; perigo de arrastamento para o mar em atividades desportivas e/ou de lazer junto da orla costeira; perigo para navegação costeira."
   },
   {
    "idAreaAviso": "AVR",
    "awarenessTypeName": "Agitação Marítima",
    "awarenessLevelID": "yellow",
-   "startTime": "2027-01-01T00:00:00",
-   "endTime": "2027-01-01T06:00:00",
+   "startTime": "2027-01-01T06:00:00",
+   "endTime": "2027-01-01T12:00:00",
    "text": "Ondas de noroeste com 4 a 5 metros de altura significativa e período de pico entre 14 e 16 segundos. Impactos: Probabilidade de ocorrência de correntes de retorno; perigo de arrastamento para o mar em atividades desportivas e/ou de lazer junto da orla costeira; perigo para navegação costeira."
+  },
+  {
+   "idAreaAviso": "BJA",
+   "awarenessTypeName": "Agitação Marítima",
+   "awarenessLevelID": "yellow",
+   "startTime": "2026-12-31T18:00:00",
+   "endTime": "2027-01-01T12:00:00",
+   "text": "Ondas de noroeste com 4 metros de altura significativa e período de pico entre 14 e 16 segundos. Impactos: Probabilidade de ocorrência de correntes de retorno; perigo de arrastamento para o mar em atividades desportivas e/ou de lazer junto da orla costeira; perigo para navegação costeira."
   },
   {
    "idAreaAviso": "BRG",
    "awarenessTypeName": "Agitação Marítima",
    "awarenessLevelID": "orange",
-   "startTime": "2026-12-31T12:00:00",
-   "endTime": "2027-01-01T00:00:00",
+   "startTime": "2026-12-31T09:00:00",
+   "endTime": "2027-01-01T06:00:00",
    "text": "Ondas de noroeste com 5 a 5,5 metros de altura significativa e período de 15 a 16 segundos, podendo atingir 10 metros de altura máxima.Impactos: Probabilidade de ocorrência de perturbações significativas causadas por fortes correntes de retorno, perigo elevado de arrastamento para o mar em atividades desportivas e/ou de lazer junto da orla costeira; perigo elevado para a navegação costeira; possíveis galgamentos em áreas urbanas, danos em infraestruturas e condicionamento da circulação em vias junto da orla costeira."
   },
   {
    "idAreaAviso": "BRG",
    "awarenessTypeName": "Agitação Marítima",
    "awarenessLevelID": "yellow",
-   "startTime": "2026-12-31T06:00:00",
-   "endTime": "2026-12-31T12:00:00",
+   "startTime": "2026-12-31T03:00:00",
+   "endTime": "2026-12-31T09:00:00",
    "text": "Ondas de noroeste com 4 a 5 metros de altura significativa e período de pico entre 14 e 16 segundos. Impactos: Probabilidade de ocorrência de correntes de retorno; perigo de arrastamento para o mar em atividades desportivas e/ou de lazer junto da orla costeira; perigo para navegação costeira."
   },
   {
    "idAreaAviso": "BRG",
    "awarenessTypeName": "Agitação Marítima",
    "awarenessLevelID": "yellow",
-   "startTime": "2027-01-01T00:00:00",
-   "endTime": "2027-01-01T06:00:00",
+   "startTime": "2027-01-01T06:00:00",
+   "endTime": "2027-01-01T12:00:00",
    "text": "Ondas de noroeste com 4 a 5 metros de altura significativa e período de pico entre 14 e 16 segundos. Impactos: Probabilidade de ocorrência de correntes de retorno; perigo de arrastamento para o mar em atividades desportivas e/ou de lazer junto da orla costeira; perigo para navegação costeira."
   },
   {
    "idAreaAviso": "CBR",
    "awarenessTypeName": "Agitação Marítima",
    "awarenessLevelID": "orange",
-   "startTime": "2026-12-31T12:00:00",
-   "endTime": "2027-01-01T00:00:00",
+   "startTime": "2026-12-31T09:00:00",
+   "endTime": "2027-01-01T06:00:00",
    "text": "Ondas de noroeste com 5 a 5,5 metros de altura significativa e período de 15 a 16 segundos, podendo atingir 10 metros de altura máxima.Impactos: Probabilidade de ocorrência de perturbações significativas causadas por fortes correntes de retorno, perigo elevado de arrastamento para o mar em atividades desportivas e/ou de lazer junto da orla costeira; perigo elevado para a navegação costeira; possíveis galgamentos em áreas urbanas, danos em infraestruturas e condicionamento da circulação em vias junto da orla costeira."
   },
   {
    "idAreaAviso": "CBR",
    "awarenessTypeName": "Agitação Marítima",
    "awarenessLevelID": "yellow",
-   "startTime": "2026-12-31T06:00:00",
-   "endTime": "2026-12-31T12:00:00",
+   "startTime": "2026-12-31T03:00:00",
+   "endTime": "2026-12-31T09:00:00",
    "text": "Ondas de noroeste com 4 a 5 metros de altura significativa e período de pico entre 14 e 16 segundos. Impactos: Probabilidade de ocorrência de correntes de retorno; perigo de arrastamento para o mar em atividades desportivas e/ou de lazer junto da orla costeira; perigo para navegação costeira."
   },
   {
    "idAreaAviso": "CBR",
    "awarenessTypeName": "Agitação Marítima",
    "awarenessLevelID": "yellow",
-   "startTime": "2027-01-01T00:00:00",
-   "endTime": "2027-01-01T06:00:00",
+   "startTime": "2027-01-01T06:00:00",
+   "endTime": "2027-01-01T12:00:00",
    "text": "Ondas de noroeste com 4 a 5 metros de altura significativa e período de pico entre 14 e 16 segundos. Impactos: Probabilidade de ocorrência de correntes de retorno; perigo de arrastamento para o mar em atividades desportivas e/ou de lazer junto da orla costeira; perigo para navegação costeira."
+  },
+  {
+   "idAreaAviso": "FAR",
+   "awarenessTypeName": "Agitação Marítima",
+   "awarenessLevelID": "yellow",
+   "startTime": "2026-12-31T18:00:00",
+   "endTime": "2027-01-01T12:00:00",
+   "text": "Na costa ocidental: ondas de noroeste com 4 a 5 metros de altura significativa e período de pico entre 14 e 16 segundos. Impactos: Probabilidade de ocorrência de correntes de retorno; perigo de arrastamento para o mar em atividades desportivas e/ou de lazer junto da orla costeira; perigo para navegação costeira."
   },
   {
    "idAreaAviso": "LRA",
    "awarenessTypeName": "Agitação Marítima",
    "awarenessLevelID": "orange",
    "startTime": "2026-12-31T12:00:00",
-   "endTime": "2027-01-01T00:00:00",
+   "endTime": "2027-01-01T09:00:00",
    "text": "Ondas de noroeste com 5 a 5,5 metros de altura significativa e período de 15 a 16 segundos, podendo atingir 10 metros de altura máxima.Impactos: Probabilidade de ocorrência de perturbações significativas causadas por fortes correntes de retorno, perigo elevado de arrastamento para o mar em atividades desportivas e/ou de lazer junto da orla costeira; perigo elevado para a navegação costeira; possíveis galgamentos em áreas urbanas, danos em infraestruturas e condicionamento da circulação em vias junto da orla costeira."
   },
   {
@@ -94,16 +110,32 @@
    "idAreaAviso": "LRA",
    "awarenessTypeName": "Agitação Marítima",
    "awarenessLevelID": "yellow",
-   "startTime": "2027-01-01T00:00:00",
-   "endTime": "2027-01-01T06:00:00",
+   "startTime": "2027-01-01T09:00:00",
+   "endTime": "2027-01-01T12:00:00",
    "text": "Ondas de noroeste com 4 a 5 metros de altura significativa e período de pico entre 14 e 16 segundos. Impactos: Probabilidade de ocorrência de correntes de retorno; perigo de arrastamento para o mar em atividades desportivas e/ou de lazer junto da orla costeira; perigo para navegação costeira."
+  },
+  {
+   "idAreaAviso": "LSB",
+   "awarenessTypeName": "Agitação Marítima",
+   "awarenessLevelID": "orange",
+   "startTime": "2026-12-31T12:00:00",
+   "endTime": "2027-01-01T09:00:00",
+   "text": "Ondas de noroeste com 5 a 5,5 metros de altura significativa e período de 15 a 16 segundos, podendo atingir 10 metros de altura máxima.Impactos: Probabilidade de ocorrência de perturbações significativas causadas por fortes correntes de retorno, perigo elevado de arrastamento para o mar em atividades desportivas e/ou de lazer junto da orla costeira; perigo elevado para a navegação costeira; possíveis galgamentos em áreas urbanas, danos em infraestruturas e condicionamento da circulação em vias junto da orla costeira."
   },
   {
    "idAreaAviso": "LSB",
    "awarenessTypeName": "Agitação Marítima",
    "awarenessLevelID": "yellow",
    "startTime": "2026-12-31T09:00:00",
-   "endTime": "2027-01-01T06:00:00",
+   "endTime": "2026-12-31T12:00:00",
+   "text": "Ondas de noroeste com 4 a 5 metros de altura significativa e período de pico entre 14 e 16 segundos. Impactos: Probabilidade de ocorrência de correntes de retorno; perigo de arrastamento para o mar em atividades desportivas e/ou de lazer junto da orla costeira; perigo para navegação costeira."
+  },
+  {
+   "idAreaAviso": "LSB",
+   "awarenessTypeName": "Agitação Marítima",
+   "awarenessLevelID": "yellow",
+   "startTime": "2027-01-01T09:00:00",
+   "endTime": "2027-01-01T12:00:00",
    "text": "Ondas de noroeste com 4 a 5 metros de altura significativa e período de pico entre 14 e 16 segundos. Impactos: Probabilidade de ocorrência de correntes de retorno; perigo de arrastamento para o mar em atividades desportivas e/ou de lazer junto da orla costeira; perigo para navegação costeira."
   },
   {
@@ -126,24 +158,24 @@
    "idAreaAviso": "PTO",
    "awarenessTypeName": "Agitação Marítima",
    "awarenessLevelID": "orange",
-   "startTime": "2026-12-31T12:00:00",
-   "endTime": "2027-01-01T00:00:00",
+   "startTime": "2026-12-31T09:00:00",
+   "endTime": "2027-01-01T06:00:00",
    "text": "Ondas de noroeste com 5 a 5,5 metros de altura significativa e período de 15 a 16 segundos, podendo atingir 10 metros de altura máxima.Impactos: Probabilidade de ocorrência de perturbações significativas causadas por fortes correntes de retorno, perigo elevado de arrastamento para o mar em atividades desportivas e/ou de lazer junto da orla costeira; perigo elevado para a navegação costeira; possíveis galgamentos em áreas urbanas, danos em infraestruturas e condicionamento da circulação em vias junto da orla costeira."
   },
   {
    "idAreaAviso": "PTO",
    "awarenessTypeName": "Agitação Marítima",
    "awarenessLevelID": "yellow",
-   "startTime": "2026-12-31T06:00:00",
-   "endTime": "2026-12-31T12:00:00",
+   "startTime": "2026-12-31T03:00:00",
+   "endTime": "2026-12-31T09:00:00",
    "text": "Ondas de noroeste com 4 a 5 metros de altura significativa e período de pico entre 14 e 16 segundos. Impactos: Probabilidade de ocorrência de correntes de retorno; perigo de arrastamento para o mar em atividades desportivas e/ou de lazer junto da orla costeira; perigo para navegação costeira."
   },
   {
    "idAreaAviso": "PTO",
    "awarenessTypeName": "Agitação Marítima",
    "awarenessLevelID": "yellow",
-   "startTime": "2027-01-01T00:00:00",
-   "endTime": "2027-01-01T06:00:00",
+   "startTime": "2027-01-01T06:00:00",
+   "endTime": "2027-01-01T12:00:00",
    "text": "Ondas de noroeste com 4 a 5 metros de altura significativa e período de pico entre 14 e 16 segundos. Impactos: Probabilidade de ocorrência de correntes de retorno; perigo de arrastamento para o mar em atividades desportivas e/ou de lazer junto da orla costeira; perigo para navegação costeira."
   },
   {
@@ -151,31 +183,31 @@
    "awarenessTypeName": "Agitação Marítima",
    "awarenessLevelID": "yellow",
    "startTime": "2026-12-31T12:00:00",
-   "endTime": "2027-01-01T06:00:00",
+   "endTime": "2027-01-01T12:00:00",
    "text": "Ondas de noroeste com 4 a 5 metros de altura significativa e período de pico entre 14 e 16 segundos. Impactos: Probabilidade de ocorrência de correntes de retorno; perigo de arrastamento para o mar em atividades desportivas e/ou de lazer junto da orla costeira; perigo para navegação costeira."
   },
   {
    "idAreaAviso": "VCT",
    "awarenessTypeName": "Agitação Marítima",
    "awarenessLevelID": "orange",
-   "startTime": "2026-12-31T12:00:00",
-   "endTime": "2027-01-01T00:00:00",
+   "startTime": "2026-12-31T09:00:00",
+   "endTime": "2027-01-01T06:00:00",
    "text": "Ondas de noroeste com 5 a 5,5 metros de altura significativa e período de 15 a 16 segundos, podendo atingir 10 metros de altura máxima.Impactos: Probabilidade de ocorrência de perturbações significativas causadas por fortes correntes de retorno, perigo elevado de arrastamento para o mar em atividades desportivas e/ou de lazer junto da orla costeira; perigo elevado para a navegação costeira; possíveis galgamentos em áreas urbanas, danos em infraestruturas e condicionamento da circulação em vias junto da orla costeira."
   },
   {
    "idAreaAviso": "VCT",
    "awarenessTypeName": "Agitação Marítima",
    "awarenessLevelID": "yellow",
-   "startTime": "2026-12-31T06:00:00",
-   "endTime": "2026-12-31T12:00:00",
+   "startTime": "2026-12-31T03:00:00",
+   "endTime": "2026-12-31T09:00:00",
    "text": "Ondas de noroeste com 4 a 5 metros de altura significativa e período de pico entre 14 e 16 segundos. Impactos: Probabilidade de ocorrência de correntes de retorno; perigo de arrastamento para o mar em atividades desportivas e/ou de lazer junto da orla costeira; perigo para navegação costeira."
   },
   {
    "idAreaAviso": "VCT",
    "awarenessTypeName": "Agitação Marítima",
    "awarenessLevelID": "yellow",
-   "startTime": "2027-01-01T00:00:00",
-   "endTime": "2027-01-01T06:00:00",
+   "startTime": "2027-01-01T06:00:00",
+   "endTime": "2027-01-01T12:00:00",
    "text": "Ondas de noroeste com 4 a 5 metros de altura significativa e período de pico entre 14 e 16 segundos. Impactos: Probabilidade de ocorrência de correntes de retorno; perigo de arrastamento para o mar em atividades desportivas e/ou de lazer junto da orla costeira; perigo para navegação costeira."
   }
  ]

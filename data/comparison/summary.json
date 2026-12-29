@@ -1,0 +1,30 @@
+{
+ "warnings": {
+  "days": 0,
+  "days_needed": 182,
+  "results": null
+ },
+ "model": {
+  "temp": {
+   "days": 0,
+   "days_needed": 30,
+   "first": "",
+   "last": "",
+   "results": null
+  },
+  "wind": {
+   "days": 0,
+   "days_needed": 30,
+   "first": "",
+   "last": "",
+   "results": null
+  },
+  "rain": {
+   "days": 0,
+   "days_needed": 182,
+   "first": "",
+   "last": "",
+   "results": null
+  }
+ }
+}
