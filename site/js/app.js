@@ -598,10 +598,10 @@ const waiting = {};
 /** Values of DWD for time t: at once if they are here, otherwise asked for when the cursor
  *  rests, and drawn when they arrive. */
 function dwdField(set, t) {
-  const region = state.main, ready = fc.readyField(set, region, t);
+  const region = state.main, ready = fc.fieldAt(set, region, t);
   if (ready) { state.fieldError = false; return ready; }
   clearTimeout(waiting[set]);
-  waiting[set] = setTimeout(() => fc.loadField(set, region, t).then(() => { if (region === state.main) drawForecast(); })
+  waiting[set] = setTimeout(() => Promise.all(fc.around(t).map((x) => fc.loadField(set, region, x))).then(() => { if (region === state.main) drawForecast(); })
     .catch((e) => { console.error(e); state.fieldError = true; dropLayer(slots[0], "field"); particles.show(null); drawForecastScale(); }), 120);
   return null;
 }
@@ -815,12 +815,12 @@ function drawForecastScale() {
   const key = state.forecast || (state.isobars ? "pressure" : ""), layer = fc.LAYERS[state.forecast];
   if (!key) { setLegend("fscale", ""); setNote("forecast", ""); return; }
   const t = cursor(), rain = key === "rain", end = fc.mapTime(t);
-  const time = rain ? `${m.dayClock(end - 3 * m.HOUR)} às ${m.clock(end)}` : key === "pressure" ? m.dayClock(t) : layer.source === "dwd" ? m.dayClock(fc.pressureTime(t)) : layer.set === "gusts" ? `${m.dayClock(Math.ceil(t / m.HOUR) * m.HOUR - m.HOUR)} às ${m.clock(Math.ceil(t / m.HOUR) * m.HOUR)}` : m.dayClock(Math.round(t / m.HOUR) * m.HOUR);
+  const time = rain ? `${m.dayClock(end - 3 * m.HOUR)} às ${m.clock(end)}` : key === "pressure" ? m.dayClock(t) : layer.source === "dwd" ? m.dayClock(t) : layer.set === "gusts" ? `${m.dayClock(Math.ceil(t / m.HOUR) * m.HOUR - m.HOUR)} às ${m.clock(Math.ceil(t / m.HOUR) * m.HOUR)}` : m.dayClock(Math.round(t / m.HOUR) * m.HOUR);
   const failed = state.forecastError || (layer && state.fieldError) || (state.isobars && state.pressureError) || Object.values(slots[0].layers).some((x) => x.failed);
-  const status = failed ? "Previsão em falta, nova tentativa em breve" : (!layer ? !fc.pressureAt(t) : layer.source === "dwd" ? !fc.readyField(layer.set, state.main, t) : layer.kind === "grid" ? !state.grid : slots[0].layers.rain?.pending) ? "A carregar a previsão…" : "";
+  const status = failed ? "Previsão em falta, nova tentativa em breve" : (!layer ? !fc.pressureAt(t) : layer.source === "dwd" ? !fc.fieldAt(layer.set, state.main, t) : layer.kind === "grid" ? !state.grid : slots[0].layers.rain?.pending) ? "A carregar a previsão…" : "";
   setNote("forecast", status, !failed);
   // Values of DWD know their run; for the others it is asked for apart.
-  const start = !layer ? fc.pressureAt(t)?.run : layer.source === "dwd" ? fc.readyField(layer.set, state.main, t)?.run : state.forecastRun?.key === key && state.forecastRun.t;
+  const start = !layer ? fc.pressureAt(t)?.run : layer.source === "dwd" ? fc.fieldAt(layer.set, state.main, t)?.run : state.forecastRun?.key === key && state.forecastRun.t;
   const run = layer?.kind === "grid" && layer.source !== "dwd" ? (state.grid?.readAt ? `, lido às ${m.clock(state.grid.readAt)}` : "") : start ? `, cálculo de ${m.dayClock(start)}` : "";
   const source = !layer || rain || layer.source === "dwd" ? '<a href="https://www.dwd.de/">Fonte: Deutscher Wetterdienst</a>' : '<a href="https://open-meteo.com/" lang="en">Weather data by Open-Meteo.com</a>';
   const colors = layer ? ramp(layer.colors.flatMap((c, i) => (c ? [[c, i ? fmt(layer.from[i - 1]) : `&lt;${fmt(layer.from[0])}`]] : []))) : "";
@@ -1267,7 +1267,7 @@ async function play(future) {
   // The forecast moves hour by hour and starts with the first 12 h, while the rest arrives.
   const times = future ? Array.from({ length: 73 }, (_, h) => start + h * m.HOUR) : steps;
   const ready = (t) => (!future ? ok.has(sat.frameUrl(state.product, state.main, t))
-    : (!rain || sat.has(fc.rainUrl(state.main, t))) && (!set || fc.readyField(set, state.main, t)) && (!state.isobars || fc.pressureAt(t)));
+    : (!rain || sat.has(fc.rainUrl(state.main, t))) && (!set || fc.around(t).every((x) => fc.readyField(set, state.main, x))) && (!state.isobars || fc.pressureAt(t)));
   const wait = (ms) => new Promise((done) => setTimeout(done, ms));
   while (id === run && !finished && !times.slice(0, 13).every(ready)) await wait(100);
   if (id !== run) return;

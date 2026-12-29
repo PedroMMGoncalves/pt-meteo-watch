@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { crc32 } from "node:zlib";
 globalThis.window = { innerWidth: 1440 };
 globalThis.devicePixelRatio = 1;
-const { centres, gridPoints, hourIndex, LAYERS, mapTime, parseGrid, parseTiff, pressureTime, rainUrl, recolour, sample, steps } = await import("../site/js/forecast.js");
+const { centres, gridPoints, inPlace, hourIndex, LAYERS, mapTime, parseGrid, parseTiff, pressureTime, rainUrl, recolour, sample, steps } = await import("../site/js/forecast.js");
 const { frameAt, frames, PRODUCTS } = await import("../site/js/satellite.js");
 const { contours, labels, refine } = await import("../site/js/isobars.js");
 const { across, chartAt, COLD, curve, moved } = await import("../site/js/fronts.js");
@@ -160,4 +160,9 @@ test("rain maps get our colours, with a valid checksum, and other colours are re
   assert.deepEqual(Buffer.from(recolour(png(none, [0xc0, 0xc0, 0xc0], [0xfe, 0, 0]))), Buffer.from(png(none, colors[0], colors.at(-1))));
   assert.throws(() => recolour(png(none, [1, 2, 3], [0xfe, 0, 0])), /cor desconhecida/);
   assert.throws(() => recolour(new ArrayBuffer(8)), /formato/);
+});
+
+test("reduced grids of DWD go to the place of the values, 0.125° to the north-west", () => {
+  const { xs, ys, bands } = inPlace({ xs: [-9.5, -8.5], ys: [38.5, 39.5], bands: [[1, 2, 3, 4]] });
+  assert.deepEqual([xs, ys, bands], [[-9.625, -8.625], [38.625, 39.625], [[1, 2, 3, 4]]]);
 });

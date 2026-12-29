@@ -81,8 +81,9 @@ def read_tiff(data: bytes) -> tuple[dict, list[float]]:
             values.append(struct.unpack_from(e + "d", data, place)[0])
     if not all(850 < v < 1100 for v in values):
         raise ValueError("values that are not a pressure in hPa")
-    # The transform gives the corner of the first cell; values belong to the centres.
-    grid = {"west": geo[3] + geo[0] / 2, "south": geo[7] + (h - 0.5) * geo[5], "dx": geo[0], "dy": -geo[5], "width": w, "height": h}
+    # The transform gives the corner of the first cell. With the scale factor, DWD gives one of
+    # its 0.25° values for each cell: the one 0.125° to the north-west of the centre.
+    grid = {"west": geo[3] + geo[0] / 2 - 0.125, "south": geo[7] + (h - 0.5) * geo[5] + 0.125, "dx": geo[0], "dy": -geo[5], "width": w, "height": h}
     return grid, values
 
 

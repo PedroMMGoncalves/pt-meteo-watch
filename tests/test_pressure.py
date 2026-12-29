@@ -16,7 +16,7 @@ import pressure as p  # noqa: E402
 UTC, HOUR = dt.timezone.utc, dt.timedelta(hours=1)
 RUN = dt.datetime(2026, 12, 29, 6, tzinfo=UTC)
 NOW = dt.datetime(2026, 12, 29, 10, 20, tzinfo=UTC)
-GRID = {"west": -9.5, "south": 38.5, "dx": 1.0, "dy": 1.0, "width": 3, "height": 2}
+GRID = {"west": -9.625, "south": 38.625, "dx": 1.0, "dy": 1.0, "width": 3, "height": 2}
 
 
 def values(t, run):

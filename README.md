@@ -70,8 +70,10 @@ comes from `data/warnings`.
   - From Deutscher Wetterdienst: rain in 3 h (ICON-EU; ICON global for the Azores and wide
     views) as maps (WMS), with the palette of the image replaced, because DWD uses the yellow
     and red that here belong to warnings; an unknown palette is refused; mean wind, temperature at 2 m and sea level pressure as values on
-    a 0.25° grid or coarser (WCS), read in 3 h steps. Isobars, highs (A) and lows (B) are
-    made in the browser from pressure values 1° apart, interpolated between model times.
+    a 0.25° grid or coarser (WCS), read in 3 h steps and interpolated to the time of the map.
+    Every request names the model run, because this service otherwise answers with the oldest
+    run it keeps. Isobars, highs (A) and lows (B) are
+    made in the browser from pressure values 1° apart.
     Small centres can be missing.
   - Pressure comes first from one file (39 or 40 times, 165 kB), so that the animation does
     not depend on the speed of DWD. `scripts/pressure.py` writes it in the archive runs, rounded

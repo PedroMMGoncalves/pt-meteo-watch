@@ -32,7 +32,7 @@ test("the page reads what the script writes", async () => {
   assert.deepEqual([...fields.keys()], [RUN - 3 * HOUR, RUN, RUN + 3 * HOUR]);
   assert.deepEqual([...fields.values()].map((f) => f.run), [RUN - 6 * HOUR, RUN, RUN]);
   [...fields.values()].forEach((f, k) => f.values.forEach((v, i) => near(v, 1000 + (k - 1) * 0.3 + 0.33 * i)));
-  assert.deepEqual([fields.get(RUN).xs, fields.get(RUN).ys], [[-9.5, -8.5, -7.5], [38.5, 39.5]]);
+  assert.deepEqual([fields.get(RUN).xs, fields.get(RUN).ys], [[-9.625, -8.625, -7.625], [38.625, 39.625]]);
 });
 
 test("a damaged file is an error", async () => {

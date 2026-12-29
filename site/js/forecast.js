@@ -77,6 +77,10 @@ export function parseTiff(buffer) {
   return { bands, xs: Array.from({ length: W }, (_, i) => geo[3] + (i + 0.5) * geo[0]), ys: Array.from({ length: H }, (_, i) => geo[7] + (H - i - 0.5) * geo[5]) };
 }
 
+/** With a scale factor, DWD gives one of its 0.25° values for each larger cell: not the centre
+ *  of the cell but the value 0.125° to the north-west of it. */
+export const inPlace = (grid) => ({ ...grid, xs: grid.xs.map((x) => x - 0.125), ys: grid.ys.map((y) => y + 0.125) });
+
 const isTiff = (buffer) => buffer.byteLength > 8 && [0x4949, 0x4d4d].includes(new DataView(buffer).getUint16(0));
 
 /** Read the file of scripts/pressure.py, which describes the format: start of the run and one
@@ -293,7 +297,7 @@ export const loadField = (set, region, t) => once(fieldKey(set, region, t), asyn
     buffer = await (await get(url)).arrayBuffer();
     if (isTiff(buffer)) break; // otherwise it is a message: this run has no values for this time
   }
-  const { bands, xs, ys } = parseTiff(buffer);
+  const { bands, xs, ys } = scale < 1 ? inPlace(parseTiff(buffer)) : parseTiff(buffer);
   if (set === "pressure") return { t: time, run, xs, ys, values: bands[0] };
   if (set === "temp") return { t: time, run, xs, ys, temp: bands[0] };
   const [u, v] = bands.map((b) => b.map((x) => x * 3.6)); // m/s to km/h
@@ -307,13 +311,27 @@ export async function preloadFields(jobs, done) {
 }
 /** The two model times around t: the same one twice when t is a model time. */
 export const around = (t) => [Math.floor(t / STEP) * STEP, Math.ceil(t / STEP) * STEP];
-/** Pressure at any time, by linear interpolation between the model times around it, or null
- *  while they have not arrived. */
-export function pressureAt(t) {
-  const [a, b] = around(t).map((x) => readyField("pressure", "", x));
+/** Values at any time, by linear interpolation between the model times around it, or null
+ *  while they have not arrived. For wind, the two components are interpolated. */
+function between(set, region, t) {
+  const [a, b] = around(t).map((x) => readyField(set, region, x));
   if (!a || !b) return null;
-  const f = a === b ? 0 : (t - a.t) / (b.t - a.t);
-  return { ...b, t, values: f ? a.values.map((v, i) => v + (b.values[i] - v) * f) : a.values };
+  if (a === b) return a;
+  const f = (t - a.t) / (b.t - a.t), out = { ...b, t }, mix = (x, y) => x.map((v, i) => v + (y[i] - v) * f);
+  for (const k of ["values", "temp", "u", "v"]) if (a[k]) out[k] = mix(a[k], b[k]);
+  if (out.u) out.speed = out.u.map((x, i) => Math.hypot(x, out.v[i]));
+  return out;
+}
+export const pressureAt = (t) => between("pressure", "", t);
+/** Wind or temperature at t, in steps of 10 min. The last answer is kept, because the map is
+ *  painted again only when it gets another object. */
+const last = {};
+export function fieldAt(set, region, t) {
+  const [a, b] = around(t = Math.round(t / 6e5) * 6e5).map((x) => readyField(set, region, x)), old = last[set];
+  if (old && old.t === t && old.a === a && old.b === b) return old.value;
+  const value = between(set, region, t);
+  last[set] = { t, a, b, value };
+  return value;
 }
 
 /** Start time of the model run behind a layer. */
