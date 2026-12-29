@@ -59,7 +59,7 @@ def quiet(state: dict, listed: list[dict], known: set[str], today: dt.date) -> l
     are asked at once. No first day means the whole series."""
     busy, out = {(u, n) for u, n, _ in due(state, today)}, []
     for s in listed:
-        uid, new = s["uid"], s["uid"] not in known
+        uid, new = s["uid"], bool(known) and s["uid"] not in known   # without an older list no station is new
         for i, name in enumerate(SERIES):
             if (uid, name) in busy or (not s["hourly"] and name not in ("rain", "tavg", "tmin", "tmax")):
                 continue
@@ -117,6 +117,7 @@ def merge(folder: Path, new: dict[tuple, str]) -> int:
 
 def download(jobs: list[tuple], today: dt.date) -> dict[tuple, str]:
     end, failed = f"{today:%d/%m/%Y}", []
+    print(f"{len(jobs)} series to ask")
 
     def one(job):
         uid, name, start = job
@@ -153,7 +154,7 @@ def update() -> None:
     with urllib.request.urlopen(STATE, timeout=60) as r:
         state = json.load(r)
     lists = ROOT / "data/snirh/lists"
-    known = {s["uid"] for s in listed_stations(lists)} if lists.exists() else set(state)
+    known = {s["uid"] for s in listed_stations(lists)} if lists.exists() else set()
     with tempfile.TemporaryDirectory() as t:
         fresh, listed = Path(t), []
         try:
@@ -206,7 +207,7 @@ def main() -> int:
         print(__doc__)
         return 2
     if sys.stdout is None:   # started by the task, without a window
-        sys.stdout = sys.stderr = (ROOT.parent / "snirh.log").open("w", encoding="utf-8")
+        sys.stdout = sys.stderr = (ROOT.parent / "snirh.log").open("w", encoding="utf-8", buffering=1)
     print(dt.datetime.now().isoformat(timespec="seconds"))
     try:
         update()

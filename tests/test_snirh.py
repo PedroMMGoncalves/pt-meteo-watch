@@ -53,6 +53,7 @@ class Snirh(unittest.TestCase):
         self.assertEqual(len(got), len(set(got)))
         self.assertEqual({j for j in got if j[0] == "1"}, {("1", "tavg", dt.date(2020, 3, 17)), ("1", "tmin", None), ("1", "tmax", None)})
         self.assertEqual(sum(j[0] == "2" for j in got), len(b.SERIES))
+        self.assertLess(sum(j[0] == "2" for j in s.quiet(state, listed, set(), TODAY)), 3)
         new = s.quiet(state, listed, {"1"}, TODAY)
         self.assertEqual(sum(j[0] == "2" for j in new), len(b.SERIES))
 
