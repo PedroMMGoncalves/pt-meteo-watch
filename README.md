@@ -131,6 +131,11 @@ The browser reads IPMA and EUMETSAT directly every 5 min, and the forecast sourc
 when a forecast layer is on; "what changed today"
 comes from `data/warnings`.
 
+- The side panel has six tabs: summary, IPMA warnings, civil protection, weather, sea and rivers,
+  and archive. The place is chosen in three steps (region, district or island, municipality) and
+  filters all of them; it is kept in the browser. A tab puts its own layer on the map (open
+  occurrences, river flow, stations), but never replaces a layer chosen in the menus.
+- In the warnings tab, areas with the same levels at the same times share a row, under each phenomenon.
 - Warning areas: CAOP 2025 (Direção-Geral do Território), simplified by
   `scripts/build_areas.py`. IPMA does not publish the limits of its three Madeira
   areas, so that division is approximate.

@@ -1,0 +1,67 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { fromLink, HOUR, toLink } from "../site/js/model.js";
+import * as pl from "../site/js/place.js";
+
+globalThis.window = { innerWidth: 1440 };
+globalThis.devicePixelRatio = 1;
+const pn = await import("../site/js/panel.js");
+
+const towns = JSON.parse(readFileSync(new URL("../site/data/towns.json", import.meta.url), "utf8"));
+const T = Date.parse("2026-12-29T23:00Z");
+const w = (area, level, from, to, type = "Agitação Marítima") => ({ area, type, level, start: T + from * HOUR, end: T + to * HOUR, text: "" });
+
+test("the three steps of a place agree with each other", () => {
+  const leiria = pl.ofTown("1009", towns);
+  assert.deepEqual(leiria, { region: "c", group: "Leiria", town: "1009" });
+  assert.equal(pl.nameOf(leiria, towns), "Leiria, concelho");
+  assert.deepEqual(pl.areasOf(leiria, towns), ["LRA"]);
+  assert.deepEqual(pl.clean({ region: "a", group: "Leiria", town: "1009" }, towns), { region: "a", group: "", town: "" });
+  assert.deepEqual(pl.clean(null, towns), pl.NONE);
+  assert.equal(pl.areasOf(pl.NONE, towns), null);
+  assert.equal(pl.areasOf({ region: "c", group: "", town: "" }, towns).length, 18);
+  assert.equal(pl.areasOf({ region: "m", group: "Ilha da Madeira", town: "" }, towns).length, 3);
+});
+
+test("the area kept by the previous version becomes a place", () => {
+  assert.deepEqual(pl.ofArea("LRA", towns), { region: "c", group: "Leiria", town: "" });
+  assert.deepEqual(pl.ofArea("ACE", towns), { region: "a", group: "", town: "" }); // five islands
+  assert.equal(pl.ofArea("", towns), null);
+  assert.equal(pl.ofTown("", towns), null);
+});
+
+test("every municipality can be reached in three steps", () => {
+  let count = 0;
+  for (const region of ["c", "a", "m"]) for (const group of pl.groupsIn(towns, region)) count += pl.options({ region, group, town: "" }, towns).town.match(/<option/g).length - 1;
+  assert.equal(count, 308);
+});
+
+test("areas with the same levels and times share a row, by phenomenon", () => {
+  const list = [w("LRA", "yellow", 34, 37), w("LRA", "orange", 37, 58), w("LSB", "orange", 37, 58), w("LSB", "yellow", 34, 37), w("STB", "yellow", 37, 67), w("GDA", "yellow", -2, 4, "Neve")];
+  const [snow, sea] = pn.phenomena(list, T);
+  assert.equal(snow.type, "Neve"); // in force comes first
+  assert.deepEqual(sea.rows.map((r) => r.areas), [["LRA", "LSB"], ["STB"]]);
+  assert.equal(sea.rows[0].state, "future");
+  assert.equal(pn.stepsText(sea.rows[0].steps), "Qui 09:00 amarelo, 12:00 laranja, até sex 09:00");
+  assert.equal(pn.stepsText([w("LRA", "yellow", 0, 1), w("LRA", "yellow", 5, 6)]), "Ter 23:00 amarelo, até qua 00:00, 04:00 amarelo, até 05:00");
+});
+
+test("the summary never takes unknown warnings for none", () => {
+  assert.match(pn.summaryHtml({ warnings: null, now: T }), /Indisponíveis/);
+  assert.match(pn.summaryHtml({ warnings: [], now: T }), /Nenhum/);
+  assert.equal(pn.warningText([w("LRA", "yellow", 34, 37), w("LRA", "orange", 37, 58)], T), "Mar, laranja mais tarde");
+});
+
+test("fire risk of several municipalities is the highest class", () => {
+  const days = [{ date: "2026-12-29", values: new Map([["1009", 1], ["1010", 3]]) }];
+  assert.equal(pn.fireText(days, T, [{ code: "1009" }, { code: "1010" }]), "Elevado, em 1 de 2 concelhos");
+  assert.equal(pn.fireText(days, T, [{ code: "1009" }]), "Reduzido");
+  assert.equal(pn.fireText(null, T, [{ code: "1009" }]), "");
+});
+
+test("a link keeps the open tab", () => {
+  const hash = toLink({ main: "c", product: "ir", dots: "off", tab: "mar", t: null });
+  assert.equal(fromLink(`#${hash}`, { ir: {} }, T, {}, {}, pn.TABS).tab, "mar");
+  assert.equal(fromLink("#painel=outro", {}, T, {}, {}, pn.TABS).tab, undefined);
+});

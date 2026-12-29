@@ -38,11 +38,12 @@
       <h2 id="title">A ler os avisos…</h2>
       <p id="when" class="muted"></p>
     </div>
-    <div id="myzone">
-      <label for="zone">A minha zona</label>
-      <select id="zone"><option value="">Escolher distrito ou ilha</option></select>
-      <div id="answer" role="status"></div>
+    <div id="place" role="group" aria-label="Local">
+      <label>Região<select id="region3"></select></label>
+      <label><span id="grouplabel">Distrito</span><select id="group"></select></label>
+      <label>Município<select id="town"></select></label>
     </div>
+    <p id="said" class="vh" role="status"></p>
   </section>
 
   <svg width="0" height="0" aria-hidden="true" style="position:absolute"><filter id="tint" color-interpolation-filters="sRGB"><feMorphology operator="dilate" radius="0.6"/><feComponentTransfer result="a"><feFuncA type="linear" slope="3"/></feComponentTransfer><feFlood flood-color="#FF6FD8"/><feComposite in2="a" operator="in"/></filter></svg>
@@ -95,34 +96,102 @@
     <p id="imagetime"></p>
   </section>
 
-  <aside>
-    <div class="col">
-    <section id="station" aria-label="Estação" hidden></section>
-    <section aria-labelledby="h-warnings">
-      <h2 id="h-warnings" tabindex="-1">Avisos</h2>
-      <p id="selection" hidden></p>
-      <div id="warnings"></div>
-    </section>
-    <section aria-labelledby="h-near">
-      <h2 id="h-near">Estações perto do critério de aviso</h2>
-      <div id="near"><p class="muted">A ler as observações…</p></div>
-    </section>
+  <aside aria-label="Painel">
+    <div id="tabs" role="tablist" aria-label="Temas">
+      <button type="button" role="tab" id="t-resumo" data-tab="resumo" aria-controls="p-resumo" aria-selected="true"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9H4zM10 20v-6h4v6"/></svg></span>Resumo</button>
+      <button type="button" role="tab" id="t-avisos" data-tab="avisos" aria-controls="p-avisos" aria-selected="false" tabindex="-1"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 22 20H2zM12 10v4M12 17v.1"/></svg><span class="badge" id="b-avisos" hidden></span></span>Avisos IPMA</button>
+      <button type="button" role="tab" id="t-protecao" data-tab="protecao" aria-controls="p-protecao" aria-selected="false" tabindex="-1"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg><span class="badge" id="b-protecao" hidden></span></span>Proteção civil</button>
+      <button type="button" role="tab" id="t-tempo" data-tab="tempo" aria-controls="p-tempo" aria-selected="false" tabindex="-1"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14V5a2 2 0 1 1 4 0v9a4 4 0 1 1-4 0zM12 9v8"/></svg></span>Meteorologia</button>
+      <button type="button" role="tab" id="t-mar" data-tab="mar" aria-controls="p-mar" aria-selected="false" tabindex="-1"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2M2 15c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/></svg></span>Mar e rios</button>
+      <button type="button" role="tab" id="t-arquivo" data-tab="arquivo" aria-controls="p-arquivo" aria-selected="false" tabindex="-1"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4"/></svg></span>Arquivo</button>
     </div>
-    <div class="col">
-    <section id="townbox" aria-labelledby="h-town">
-      <h2 id="h-town"><label for="town">Previsão no meu concelho</label></h2>
-      <select id="town"><option value="">Escolher concelho</option></select>
-      <div id="townview"></div>
-    </section>
-    <section aria-labelledby="h-extremes">
-      <h2 id="h-extremes">Extremos das últimas 24 h</h2>
-      <div id="extremes"><p class="muted">A ler as observações…</p></div>
-    </section>
-    <section aria-labelledby="h-changes">
-      <h2 id="h-changes">O que mudou hoje</h2>
-      <div id="changes"><p class="muted">A ler o arquivo…</p></div>
-      <p class="caption"><a href="episodios.html">Episódios de aviso</a>, <a href="episodios.html#estatisticas">estatísticas por dia, mês e ano</a> e <a href="episodios.html#relatorio">relatório mensal</a></p>
-    </section>
+    <div id="panes">
+      <div class="pane" role="tabpanel" id="p-resumo" aria-labelledby="t-resumo">
+        <section aria-labelledby="h-summary">
+          <h2 id="h-summary">Portugal</h2>
+          <div id="summary"></div>
+        </section>
+        <section aria-labelledby="h-changes">
+          <h2 id="h-changes">O que mudou hoje</h2>
+          <div id="changes"><p class="muted">A ler o arquivo…</p></div>
+        </section>
+      </div>
+      <div class="pane" role="tabpanel" id="p-avisos" aria-labelledby="t-avisos" hidden>
+        <section aria-labelledby="h-warnings">
+          <h2 id="h-warnings">Avisos IPMA</h2>
+          <p id="selection" hidden></p>
+          <div id="warnings"></div>
+          <p class="caption"><a href="https://www.ipma.pt/pt/otempo/prev-sam/">Avisos oficiais no IPMA</a> e <a href="episodios.html">avisos anteriores</a></p>
+        </section>
+        <section aria-labelledby="h-near">
+          <h2 id="h-near">Estações perto do critério de aviso</h2>
+          <div id="near"><p class="muted">A ler as observações…</p></div>
+        </section>
+      </div>
+      <div class="pane" role="tabpanel" id="p-protecao" aria-labelledby="t-protecao" hidden>
+        <section aria-labelledby="h-open">
+          <h2 id="h-open">Ocorrências em aberto</h2>
+          <div id="open"></div>
+        </section>
+        <section aria-labelledby="h-fire">
+          <h2 id="h-fire">Perigo de incêndio rural (IPMA)</h2>
+          <div id="fire"></div>
+        </section>
+        <section aria-labelledby="h-anepc">
+          <h2 id="h-anepc">Avisos à população (ANEPC)</h2>
+          <p>São os comunicados da Proteção Civil com conselhos, e não os avisos do IPMA. Esta página ainda não os lê: consulte a <a href="https://prociv.gov.pt/">página da Proteção Civil</a>.</p>
+        </section>
+        <section aria-labelledby="h-more">
+          <h2 id="h-more">Outros dados</h2>
+          <div id="moredata"></div>
+        </section>
+        <p class="muted">Em emergência, ligue 112.</p>
+      </div>
+      <div class="pane" role="tabpanel" id="p-tempo" aria-labelledby="t-tempo" hidden>
+        <section id="station" aria-label="Estação" hidden></section>
+        <section aria-labelledby="h-extremes">
+          <h2 id="h-extremes">Medido nas últimas 24 h</h2>
+          <div id="extremes"><p class="muted">A ler as observações…</p></div>
+        </section>
+        <section aria-labelledby="h-town" id="townbox">
+          <h2 id="h-town">Previsão por município</h2>
+          <div id="townview"></div>
+        </section>
+      </div>
+      <div class="pane" role="tabpanel" id="p-mar" aria-labelledby="t-mar" hidden>
+        <section aria-labelledby="h-sea">
+          <h2 id="h-sea">Ondas e marés por município</h2>
+          <div id="seaview"></div>
+        </section>
+        <section aria-labelledby="h-rivers">
+          <h2 id="h-rivers">Rios (modelo)</h2>
+          <div id="rivers"></div>
+        </section>
+      </div>
+      <div class="pane" role="tabpanel" id="p-arquivo" aria-labelledby="t-arquivo" hidden>
+        <section aria-labelledby="h-reports">
+          <h2 id="h-reports">Relatórios</h2>
+          <ul class="links">
+            <li><a href="episodios.html#evento">Relatório de um evento</a><small>Um local e até 31 dias, para imprimir ou partilhar</small></li>
+            <li><a href="episodios.html#relatorio">Relatório mensal</a><small>Avisos, extremos e ocorrências do mês</small></li>
+          </ul>
+        </section>
+        <section aria-labelledby="h-series">
+          <h2 id="h-series">Estações e estatísticas</h2>
+          <ul class="links">
+            <li><a href="episodios.html#historico">Séries históricas</a><small>SNIRH e IPMA, algumas desde o século XIX</small></li>
+            <li><a href="episodios.html#estatisticas">Dia, mês e ano</a><small>Valores de todas as estações do IPMA</small></li>
+            <li><a href="episodios.html#estacoes">Estado das estações</a><small>Quais deixaram de enviar dados e valores excluídos</small></li>
+          </ul>
+        </section>
+        <section aria-labelledby="h-past">
+          <h2 id="h-past">Avisos anteriores</h2>
+          <ul class="links">
+            <li><a href="episodios.html">Episódios de aviso</a><small>Como cada aviso mudou e o que se mediu</small></li>
+            <li><a href="episodios.html#comparacao">Comparação</a><small>Avisos e previsão com as medições</small></li>
+          </ul>
+        </section>
+      </div>
     </div>
   </aside>
 

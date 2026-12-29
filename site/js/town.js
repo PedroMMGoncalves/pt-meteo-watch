@@ -57,14 +57,13 @@ export function periods(data, now) {
   return out;
 }
 
-/** Values of one hour in words, for the time cursor and the pointer. */
 /** Values for the hour that ends at t: total rain, highest gust, and the waves at its end. */
-export function readout(data, t) {
+export function readout(data, t, part = null) {
   const i = Math.round((t - data.times[0]) / HOUR);
   if (!(i >= 0 && i < data.times.length)) return "";
   const say = (name, v, unit, digits = 1) => (v === null || v === undefined ? "" : `${name} ${fmt(v, digits)} ${unit}`);
-  return `${dayClock(data.times[i] - HOUR)} às ${clock(data.times[i])}: ${[say("chuva", data.rain[i], "mm"), say("rajadas", data.gusts[i], "km/h", 0),
-    say("ondas", data.waves?.[i], "m")].filter(Boolean).join(", ")}`;
+  return `${dayClock(data.times[i] - HOUR)} às ${clock(data.times[i])}: ${[...(part === "sea" ? [] : [say("chuva", data.rain[i], "mm"), say("rajadas", data.gusts[i], "km/h", 0)]),
+    part === "weather" ? "" : say("ondas", data.waves?.[i], "m")].filter(Boolean).join(", ")}`;
 }
 
 const W = 400, LEFT = 30, RIGHT = 6, PLOT = 54, GAP = 38;
@@ -80,8 +79,9 @@ const PANELS = {
 };
 const niceTop = (v) => [2, 4, 6, 8, 10, 20, 30, 40, 60, 80, 100, 120, 160, 200, 300].find((s) => s >= v) ?? Math.ceil(v / 100) * 100;
 
-/** Drawing with the warnings of the areas on top and one panel for each variable. */
-export function townChart(data, warnings, areaLabel, now) {
+const PARTS = { weather: ["rain", "gusts"], sea: ["waves"] };
+/** Drawing with the warnings of the areas on top and one panel for each variable of the part. */
+export function townChart(data, warnings, areaLabel, now, part) {
   const w = windowOf(data.times, now), x = (t) => chartX(t, w);
   const lanes = warnings.filter((k) => k.end > w.from && k.start < w.to).sort((a, b) => a.start - b.start);
   let y = 0, out = "";
@@ -95,8 +95,8 @@ export function townChart(data, warnings, areaLabel, now) {
   }
   const top = y, nights = midnights(now).filter((n) => n < w.to);
   const said = [];
-  for (const [key, p] of Object.entries(PANELS)) {
-    const values = data[key];
+  for (const key of PARTS[part]) {
+    const p = PANELS[key], values = data[key];
     if (!values) continue;
     const best = peak(values, data.times, key === "rain" ? w.hours.slice(1) : w.hours);
     const y0 = y + GAP - 4, base = y0 + PLOT, max = niceTop(Math.max(p.floor, best?.v ?? 0)), yy = (v) => base - (v / max) * PLOT;
@@ -124,35 +124,34 @@ export function townChart(data, warnings, areaLabel, now) {
   return { text: said.join(". "), svg: `<svg viewBox="0 0 ${W} ${y + 20}" role="img" aria-label="Previsão para 72 h. ${esc(said.join(". "))}">${guides}${out}<line class="hair" x1="0" x2="0" y1="0" y2="${y}" visibility="hidden"/></svg>` };
 }
 
-/** Everything under the name of the municipality, without the values of the cursor.
- *  `known` is null when the warnings could not be read: that is not the same as none. */
-export function townHtml(town, data, known, areaName, now) {
-  const warnings = known ?? [], several = town.areas.length > 1;
-  const { svg } = townChart(data, warnings, (a) => (several ? `${areaName(a).replace(/^Madeira, /, "")}: ` : ""), now);
-  const next = data.level ? tides(data.times, data.level).filter((k) => k.t > now) : [];
+/** The forecast of the weather or of the sea for a municipality, without the values of the
+ *  cursor. `known` is null when the warnings could not be read: that is not the same as none. */
+export function townHtml(town, data, known, areaName, now, part) {
+  const sea = part === "sea";
+  if (sea && !town.sea) return "<p>Este município não tem costa.</p>";
+  if (sea && !data.waves) return '<p class="muted">Ondas e marés indisponíveis.</p>';
+  const warnings = (known ?? []).filter((k) => (k.type.toLowerCase() === "agitação marítima") === sea), several = town.areas.length > 1;
+  const { svg } = townChart(data, warnings, (a) => (several ? `${areaName(a).replace(/^Madeira, /, "")}: ` : ""), now, part);
+  const next = sea && data.level ? tides(data.times, data.level).filter((k) => k.t > now) : [];
   const list = (high) => next.filter((k) => k.high === high).slice(0, 4).map((k) => tideClock(k.t)).join(", ");
-  const { hours } = windowOf(data.times, now), best = data.waves && peak(data.waves, data.times, hours);
+  const { hours } = windowOf(data.times, now), best = sea && peak(data.waves, data.times, hours);
   const near = best && data.level && tides(data.times, data.level).filter((k) => k.high).sort((a, b) => Math.abs(a.t - best.t) - Math.abs(b.t - best.t))[0];
-  const total = hours.slice(1).reduce((a, i) => a + (data.rain[i] ?? 0), 0);
-  const cell = (v, digits) => `<td>${fmt(v, digits)}</td>`;
-  const active = warnings.filter((k) => k.end > now);
-  return `${!known ? '<p class="muted">Avisos indisponíveis.</p>' : active.length ? "" : `<p class="muted">Sem avisos do IPMA para ${esc(town.areas.map(areaName).join(" nem "))}.</p>`}${svg}
+  const cell = (v, digits) => `<td>${fmt(v, digits)}</td>`, head = (names) => names.map((n) => `<th scope="col">${n}</th>`).join("");
+  return `${known ? "" : '<p class="muted">Avisos indisponíveis.</p>'}${svg}
     <p class="readout"></p>
-    <p>Chuva total em 72 h: ${fmt(total, 0)} mm. Cada barra é a chuva de uma hora.</p>
+    ${sea ? "" : `<p>Chuva total em 72 h: ${fmt(rainOf(data, now), 0)} mm. Cada barra é a chuva de uma hora.</p>`}
     ${next.length ? `<p><strong>Marés</strong>, hora aproximada<br>Preia-mar (▲): ${list(true)}<br>Baixa-mar: ${list(false)}${near ? `<br>Preia-mar mais próxima das ondas mais altas: ${tideClock(near.t)}` : ""}</p>` : ""}
-    ${town.sea && !data.waves ? '<p class="muted">Ondas e marés indisponíveis.</p>' : ""}
-    <details><summary>Ver em tabela</summary><table><thead><tr><th scope="col">3 h desde</th><th scope="col">Chuva, mm</th><th scope="col">Rajada, km/h</th>${data.waves ? '<th scope="col">Ondas, m</th>' : ""}</tr></thead>
-      <tbody>${periods(data, now).map((r) => `<tr><th scope="row">${dayClock(r.t)}</th>${cell(r.rain, 1)}${cell(r.gusts, 0)}${data.waves ? cell(r.waves, 1) : ""}</tr>`).join("")}</tbody></table></details>
-    <p class="muted">Resultado de modelos (DWD ICON${data.waves ? "; ondas e nível do mar da Météo-France" : ""}) para ${town.sea ? "a zona da sede e o mar em frente" : "a zona da sede do concelho"}. Não é do IPMA nem um aviso, e os extremos locais podem ser maiores.${next.length ? " Marés não oficiais, não usar para navegação." : ""} <a href="https://open-meteo.com/" lang="en">Weather data by Open-Meteo.com</a></p>`;
+    <details><summary>Ver em tabela</summary><table><thead><tr><th scope="col">3 h desde</th>${head(sea ? ["Ondas, m"] : ["Chuva, mm", "Rajada, km/h"])}</tr></thead>
+      <tbody>${periods(data, now).map((r) => `<tr><th scope="row">${dayClock(r.t)}</th>${sea ? cell(r.waves, 1) : cell(r.rain, 1) + cell(r.gusts, 0)}</tr>`).join("")}</tbody></table></details>
+    <p class="muted">Resultado de um modelo (${sea ? "Météo-France, ondas e nível do mar" : "DWD ICON"}) para ${sea ? "o mar em frente" : "a zona da sede do concelho"}. Não é do IPMA nem um aviso, e os extremos locais podem ser maiores.${next.length ? " Marés não oficiais, não usar para navegação." : ""} <a href="https://open-meteo.com/" lang="en">Weather data by Open-Meteo.com</a></p>`;
+}
+const rainOf = (data, now) => windowOf(data.times, now).hours.slice(1).reduce((a, i) => a + (data.rain[i] ?? 0), 0);
+/** Total rain, highest gust and highest waves of the next 72 h. */
+export function highlights(data, now) {
+  const { hours } = windowOf(data.times, now);
+  return { rain: rainOf(data, now), gust: peak(data.gusts, data.times, hours), wave: data.waves && peak(data.waves, data.times, hours) };
 }
 
-/** Options of the list: districts and islands, with their municipalities by name. */
-export function townOptions(towns) {
-  const groups = Map.groupBy ? Map.groupBy(towns, (t) => t.group) : towns.reduce((g, t) => g.set(t.group, [...(g.get(t.group) ?? []), t]), new Map());
-  const islands = (list) => list[0].code > "31";
-  return [...groups].sort(([a, x], [b, y]) => islands(x) - islands(y) || a.localeCompare(b, "pt")).map(([name, list]) =>
-    `<optgroup label="${esc(name)}">${[...list].sort((a, b) => a.name.localeCompare(b.name, "pt")).map((t) => `<option value="${t.code}">${esc(t.name)}</option>`).join("")}</optgroup>`).join("");
-}
 export const warningsOf = (town, warnings) => warnings && warnings.filter((k) => town.areas.includes(k.area));
 
 // -------------------------------------------------------------------- loading

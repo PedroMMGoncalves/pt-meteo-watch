@@ -55,13 +55,16 @@ test("missing sea data leaves the weather, and missing weather is an error", () 
 
 test("the municipal view separates no warnings from unknown warnings", () => {
   const town = towns.find((t) => t.name === "Cascais"), d = tw.parseTown(weather, sea);
-  assert.match(tw.townHtml(town, d, [], areaName, T), /Sem avisos do IPMA para Lisboa/);
-  const unknown = tw.townHtml(town, d, null, areaName, T);
+  assert.match(tw.townHtml(town, d, [], areaName, T, "weather"), /^<svg/);
+  const unknown = tw.townHtml(town, d, null, areaName, T, "weather");
   assert.match(unknown, /Avisos indisponíveis/);
   assert.doesNotMatch(unknown, /Sem avisos/);
-  const html = tw.townHtml(town, d, [{ area: "LSB", type: "Vento", level: "orange", start: T - HOUR, end: T + 9 * HOUR }], areaName, T);
+  const html = tw.townHtml(town, d, [{ area: "LSB", type: "Vento", level: "orange", start: T - HOUR, end: T + 9 * HOUR }], areaName, T, "weather");
   assert.match(html, /máximo 88 km\/h/);
-  assert.match(html, /máximo 6,2 m/);
+  const atSea = tw.townHtml(town, d, [], areaName, T, "sea");
+  assert.match(atSea, /máximo 6,2 m/);
+  assert.doesNotMatch(atSea, /Rajadas|NaN|undefined/);
+  assert.match(tw.townHtml({ ...town, sea: undefined }, d, [], areaName, T, "sea"), /não tem costa/);
   assert.match(html, /Vento, laranja/);
   assert.doesNotMatch(html, /NaN|undefined/);
 });

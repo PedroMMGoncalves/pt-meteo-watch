@@ -40,8 +40,10 @@ export function byTown(list, towns) {
   return { towns: [...out.values()], unknown };
 }
 
+/** The service can answer with a copy many hours old. An address that changes every 5 min
+ *  avoids it, and still lets visitors share the recent answers. */
 export async function loadOccurrences() {
   const query = new URLSearchParams({ where: `CodNatureza IN (${CODES.map(([code]) => code).join()})`,
-    outFields: "CodNatureza,Natureza,Concelho,DataOcorrencia,DataDosDados", returnGeometry: "false", f: "json" });
+    outFields: "CodNatureza,Natureza,Concelho,DataOcorrencia,DataDosDados", returnGeometry: "false", f: "json", _ts: Math.floor(Date.now() / 300e3) });
   return parseOccurrences(await (await get(SERVICE + query, { cache: "no-cache" })).json());
 }

@@ -145,6 +145,9 @@ const LAYERS = {
   },
 };
 export const has = (key) => Object.hasOwn(LAYERS, key);
+/** What was read for a layer, or undefined. The side panel shows the same data in words. */
+export const read = (key) => LAYERS[key].ready();
+export const occurrencesIn = (towns) => { const codes = new Set(towns.map((t) => t.code)); return byTown(data.open.list, data.towns).towns.filter(({ town }) => codes.has(town.code)).flatMap(({ list }) => list); };
 
 const TITLES = { espanha: "Avisos de Espanha (AEMET)", ardida: "Área ardida, últimos 12 meses", caudal: "Caudal dos rios, modelo", poeiras: "Poeiras e PM10, modelo", ocorrencias: "Ocorrências em aberto" };
 export const INFO = {

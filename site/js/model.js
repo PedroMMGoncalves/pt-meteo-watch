@@ -184,15 +184,17 @@ export function plainClock(t, now) {
   return `${day} às ${l.time}`;
 }
 
-/** Answer for one area, now: the level to draw and one sentence per warning. */
-export function areaAnswer(warnings, area, now) {
-  const list = warnings.filter((w) => w.area === area && w.end > now)
+/** Answer for some areas at time t: the level to draw and one sentence per warning. The days
+ *  are said from `now`; `live` is false when the page shows another time. */
+export function areaAnswer(warnings, areas, t, now = t, live = true) {
+  const list = warnings.filter((w) => areas.includes(w.area) && w.end > t)
     .sort((a, b) => a.start - b.start || LEVELS[b.level] - LEVELS[a.level]);
-  const s = summary(list, now);
+  const s = summary(list, t), none = live ? "Sem avisos agora" : "Sem avisos nessa hora";
   const title = s.state === "on" ? `Aviso ${LEVEL_NAME[s.level]} em vigor`
-    : s.state === "future" ? `Sem avisos agora, ${LEVEL_NAME[s.level]} mais tarde` : "Sem avisos nos próximos 3 dias";
-  return { ...s, title, lines: list.map((w) => `${typeName(w.type)}, ${LEVEL_NAME[w.level]}: ${
-    w.start > now ? `de ${plainClock(w.start, now)} a` : "até"} ${plainClock(w.end, now)}`) };
+    : s.state === "future" ? `${none}, ${LEVEL_NAME[s.level]} mais tarde` : live ? "Sem avisos nos próximos 3 dias" : `${none} nem depois`;
+  const lines = list.map((w) => `${typeName(w.type)}, ${LEVEL_NAME[w.level]}: ${
+    w.start > t ? `de ${plainClock(w.start, now)} a` : "até"} ${plainClock(w.end, now)}`);
+  return { ...s, title, lines: [...new Set(lines)] };
 }
 
 /** Midnights (mainland time) shown on the axis. */
@@ -207,7 +209,7 @@ export function midnights(now) {
 // ------------------------------------------------------------------ shared link
 
 /** Text after "#" that reopens the page in the same state. */
-export function toLink({ main, product, dots, area, station, forecast, isobars, fronts, estimate, radar, extra, town, t }) {
+export function toLink({ main, product, dots, area, station, forecast, isobars, fronts, estimate, radar, extra, town, tab, t }) {
   const q = new URLSearchParams({ regiao: main, imagem: product, estacoes: dots });
   if (area) q.set("area", area);
   if (station) q.set("estacao", station);
@@ -218,13 +220,14 @@ export function toLink({ main, product, dots, area, station, forecast, isobars, 
   if (radar) q.set("radar", "1");
   if (extra) q.set("camada", extra);
   if (town) q.set("concelho", town);
+  if (tab) q.set("painel", tab);
   if (t !== null) q.set("hora", new Date(t).toISOString().slice(0, 16) + "Z");
   return q.toString();
 }
 
 /** Read a link. Unknown values are ignored. A time that is no longer on the axis
  *  gives t = null and expired = true. */
-export function fromLink(hash, products, now, layers = {}, extras = {}) {
+export function fromLink(hash, products, now, layers = {}, extras = {}, tabs = []) {
   const q = new URLSearchParams(hash.replace(/^#/, "")), out = {};
   const take = (key, name, valid) => { const v = q.get(name); if (v !== null && valid(v)) out[key] = v; };
   take("main", "regiao", (v) => ["n", "p", "c", "a", "m"].includes(v));
@@ -235,6 +238,7 @@ export function fromLink(hash, products, now, layers = {}, extras = {}) {
   take("forecast", "previsao", (v) => Object.hasOwn(layers, v));
   take("extra", "camada", (v) => Object.hasOwn(extras, v));
   take("town", "concelho", (v) => /^\d{4}$/.test(v));
+  take("tab", "painel", (v) => tabs.includes(v));
   if (q.get("isobaras") === "1") out.isobars = true;
   if (q.get("frentes") === "1") out.fronts = true;
   if (q.get("estimado") === "1") out.estimate = true;
