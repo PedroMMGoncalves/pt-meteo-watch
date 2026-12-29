@@ -263,9 +263,11 @@ function drawAreas() {
 /** What the colours on the map mean at the chosen time, with a step to the next warning. */
 function drawMapNow(warnings) {
   const t = cursor(), el = $("mapnow"), live = state.t === null;
-  const active = warnings ? new Set(warnings.filter((w) => m.stateAt(w, t) === "on").map((w) => w.area)).size : 0;
+  const on = [...m.byArea(warnings ?? []).values()].map((list) => m.summary(list, t)).filter((s) => s.state === "on");
+  const active = on.length, count = (level) => on.filter((s) => s.level === level).length;
+  const key = ["red", "orange", "yellow"].filter(count).map((l) => `<span class="key"><i class="dot ${l}"></i>Aviso ${m.LEVEL_NAME[l]}: ${count(l)} ${count(l) === 1 ? "área" : "áreas"}</span>`).join("");
   const next = warnings && m.nextStart(warnings, t);
-  const html = `<strong>${live ? "Agora" : m.fullClock(t)}</strong>${live ? "" : '<button type="button" data-goto="now">Voltar a agora</button>'}<span>${!warnings ? "avisos indisponíveis" : active ? `${active} ${active === 1 ? "área" : "áreas"} com aviso em vigor` : "nenhum aviso em vigor"}</span>`
+  const html = `<strong>${live ? "Agora" : m.fullClock(t)}</strong>${live ? "" : '<button type="button" data-goto="now">Voltar a agora</button>'}${key || `<span>${warnings ? "nenhum aviso em vigor" : state.warningsError ? "avisos indisponíveis" : "a ler os avisos…"}</span>`}`
     + (next ? `<button type="button" data-goto="${next}">${active || !live ? "Aviso seguinte" : "Próximo aviso"}: ${m.dayClock(next)}</button>` : "");
   if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }
 }
@@ -317,9 +319,9 @@ function drawHeadline() {
     const record = archived();
     const note = !isPast() ? "" : record ? `Avisos registados às ${m.clock(record.checked)}`
       : "Sem registo do arquivo para esta hora: os avisos são os atuais";
-    const h = m.headline(warnings, t);
+    const h = m.headline(warnings, t), later = [...m.byArea(warnings).values()].filter((list) => m.summary(list, t).state === "future").flat();
     $("title").textContent = h.title;
-    $("when").textContent = [`${state.t === null ? "Agora, " : ""}${m.fullClock(t)}`, h.later, note].filter(Boolean).join(". ");
+    $("when").textContent = [`${state.t === null ? "Agora, " : ""}${m.fullClock(t)}`, h.later && `${h.later.replace(" mais tarde", "")} a partir de ${m.plainClock(m.nextStart(later, t), now())}`, note].filter(Boolean).join(". ");
   }
   const worst = warnings && m.summary(warnings, t);
   $("status").className = !warnings ? "" : worst.state === "on" ? worst.level : "green";
