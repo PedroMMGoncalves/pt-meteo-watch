@@ -38,7 +38,7 @@ from pathlib import Path
 URL = "https://ocean.weather.gov/shtml/A_{}hrsfc.gif"
 HOURS = (24, 48, 72, 96)
 ANALYSIS_URL = "https://www.dwd.de/DWD/wetter/wv_spez/hobbymet/wetterkarten/bwk_bodendruck_na_ana.png"
-USER_AGENT = "pt-meteo-watch (+https://github.com/PedroMMGoncalves/pt-meteo-watch)"
+USER_AGENT = "weather-observations-archive/1.0"
 KEEP = dt.timedelta(hours=18)  # charts for older times are dropped
 SIZE = (1200, 764)
 # Mercator projection, fitted to the printed lines: columns of 90, 80, 70, 50 and 0 degrees

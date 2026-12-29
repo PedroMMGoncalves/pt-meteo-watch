@@ -40,7 +40,7 @@ from pathlib import Path
 
 DWD = "https://maps.dwd.de/geoserver/dwd/"
 LAYER = "Icon_reg025_fd_sl_PMSL"
-USER_AGENT = "pt-meteo-watch (+https://github.com/PedroMMGoncalves/pt-meteo-watch)"
+USER_AGENT = "weather-observations-archive/1.0"
 BOX, SCALE = (12, -78, 72, 38), 0.25  # south, west, north, east; the same as in forecast.js
 STEP, EVERY = dt.timedelta(hours=3), dt.timedelta(hours=6)  # between times and between runs
 # The map goes 3 h back, and its fronts can come from an analysis 12 h older.

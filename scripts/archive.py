@@ -42,7 +42,7 @@ URLS = {
     "observations": BASE + "observation/meteorology/stations/observations.json",
     "stations": BASE + "observation/meteorology/stations/stations.json",
 }
-USER_AGENT = "pt-meteo-watch (+https://github.com/PedroMMGoncalves/pt-meteo-watch)"
+USER_AGENT = "weather-observations-archive/1.0"
 # Shortest time between two runs of a dataset with "due". A little under 1 h and 6 h,
 # so that a run that starts slightly early is not skipped.
 INTERVAL = {"warnings": dt.timedelta(minutes=50), "stations": dt.timedelta(hours=5, minutes=30)}
