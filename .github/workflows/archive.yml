@@ -102,6 +102,19 @@ jobs:
         timeout-minutes: 1
         run: python3 scripts/compare.py
 
+      # Warnings of Spain near the border and burnt areas, for the page. Each script skips what is not due.
+      - name: Warnings of Spain
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 1
+        run: python3 scripts/spain.py
+
+      - name: Burnt areas
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python3 scripts/burnt.py
+
       # Also after a failure: the log of failed runs is part of the archive.
       - name: Commit data
         if: ${{ !cancelled() }}
