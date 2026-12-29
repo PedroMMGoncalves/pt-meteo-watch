@@ -1,7 +1,7 @@
 // Model forecast. DWD: maps of rain, values of mean wind, temperature and pressure.
 // Open-Meteo: values of gusts and waves.
 // The functions above "loading" are pure and tested in tests/.
-import { HOUR, SCALES } from "./model.js";
+import { HOUR, SCALES, WIND_CLASSES } from "./model.js";
 import { bounds, get, keep, mapBox } from "./satellite.js";
 
 const DWD = "https://maps.dwd.de/geoserver/dwd/";
@@ -18,12 +18,10 @@ const FILE_AGE = 18 * HOUR; // longest time after the start of its run
 export const LAYERS = {
   rain: { name: "Chuva em 3 h", unit: "mm", kind: "map", from: [0.1, 2, 5, 10, 15, 20, 25, 30, 40],
     colors: [null, "#A9CDEB", "#7FB4EE", "#5A97EE", "#3F78E4", "#3E58CF", "#5B45C8", "#8A4FE0", "#B74FE0", "#E05AE0"] },
-  wind: { name: "Vento médio", unit: "km/h", kind: "grid", source: "dwd", set: "wind", field: "speed", from: [10, 20, 35, 50, 65],
-    colors: ["#5E7078", "#BDEBDD", "#6FD3B5", "#22B08D", "#8A5CF0", "#E05AE0"] },
+  wind: { name: "Vento médio", unit: "km/h", kind: "grid", source: "dwd", set: "wind", field: "speed", ...WIND_CLASSES },
   // The colours of the stations, so that both can be compared on the map.
   temp: { name: "Temperatura a 2 m", short: "temperatura", unit: "°C", kind: "grid", source: "dwd", set: "temp", field: "temp", from: SCALES.temp.from, colors: SCALES.temp.colors },
-  gusts: { name: "Rajadas", unit: "km/h", kind: "grid", set: "gusts", field: "gusts", from: [20, 35, 50, 70, 90, 110],
-    colors: ["#5E7078", "#BDEBDD", "#6FD3B5", "#22B08D", "#6C8CF5", "#8A5CF0", "#E05AE0"] },
+  gusts: { name: "Rajadas", unit: "km/h", kind: "grid", set: "gusts", field: "gusts", ...WIND_CLASSES },
   waves: { name: "Altura das ondas", short: "ondas", unit: "m", kind: "grid", set: "waves", field: "height", from: [1, 2, 3, 4, 5, 7],
     colors: ["#2F5F78", "#4C8DB5", "#6FC3F0", "#B5E6F2", "#F4F1F7", "#B98CF0", "#E05AE0"] },
 };

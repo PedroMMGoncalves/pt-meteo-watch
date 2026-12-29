@@ -508,6 +508,8 @@ async function loadChanges() {
 // ------------------------------------------------------------------- stations
 
 const dotRadius = (slot, inset) => (slot.region === "n" ? 1.5 : slot.region === "p" ? Math.min(4.5, Math.max(2.5, slot.el.clientWidth / 350)) / unit() : inset ? 3.5 : small() ? 6 / unit() : 5) * unit();
+/** Point without a value: half the size and hollow, so that it is not taken for calm or dry weather. */
+const emptyRadius = (radius) => Math.max(1, radius * 0.5);
 /** Stations report with different delays: the hour that most of them show. */
 function commonHour(hours) {
   const count = new Map();
@@ -520,6 +522,7 @@ function drawDots() {
   if (field in sn.FIELDS) { drawSnirh(field, scale); return; }
   if (field === "gust" || field in rs.DAYS) { drawArchived(field, scale); return; }
   const past = isPast(), future = cursor() > now() + 60e3, hours = [];
+  let empty = 0;
   // The 24 h file covers the part of the past that the file of the last 3 h does not.
   const at = (s) => m.recordAt(s, state.t) ?? m.recordAt({ history: state.series.get(s.id) ?? [] }, state.t);
   for (const slot of slots) {
@@ -534,9 +537,10 @@ function drawDots() {
       const value = future ? null : known; // nothing measured yet: a colour would read as a forecast
       if (r) hours.push(r.t);
       const radius = dotRadius(slot, inset) + (sel ? 3 : 0);
-      L.circleMarker([s.lat, s.lon], { radius: value === null && !sel ? radius - 1.5 : radius,
+      if (value === null && !future) empty++;
+      L.circleMarker([s.lat, s.lon], { radius: value === null && !sel ? emptyRadius(radius) : radius,
         color: sel ? "#fff" : value === null ? "#8FA3AB" : "#0B1216", weight: sel ? 2.5 : inset || wide(slot.region) ? 0.75 : 1.5, interactive: !(inset && small()),
-        fillColor: m.colorOf(scale, value) ?? "#0B1216", fillOpacity: value === null ? 0.4 : 1, opacity: future && !sel ? 0.5 : 1, bubblingMouseEvents: false })
+        fillColor: m.colorOf(scale, value) ?? "#0B1216", fillOpacity: 1, opacity: future && !sel ? 0.5 : 1, bubblingMouseEvents: false })
         .bindTooltip(`${esc(s.name)}: ${known === null ? "sem dados" : `${fmt(known)} ${scale.unit}, ${future ? "última observação, " : ""}${m.dayClock(r.t)}`}`)
         .on("click", () => openStation(s.id)).addTo(slot.dots);
     }
@@ -546,7 +550,7 @@ function drawDots() {
   const hour = commonHour(hours), focus = ["spain", "estimate"].find((id) => document.activeElement?.id === id);
   const estimated = drawEstimate(field, scale, future ? null : hour, (s) => (past ? at(s) : s));
   if (!scale) { setLegend("scale", ""); return; }
-  setLegend("scale", `${scale.name}, ${scale.unit}`, `${ramp(scale.colors.map((c, i) => [c, i ? fmt(scale.from[i - 1]) : `&lt;${fmt(scale.from[0])}`]))}<small>${future ? "Ainda não há medições para esta hora" : hour ? `Medido nas estações ${m.at(hour, now())}` : "Sem medições nessa hora"}</small>${estimated}${spainLegend(field)}${silentLegend()}`);
+  setLegend("scale", `${scale.name}, ${scale.unit}`, `${ramp(scale.colors.map((c, i) => [c, i ? fmt(scale.from[i - 1]) : `&lt;${fmt(scale.from[0])}`]))}<small>${future ? "Ainda não há medições para esta hora" : hour ? `Medido nas estações ${m.at(hour, now())}` : "Sem medições nessa hora"}</small>${empty ? '<small class="pt none">Sem valor (não é zero)</small>' : ""}${estimated}${spainLegend(field)}${silentLegend()}`);
   if (focus) $(focus)?.focus();
 }
 
@@ -601,7 +605,7 @@ function drawSilent(scale) {
   if (!scale || small() || slot.region === "n") return;
   for (const s of state.silent) {
     if (state.stations.has(s.id)) continue;
-    L.circleMarker([s.lat, s.lon], { radius: Math.max(2, dotRadius(slot, false) - 1.5), color: "#8FA3AB", weight: 1, dashArray: "2 2", fillOpacity: 0.2, fillColor: "#0B1216", bubblingMouseEvents: false })
+    L.circleMarker([s.lat, s.lon], { radius: emptyRadius(dotRadius(slot, false)), color: "#8FA3AB", weight: 1, dashArray: "2 2", fillOpacity: 0.2, fillColor: "#0B1216", bubblingMouseEvents: false })
       .bindTooltip(`${esc(s.name)}: ${st.since(s.last)}`).addTo(slot.dots);
   }
 }
@@ -648,10 +652,10 @@ function drawArchived(field, scale) {
     for (const p of points) {
       if (!extent.contains([p.lat, p.lon])) continue;
       const sel = p.id && p.id === state.station, look = future ? "none" : p.look, color = m.colorOf(scale, p.value), base = dotRadius(slot, inset);
-      const radius = (gust ? base + 2 * unit() : look === "ring" ? Math.max(base, 4 * unit()) : base) + (sel ? 3 : 0) - (look === "none" && !sel ? 1.5 : 0);
-      const dot = L.circleMarker([p.lat, p.lon], { radius, interactive: !(inset && small()), bubblingMouseEvents: false, opacity: future && !sel ? 0.5 : 1,
+      const radius = (gust ? base + 2 * unit() : look === "ring" ? Math.max(base, 4 * unit()) : base) + (sel ? 3 : 0);
+      const dot = L.circleMarker([p.lat, p.lon], { radius: look === "none" && !sel ? emptyRadius(radius) : radius, interactive: !(inset && small()), bubblingMouseEvents: false, opacity: future && !sel ? 0.5 : 1,
         color: sel ? "#fff" : { full: "#0B1216", ring: color, open: "#DCE8EC", none: "#8FA3AB" }[look], weight: sel ? 2.5 : look === "ring" ? 2.25 : look === "open" ? 1.75 : 0.75,
-        fillColor: look === "full" ? color : "#0B1216", fillOpacity: { full: 1, ring: 0.85, open: 0.6, none: 0.4 }[look] }).bindTooltip(p.text).addTo(slot.dots);
+        fillColor: look === "full" ? color : "#0B1216", fillOpacity: { full: 1, ring: 0.85, open: 0.6, none: 1 }[look] }).bindTooltip(p.text).addTo(slot.dots);
       if (p.id) dot.on("click", () => openStation(p.id));
     }
   }
@@ -678,7 +682,7 @@ const Square = L.CircleMarker.extend({ _updatePath() {
   this._renderer._setPath(this, this._empty() ? "M0 0" : `M${x - r} ${y - r}H${x + r}V${y + r}H${x - r}Z`);
 } });
 function drawSnirh(field, scale) {
-  const list = [...(state.snirh?.values() ?? [])], looks = new Map(list.map((s) => [s.id, sn.lookOf(s, field, now())]));
+  const list = [...(state.snirh?.values() ?? [])], looks = new Map(list.map((s) => [s.id, sn.lookOf(s, field, now())])), future = cursor() > now() + 60e3;
   const order = { none: 0, ring: 1, full: 2 };
   list.sort((a, b) => order[looks.get(a.id)] - order[looks.get(b.id)]); // the values on top
   const roomy = !small() && !wide(state.main);
@@ -687,19 +691,20 @@ function drawSnirh(field, scale) {
     slot.spain?.clearLayers();
     const inset = slot !== slots[0], all = roomy && !inset, extent = L.latLngBounds(sat.bounds(slot.region));
     for (const s of list) {
-      const look = looks.get(s.id), sel = s.id === state.station, color = m.colorOf(scale, s[sn.FIELDS[field]]);
+      const found = looks.get(s.id), look = future ? "none" : found, sel = s.id === state.station, color = m.colorOf(scale, s[sn.FIELDS[field]]);
       // Without room, the stations without a value would be in the way of the others
-      if (!extent.contains([s.lat, s.lon]) || (look === "none" && !sel && !all)) continue;
-      new Square([s.lat, s.lon], { radius: dotRadius(slot, inset) * (look === "none" ? 0.5 : 1) + (sel ? 3 : 0), interactive: !(inset && small()), bubblingMouseEvents: false, opacity: look === "none" && !sel ? 0.5 : 1,
-        color: sel ? "#fff" : { full: "#0B1216", ring: color, none: "#8FA3AB" }[look], weight: sel ? 2.5 : look === "ring" ? 2 : 0.75, fillColor: look === "full" ? color : "#0B1216", fillOpacity: { full: 1, ring: 0.85, none: 0.4 }[look] })
+      if (!extent.contains([s.lat, s.lon]) || (found === "none" && !sel && (!all || future))) continue;
+      new Square([s.lat, s.lon], { radius: dotRadius(slot, inset) * (look === "none" ? 0.5 : 1) + (sel ? 3 : 0), interactive: !(inset && small()), bubblingMouseEvents: false, opacity: found === "none" && !sel ? 0.5 : 1,
+        color: sel ? "#fff" : { full: "#0B1216", ring: color, none: "#8FA3AB" }[look], weight: sel ? 2.5 : look === "ring" ? 2 : 0.75, fillColor: look === "full" ? color : "#0B1216", fillOpacity: { full: 1, ring: 0.85, none: found === "none" ? 0.4 : 1 }[look] })
         .bindTooltip(sn.tip(s, field)).on("click", () => openStation(s.id)).addTo(slot.dots);
     }
   }
   const status = state.dotsError === field && !state.snirh ? "Dados em falta, nova tentativa em breve" : !state.snirh ? "A carregar…" : "";
   const fresh = list.filter((s) => looks.get(s.id) === "full"), old = list.filter((s) => looks.get(s.id) === "ring").length, [top] = sn.datesOf(fresh, field).sort((a, b) => b[1] - a[1]);
   setLegend("scale", `${scale.name}, ${scale.unit}`, ramp(scale.colors.map((c, i) => [c, i ? fmt(scale.from[i - 1]) : `&lt;${fmt(scale.from[0])}`])) + (status ? `<small>${status}</small>`
+    : future ? '<small>Ainda não há medições para esta hora. Os quadrados são as estações com valores recentes: toque para ver o último valor recebido.</small>'
     : `<small class="pt square">${fresh.length} estações com valor dos últimos 3 dias${top ? `, a maioria de ${sn.dayName(top[0])}` : ""}</small><small class="pt square ring7">${old} com valor mais antigo, até 30 dias</small>${!roomy ? "" : '<small class="pt square none">Sem valor recente, só histórico</small>'}
-      <small>Valores de um dia, recebidos uma vez por dia. <a href="https://snirh.apambiente.pt/">Fonte: SNIRH, APA</a></small>`));
+      <small>Só continente. Valores de um dia já passado: não mudam com a linha do tempo. <a href="https://snirh.apambiente.pt/">Fonte: SNIRH, APA</a></small>`));
 }
 
 /** A diamond, so that other stations are never taken for those of IPMA. */
@@ -716,7 +721,7 @@ function drawSpain(field, scale) {
   if (!state.spain || !spainFits(field)) return;
   for (const s of state.spainStations ?? []) {
     const r = es.valueAt(s, field, Math.min(cursor(), now()), (isPast() ? 2 : 4) * m.HOUR), value = future ? null : r?.[field] ?? null, radius = dotRadius(slot, false);
-    new Diamond([s.lat, s.lon], { radius: value === null ? radius - 1 : radius, color: value === null ? "#8FA3AB" : "#fff", weight: value === null ? 0.75 : 1, fillColor: m.colorOf(scale, value) ?? "#0B1216",
+    new Diamond([s.lat, s.lon], { radius: value === null ? emptyRadius(radius) : radius, color: value === null ? "#8FA3AB" : "#fff", weight: value === null ? 0.75 : 1, fillColor: m.colorOf(scale, value) ?? "#0B1216",
       fillOpacity: value === null ? 0.4 : 1, opacity: future ? 0.5 : 1, bubblingMouseEvents: false })
       .bindTooltip(`<strong>${esc(s.name)}, Espanha</strong><br>${r ? `${fmt(r[field])} ${scale.unit}${field === "wind" ? " (média de 10 min)" : ""}, ${future ? "última observação, " : ""}${m.dayClock(r.t)}` : "sem dados"}<br>Fonte: EUMETNET`).addTo(slot.spain);
   }

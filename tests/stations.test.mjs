@@ -9,7 +9,7 @@ const rs = await import("../site/js/rainsum.js");
 const tg = await import("../site/js/gauge.js");
 const es = await import("../site/js/spain.js");
 const sn = await import("../site/js/snirh.js");
-const { fromLink, HOUR, SCALES } = await import("../site/js/model.js");
+const { colorOf, fromLink, HOUR, SCALES } = await import("../site/js/model.js");
 const { LAYERS } = await import("../site/js/forecast.js");
 
 const T = Date.parse("2026-12-29T12:00:00Z"), at = (h) => new Date(T + h * HOUR).toISOString();
@@ -31,6 +31,12 @@ test("gusts are in km/h and a report without gust is not zero", () => {
 test("the new options are valid in a link and gusts have the colours of the forecast", () => {
   for (const k of ["gust", "rain7", "rain30", ...Object.keys(sn.FIELDS)]) assert.equal(fromLink(`#estacoes=${k}`, {}, T).dots, k);
   assert.deepEqual([SCALES.gust.from, SCALES.gust.colors], [LAYERS.gusts.from, LAYERS.gusts.colors]);
+});
+
+test("a colour is the same wind speed in every network and in the forecast", () => {
+  const winds = [SCALES.wind, SCALES.gust, SCALES.snirh_wind, LAYERS.wind, LAYERS.gusts];
+  for (const v of [0, 10, 34, 35, 64, 65, 89, 200]) assert.equal(new Set(winds.map((s) => colorOf(s, v))).size, 1);
+  assert.equal(SCALES.wind.colors.length, SCALES.wind.from.length + 1);
 });
 
 test("a rain total with missing hours is a lower limit, never dry weather", () => {

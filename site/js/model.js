@@ -338,6 +338,10 @@ export function parseStations(geojson) {
  *  present accepts older ones, because IPMA publishes with delay. */
 export const recordAt = (station, t) => station.history.findLast((r) => r.t <= t && t - r.t < 2 * HOUR) ?? null;
 
+/** One set of classes for every wind, mean, maximum or gust, measured or forecast: a colour is
+ *  always the same speed. */
+export const WIND_CLASSES = { from: [10, 20, 35, 50, 70, 90, 110], colors: ["#5E7078", "#8FB3AD", "#BDEBDD", "#6FD3B5", "#22B08D", "#6C8CF5", "#8A5CF0", "#E05AE0"] };
+
 /** Colour classes of the stations: fixed limits, so a colour always means the same.
  *  The yellow, orange and red of the warnings are left out on purpose. */
 export const SCALES = {
@@ -356,17 +360,14 @@ export const SCALES = {
   // Stations of SNIRH, their last day
   snirh_rain: { name: "SNIRH, chuva num dia", unit: "mm", from: [0.1, 10, 20, 40, 60, 100],
     colors: ["#5E7078", "#D6ECFF", "#9CCBFF", "#5FA3FA", "#3F6FE8", "#8A5CF0", "#E05AE0"] },
-  snirh_wind: { name: "SNIRH, vento máximo num dia", unit: "km/h", from: [20, 35, 50, 70, 90, 110],
-    colors: ["#5E7078", "#BDEBDD", "#6FD3B5", "#22B08D", "#6C8CF5", "#8A5CF0", "#E05AE0"] },
+  snirh_wind: { name: "SNIRH, vento máximo num dia", unit: "km/h", ...WIND_CLASSES },
   snirh_temp: { name: "SNIRH, temperatura média num dia", unit: "°C", from: [0, 5, 10, 15, 20, 25, 30, 35],
     colors: ["#3B5BDB", "#4C8DF0", "#6FC3F0", "#B5E6F2", "#F4F1F7", "#F0B8DC", "#E078C0", "#B83FA0", "#7D1F6B"] },
   // Low pressure dark and high pressure light, without the colours of the warnings
   press: { name: "Pressão ao nível do mar", unit: "hPa", from: [990, 1000, 1005, 1010, 1015, 1020, 1025, 1030],
     colors: ["#33276B", "#46459E", "#4A70C4", "#4F98D6", "#6DBBE0", "#97D5E4", "#BFE7EA", "#DEF3F0", "#FFFFFF"] },
-  gust: { name: "Rajada comunicada", unit: "km/h", from: [20, 35, 50, 70, 90, 110], // as the forecast of gusts
-    colors: ["#5E7078", "#BDEBDD", "#6FD3B5", "#22B08D", "#6C8CF5", "#8A5CF0", "#E05AE0"] },
-  wind: { name: "Vento médio", unit: "km/h", from: [10, 20, 35, 50, 65],
-    colors: ["#5E7078", "#BDEBDD", "#6FD3B5", "#22B08D", "#8A5CF0", "#E05AE0"] },
+  gust: { name: "Rajada comunicada", unit: "km/h", ...WIND_CLASSES },
+  wind: { name: "Vento médio", unit: "km/h", ...WIND_CLASSES },
 };
 export const colorOf = ({ from, colors }, v) => (v === null ? null : colors[from.filter((f) => v >= f).length]);
 
