@@ -3,3 +3,5 @@ fetched_at,dataset,status,source_last_modified,n_records,n_kept,changed,message
 2026-12-28T22:54:03Z,stations,ok,"Mon, 28 Dec 2026 22:35:03 GMT",4722,4722,1,
 2026-12-28T23:26:53Z,warnings,ok,"Mon, 28 Dec 2026 22:15:01 GMT",208,8,0,
 2026-12-28T23:26:54Z,stations,ok,"Mon, 28 Dec 2026 22:35:03 GMT",4722,0,0,
+2026-12-29T00:26:56Z,warnings,ok,"Mon, 28 Dec 2026 23:15:01 GMT",208,8,0,
+2026-12-29T00:26:56Z,stations,ok,"Mon, 28 Dec 2026 23:35:03 GMT",4726,203,1,closed 2026-12-27
