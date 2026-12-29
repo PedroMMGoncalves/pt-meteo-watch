@@ -19,3 +19,4 @@ fetched_at,dataset,status,source_last_modified,n_records,n_kept,changed,message
 2026-12-29T14:20:45Z,metar,ok,,730,730,1,
 2026-12-29T14:24:13Z,warnings,ok,"Tue, 29 Dec 2026 13:15:01 GMT",226,26,1,
 2026-12-29T14:24:18Z,metar,ok,,105,0,0,
+2026-12-29T14:30:53Z,metar,ok,,91,0,0,
