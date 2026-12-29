@@ -29,6 +29,7 @@ what was warned can be compared with what was measured.
 | `data/daily/YYYY.csv` | Daily summary per station | daily |
 | `data/series/` | Daily, monthly and annual series with marked gap filling, see [Time series](#time-series) | every 6 h |
 | `data/fronts.json` | Fronts of the current analysis and forecast charts, without history | when a chart is new |
+| `pressure.gz` in branch `model` | Sea level pressure of the newest ICON run, without history | when a run is new |
 | `data/runs/YYYY-MM.csv` | Log of every run, failures included | every run |
 
 **Reading the warnings.** A snapshot holds until the next one. An empty list
@@ -72,6 +73,14 @@ comes from `data/warnings`.
     a 0.25° grid or coarser (WCS), read in 3 h steps. Isobars, highs (A) and lows (B) are
     made in the browser from pressure values 1° apart, interpolated between model times.
     Small centres can be missing.
+  - Pressure comes first from one file (39 or 40 times, 165 kB), so that the animation does
+    not depend on the speed of DWD. `scripts/pressure.py` writes it in the archive runs, rounded
+    to 0.1 hPa, and its header says which run each time comes from. It is kept in the branch
+    `model`, whose single commit is replaced each time, because in `main` it would add about
+    240 MB of history each year. When it is missing, damaged or more than 18 h after the start
+    of its run, the page asks DWD.
+  - DWD's value service (WCS) answers with the oldest run that it keeps unless the request
+    names one, so every request names the run.
   - From Open-Meteo: gusts (ICON) and significant wave height (ECMWF WAM) at up to about
     300 points per region, 0.5° apart over the mainland and Madeira and wider elsewhere.
     Each point counts for its limit of 5000 per hour and address, so answers are kept in
@@ -221,6 +230,7 @@ python scripts/archive.py warnings
 python scripts/archive.py stations
 python scripts/series.py update  # derived series
 python scripts/series.py check   # error of the gap filling
+python scripts/pressure.py pressure.gz
 python -m unittest discover -s tests
 node --test tests/*.test.mjs
 python -m http.server -d site   # dashboard at http://localhost:8000
