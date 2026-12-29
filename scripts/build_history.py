@@ -21,6 +21,7 @@ Dependencies: Python >= 3.11 and, for the old Excel file of Lisbon, xlrd.
 from __future__ import annotations
 
 import argparse
+import collections
 import csv
 import datetime as dt
 import functools
@@ -49,7 +50,7 @@ SNIRH = "https://snirh.apambiente.pt"
 SITE = f"{SNIRH}/snirh/_dadosbase/site"
 IPMA = "https://api.ipma.pt/open-data/observation/climate/monthly-long-series"
 NETWORKS = {"c": "920123704", "a": "111307213", "m": "100406020"}
-SERIES = {"rain": "413026594", "tavg": "490270830", "tmax": "1852", "tmin": "1853", "temp_h": "100745177", "wind_h": "100750606",
+SERIES = {"rain": "413026594", "tavg": "490270830", "tmax": "1852", "tmin": "1853", "temp_h": "100745177", "wind_h": "100750606", "wmax_h": "100750612",
           "humidity": "439882260", "radiation": "490269378", "evaporation": "100733600"}
 WORKERS = 4              # requests at the same time: a public service
 # Position, from the description in each file. Ponta Delgada has the position of another station
@@ -65,32 +66,35 @@ LONG = {"11": ("Montalegre", 41.82, -7.78, 1005, ""), "107": ("Coimbra, Bencanta
         "575": ("Bragança", 41.80, -6.73, 690, "1200575"), "PT100": ("Portugal continental, média de cerca de 50 estações", None, None, None, "")}
 LISBON = ("tmintmaxdaily_1855-2018_Lisbon-Geofisico.xlsx", "precdaily_1863-2018_Lisbon-Geofisico_28072020.xls")
 
-# Records of mainland Portugal (Miranda do Douro and Penhas da Saúde, Amareleja), hourly m/s, daily mm
-TEMP, WIND, RAIN = (-16, 47.3), (0, 200 / 3.6), (0, 500)
+# Records of mainland Portugal (Miranda do Douro and Penhas da Saúde, Amareleja), daily mm. Wind in m/s:
+# mean of an hour, and maximum (176 km/h in Figueira da Foz, 13 October 2018)
+TEMP, WIND, GUST, RAIN = (-16, 47.3), (0, 30), (0, 50), (0, 500)
 SPIKE = 8                # °C in one hour, from both the hour before and the hour after
 PEAK = 14                # °C, maximum or minimum of a day, from both the day before and the day after
 STUCK = 12               # hours with the same value
 CALM = 72                # hours of wind zero: a blocked sensor
+CODE = (30, 4)           # m/s, a maximum with the same value this many times is an error code of the sensor
+FACTOR = (15, 5)         # m/s, a maximum above this and above so many times the mean of the hour (usually 1.5 to 2.2)
 HOURS = 18               # hours of a daily mean
 LAPSE = 0.0065           # °C per m
 FAR = 12                 # °C between the mean of a day and the neighbours
 FAR_EXTREME = 15         # °C, minimum or maximum
 CLIMATE = (4, 2, 90)     # times the quartile range (at least 2 °C) from the median of the month, with 90 days or more
 DRY = 60                 # mm in a month at the neighbours, with zero at the station
-ALONE = (100, 10)        # mm in a day, and the most at the neighbours around it
+ALONE = {"rain": (100, 10), "wind_max": (30, 10)}   # mm or m/s in a day, and the most at the neighbours around it
 NEAR_KM, LEAST, MOST = 30, 3, 8
 
-DAY = ("date", "rain", "temp", "tmin", "tmax", "wind", "humidity", "radiation", "evaporation")
-MEAN = DAY[2:]           # the rain is a sum
+DAY = ("date", "rain", "temp", "tmin", "tmax", "wind", "wind_max", "humidity", "radiation", "evaporation")
+MEAN = tuple(k for k in DAY[2:] if k != "wind_max")   # the rain is a sum
 COUNTS = ("year", "days_rain", "rain_10", "rain_20", "rain_50", "dry_run", "days_temp", "frost", "tropical", "hot")
 WET = 1                  # mm of a day with rain, for the longest dry spell
 WHOLE = 0.95             # share of the days of a year needed to count
 LIMITS = {"humidity": (5, 100), "evaporation": (0, 20)}   # %, mm in a day
 SAME = 10                # days with the same humidity
-MONTH = ("period", "rain", "days_rain", "temp", "tmin", "tmax", "days_temp", "wind", "days_wind",
+MONTH = ("period", "rain", "days_rain", "temp", "tmin", "tmax", "days_temp", "wind", "days_wind", "wind_max",
          "humidity", "radiation", "evaporation", "et0")
 STATION = ("id", "source", "code", "name", "area", "lat", "lon", "altitude", "status", "now", "from", "to", "days_rain", "days_temp", "days_wind",
-           "rain_year", "years", "rain_max", "rain_max_day", "tmax", "tmax_day", "tmin", "tmin_day", "excluded", "daily")
+           "rain_year", "years", "rain_max", "rain_max_day", "wind_max", "wind_max_day", "tmax", "tmax_day", "tmin", "tmin_day", "excluded", "daily")
 FLAG = ("id", "variable", "from", "to", "values", "test", "action")
 
 
@@ -130,25 +134,28 @@ def series_text(uid: str, series: str, today: dt.date) -> bytes:
     return out
 
 
-def fetch(raw: Path) -> None:
-    raw.mkdir(parents=True, exist_ok=True)
-    today = dt.date.today()
-    jobs = []
+def fetch_lists(folder: Path) -> None:
+    """The map and the list of the stations of each network, for stations()."""
+    folder.mkdir(parents=True, exist_ok=True)
     for net, code in NETWORKS.items():
         cookies = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
         home = f"{SNIRH}/index.php?idMain=2&idItem=1"
         ask(home, opener=cookies)
         ask(home, urllib.parse.urlencode({"f_redes_seleccao[]": code, "aplicar_filtro": 1}).encode(), cookies)
-        (raw / f"markers_{net}.xml").write_bytes(ask(f"{SITE}/xml/xml_listaestacoes.php", opener=cookies))
-        (raw / f"list_{net}.csv").write_bytes(ask(f"{SITE}/paraCSV/lista_csv.php?obj_janela=INFO_ESTACOES&s_cover={code}&tp_lista=&completa=1&formato=csv"))
-    for s in stations(raw):
-        jobs.append((s["uid"], s["hourly"]))
+        (folder / f"markers_{net}.xml").write_bytes(ask(f"{SITE}/xml/xml_listaestacoes.php", opener=cookies))
+        (folder / f"list_{net}.csv").write_bytes(ask(f"{SITE}/paraCSV/lista_csv.php?obj_janela=INFO_ESTACOES&s_cover={code}&tp_lista=&completa=1&formato=csv"))
+
+
+def fetch(raw: Path) -> None:
+    today = dt.date.today()
+    fetch_lists(raw)
+    jobs = [(s["uid"], s["hourly"]) for s in stations(raw)]
 
     def one(job):
         uid, hourly = job
         for name in SERIES:
             path = raw / f"{uid}_{name}.gz"
-            if path.exists() or (name in ("wind_h", "humidity", "radiation", "evaporation") and not hourly) or (name == "temp_h" and not hourly and not values(raw, uid, "tavg")):
+            if path.exists() or (name == "wmax_h" and not values(raw, uid, "wind_h")) or (name in ("wind_h", "humidity", "radiation", "evaporation") and not hourly) or (name == "temp_h" and not hourly and not values(raw, uid, "tavg")):
                 continue
             try:
                 path.write_bytes(gzip.compress(series_text(uid, name, today)))
@@ -179,7 +186,16 @@ def title(name: str) -> str:
 
 
 def stations(raw: Path) -> list[dict]:
-    """Stations of SNIRH: the numbers and positions of the map joined with the list, by code."""
+    """Stations of the first download, with the newer lists of scripts/snirh.py: new stations and
+    changes of name, position or status. None is lost when SNIRH removes it."""
+    out = {s["uid"]: s for s in listed_stations(raw)}
+    if (newer := raw / "updates/lists").exists():
+        out |= {s["uid"]: s for s in listed_stations(newer)}
+    return list(out.values())
+
+
+def listed_stations(raw: Path) -> list[dict]:
+    """The numbers and positions of the map joined with the list, by code."""
     out = []
     for net in NETWORKS:
         text = (raw / f"list_{net}.csv").read_bytes().decode("latin-1").splitlines()
@@ -248,13 +264,13 @@ def runs(keys: list[int]):
 
 def test_hours(series: dict[int, float], kind: str) -> dict[int, str]:
     """Hours to leave out: {hour: test}."""
-    lo, hi = TEMP if kind == "temp" else WIND
+    lo, hi = {"temp": TEMP, "wind": WIND, "wind_max": GUST}[kind]
     bad = {h: "range" for h, v in series.items() if not lo <= v <= hi}
     good = {h: series[h] for h in sorted(series) if h not in bad}
     run: list[int] = []
 
     def close():
-        if len(run) >= (CALM if kind == "wind" and good[run[0]] == 0 else STUCK):
+        if len(run) >= (CALM if kind != "temp" and good[run[0]] == 0 else STUCK):
             bad.update(dict.fromkeys(run, "stuck"))
 
     for h, v in good.items():
@@ -273,6 +289,25 @@ def test_hours(series: dict[int, float], kind: str) -> dict[int, str]:
     return bad
 
 
+def test_wind(mean: dict[int, float], most: dict[int, float]) -> tuple[dict[int, str], dict[int, str]]:
+    """Hours of the mean and of the maximum wind to leave out. A broken maximum says that the
+    mean of the same hour, from the same sensor, is wrong too, and the other way round."""
+    bad, worst = test_hours(mean, "wind"), test_hours(most, "wind_max")
+    times = collections.Counter(v for v in most.values() if v >= CODE[0])
+    worst.update({h: "code" for h, v in most.items() if times[v] >= CODE[1]})
+    broken = dict(worst)
+    for h, v in most.items():
+        if h in mean and h not in worst:
+            if h in bad:
+                worst[h] = bad[h]
+            elif v < mean[h] - 0.05:
+                worst[h] = "order"
+            elif v > FACTOR[0] and v > FACTOR[1] * mean[h]:
+                worst[h] = "factor"
+    bad.update({h: t for h, t in broken.items() if h in mean and h not in bad})
+    return bad, worst
+
+
 def by_day(series: dict[int, float], bad) -> dict[int, list[float]]:
     out: dict[int, list[float]] = {}
     for h, v in series.items():
@@ -282,7 +317,7 @@ def by_day(series: dict[int, float], bad) -> dict[int, list[float]]:
 
 
 def station_days(raw: Path, uid: str) -> tuple[dict[int, dict], list[tuple]]:
-    """Days of one station {ordinal: {rain, temp, tmin, tmax, wind}} and what was left out."""
+    """Days of one station {ordinal: {rain, temp, tmin, tmax, wind, wind_max}} and what was left out."""
     days: dict[int, dict] = {}
     flags = []
     for d, v in values(raw, uid, "rain").items():
@@ -301,9 +336,9 @@ def station_days(raw: Path, uid: str) -> tuple[dict[int, dict], list[tuple]]:
             flags.append(("temp", d, d, 1, "order", "excluded"))
         else:
             days.setdefault(d, {}).update({n: v for n, v in (("temp", mid), ("tmin", lo), ("tmax", hi)) if v is not None})
-    for name in ("temp", "wind"):
-        series = values(raw, uid, f"{name}_h")
-        bad = test_hours(series, name)
+    temp, wind, most = (values(raw, uid, k) for k in ("temp_h", "wind_h", "wmax_h"))
+    bad_wind, bad_most = test_wind(wind, most)
+    for name, series, bad in (("temp", temp, test_hours(temp, "temp")), ("wind", wind, bad_wind), ("wind_max", most, bad_most)):
         for test in sorted(set(bad.values())):
             flags += [(name, a // 24, b // 24, b - a + 1, test, "excluded") for a, b in runs(sorted(h for h, t in bad.items() if t == test))]
         for d in {h // 24 for h in bad}:  # the value read once a day came from the same sensor
@@ -312,7 +347,7 @@ def station_days(raw: Path, uid: str) -> tuple[dict[int, dict], list[tuple]]:
                     days[d].pop(k, None)
         for d, v in by_day(series, bad).items():
             row = days.setdefault(d, {})
-            row[name] = round(statistics.fmean(v), 1)
+            row[name] = max(v) if name == "wind_max" else round(statistics.fmean(v), 1)
             if name == "temp":
                 row.update(tmin=min(v), tmax=max(v))
     odd = dict.fromkeys(unusual(days), "climate") | dict.fromkeys(peaks(days), "peak")
@@ -455,11 +490,12 @@ def compare(days: dict[int, dict], near: list[tuple[dict[int, dict], float | Non
         if "rain" in row:
             day = dt.date.fromordinal(d)
             months.setdefault(day.year * 12 + day.month - 1, []).append(d)
-            if row["rain"] >= ALONE[0]:
-                around = [max((o[k]["rain"] for k in (d - 1, d, d + 1) if "rain" in o.get(k, ())), default=None) for o, _ in near]
+        for name, (much, little) in ALONE.items():
+            if row.get(name, 0) >= much:
+                around = [max((o[k][name] for k in (d - 1, d, d + 1) if name in o.get(k, ())), default=None) for o, _ in near]
                 around = [v for v in around if v is not None][:MOST]
-                if len(around) >= LEAST and max(around) < ALONE[1]:
-                    out.append(("rain", d, d, 1, "alone", "excluded"))
+                if len(around) >= LEAST and max(around) < little:
+                    out.append((name, d, d, 1, "alone", "excluded"))
     for list_ in months.values():
         if len(list_) >= 25 and not any(days[d]["rain"] for d in list_):
             sums = [sum(o[d]["rain"] for d in list_ if "rain" in o.get(d, ())) for o, _ in near if sum("rain" in o.get(d, ()) for d in list_) >= 25][:MOST]
@@ -472,7 +508,7 @@ def compare(days: dict[int, dict], near: list[tuple[dict[int, dict], float | Non
 
 def summary(days: dict[int, dict], lat: float | None = None) -> list[tuple]:
     """Months and years. Rain is the sum of the days with a value, with their number. A monthly
-    mean needs at most 10 missing days, and an annual mean its 12 months."""
+    mean or maximum of the wind needs at most 10 missing days, and an annual one its 12 months."""
     groups: dict[str, list[dict]] = {}
     for d, row in sorted(days.items()):
         groups.setdefault(dt.date.fromordinal(d).isoformat()[:7], []).append(row)
@@ -482,6 +518,7 @@ def summary(days: dict[int, dict], lat: float | None = None) -> list[tuple]:
         size = (dt.date(y + m // 12, m % 12 + 1, 1) - dt.date(y, m, 1)).days
         got = {k: [r[k] for r in rows if k in r] for k in DAY[1:]}
         mean = {k: statistics.fmean(got[k]) if len(got[k]) >= size - 10 else None for k in MEAN}
+        mean["wind_max"] = max(got["wind_max"]) if len(got["wind_max"]) >= size - 10 else None
         mean["et0"] = None
         if lat is not None:
             each = [hargreaves(r["tmin"], r["tmax"], extraterrestrial(lat, dt.date(y, m, 15).toordinal())) for r in rows if "tmin" in r and "tmax" in r]
@@ -493,6 +530,8 @@ def summary(days: dict[int, dict], lat: float | None = None) -> list[tuple]:
     for year, list_ in years.items():
         mean = {k: statistics.fmean(m[k] for *_, m in list_) if len(list_) == 12 and all(m.get(k) is not None for *_, m in list_) else None for k in (*MEAN, "et0")}
         mean["et0"] = mean["et0"] and 12 * mean["et0"]
+        most = [m["wind_max"] for *_, m in list_ if m["wind_max"] is not None]
+        mean["wind_max"] = max(most) if len(most) == 12 else None
         out.append(line(year, sum(r for r, *_ in list_), [sum(n[i] for _, n, _ in list_) for i in range(3)], mean))
     return out
 
@@ -502,7 +541,7 @@ def text(v, digits=1) -> str:
 
 
 def line(period, rain, n, mean) -> tuple:
-    return (period, text(rain) if n[0] else "", n[0], text(mean["temp"]), text(mean["tmin"]), text(mean["tmax"]), n[1], text(mean["wind"]), n[2],
+    return (period, text(rain) if n[0] else "", n[0], text(mean["temp"]), text(mean["tmin"]), text(mean["tmax"]), n[1], text(mean["wind"]), n[2], text(mean.get("wind_max")),
             *(text(mean.get(k)) for k in ("humidity", "radiation", "evaporation")), text(mean.get("et0"), 0))
 
 
@@ -513,7 +552,7 @@ def facts(days: dict[int, dict], periods: list[tuple]) -> dict:
     out = {"from": iso(min(days)), "to": iso(max(days)), "years": len(whole), "rain_year": text(statistics.fmean(whole), 0) if len(whole) >= 10 else ""}
     for k in ("rain", "temp", "wind"):
         out[f"days_{k}"] = sum(k in r or (k == "temp" and "tmin" in r) for r in days.values())
-    for name, key, pick in (("rain_max", "rain", max), ("tmax", "tmax", max), ("tmin", "tmin", min)):
+    for name, key, pick in (("rain_max", "rain", max), ("wind_max", "wind_max", max), ("tmax", "tmax", max), ("tmin", "tmin", min)):
         got = [(r[key], -d if pick is max else d) for d, r in days.items() if key in r]
         if got:
             v, d = pick(got)

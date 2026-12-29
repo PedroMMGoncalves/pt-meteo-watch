@@ -13,6 +13,7 @@ const VARIABLES = {
   temp: { mean: "Temperatura média", unit: "°C" },
   rain: { mean: "Precipitação", unit: "mm" },
   wind: { mean: "Vento médio", unit: "km/h" },
+  wind_max: { mean: "Vento máximo", unit: "km/h" },
 };
 
 const iso = (t) => new Date(t).toISOString().slice(0, 10);

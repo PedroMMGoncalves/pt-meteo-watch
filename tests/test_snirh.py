@@ -44,7 +44,32 @@ class Snirh(unittest.TestCase):
 
     def test_stops_when_most_requests_fail(self):
         with mock.patch.object(s, "ask", side_effect=OSError("403")), mock.patch("builtins.print"), self.assertRaises(RuntimeError):
-            s.download({"1": {"rain": "2026-12-20"}}, TODAY)
+            s.download([("1", "rain", TODAY)], TODAY)
+
+    def test_quiet_series_are_asked_once_in_30_days_and_new_stations_at_once(self):
+        state = {"1": {"rain": "2026-12-20", "tavg": "2020-05-01"}}
+        listed = [{"uid": "1", "hourly": False}, {"uid": "2", "hourly": True}]
+        got = [j for d in range(s.ROUND) for j in s.quiet(state, listed, {"1", "2"}, TODAY - dt.timedelta(d))]
+        self.assertEqual(len(got), len(set(got)))
+        self.assertEqual({j for j in got if j[0] == "1"}, {("1", "tavg", dt.date(2020, 3, 17)), ("1", "tmin", None), ("1", "tmax", None)})
+        self.assertEqual(sum(j[0] == "2" for j in got), len(b.SERIES))
+        new = s.quiet(state, listed, {"1"}, TODAY)
+        self.assertEqual(sum(j[0] == "2" for j in new), len(b.SERIES))
+
+    def test_lists_are_copied_only_when_a_station_changed(self):
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(s, "listed_stations", side_effect=lambda f: (f / "x").read_text().split()[1:]):
+            old, fresh = Path(t) / "old", Path(t) / "fresh"
+            fresh.mkdir()
+            (fresh / "x").write_text("10:00 a b")
+            s.new_lists(old, fresh)
+            (fresh / "x").write_text("11:00 a b")
+            s.new_lists(old, fresh)
+            self.assertEqual((old / "x").read_text(), "10:00 a b")
+            (fresh / "x").write_text("12:00 a b c")
+            s.new_lists(old, fresh)
+            self.assertEqual((old / "x").read_text(), "12:00 a b c")
+            with mock.patch.object(s, "fetch_lists"), self.assertRaises(ValueError):
+                s.read_lists(old, {"a", "b", "c", "d"})
 
 
 if __name__ == "__main__":

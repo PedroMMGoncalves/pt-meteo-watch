@@ -7,12 +7,12 @@ import { chart } from "./series.js";
 import { areaOptions, periodName, placeName, REGIONS } from "./stats.js";
 
 const SHORT = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
-const TEXT = new Set(["id", "source", "code", "name", "area", "status", "now", "from", "to", "date", "period", "rain_max_day", "tmax_day", "tmin_day", "variable", "method", "stations"]);
+const TEXT = new Set(["id", "source", "code", "name", "area", "status", "now", "from", "to", "date", "period", "rain_max_day", "tmax_day", "tmin_day", "wind_max_day", "variable", "method", "stations"]);
 /** Rows with numbers, null where blank, and wind in km/h. */
-export const parseRows = (text) => parseCsv(text).map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, TEXT.has(k) ? v : v === "" ? null : k === "wind" ? +v * 3.6 : +v])));
+export const parseRows = (text) => parseCsv(text).map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, TEXT.has(k) ? v : v === "" ? null : k.startsWith("wind") ? +v * 3.6 : +v])));
 
 export const link = (id, at = "", full = false) => `#historico=${id}${at ? `&em=${at}` : ""}${full && at.length < 7 ? "&completa=1" : ""}`;
-const VARIABLES = { rain: ["Chuva", "mm"], temp: ["Temperatura média", "°C"], wind: ["Vento médio", "km/h"], humidity: ["Humidade relativa", "%"], radiation: ["Radiação solar, média por dia", "MJ/m²"],
+const VARIABLES = { rain: ["Chuva", "mm"], temp: ["Temperatura média", "°C"], wind: ["Vento médio", "km/h"], wind_max: ["Vento máximo numa hora", "km/h"], humidity: ["Humidade relativa", "%"], radiation: ["Radiação solar, média por dia", "MJ/m²"],
   evaporation: ["Evaporação na tina, média por dia", "mm"], et0: ["Evapotranspiração, calculada", "mm"] };
 const daysOf = (p) => (p.length === 4 ? (Date.UTC(+p + 1, 0) - Date.UTC(+p, 0)) / 864e5 : p.length === 7 ? new Date(Date.UTC(+p.slice(0, 4), +p.slice(5), 0)).getUTCDate() : 1);
 const two = (n) => String(n).padStart(2, "0");
@@ -42,7 +42,7 @@ export function complete(periods, filled) {
   const own = new Map(periods.map((r) => [r.period, r])), out = [], years = new Map();
   for (const f of filled) {
     const r = { ...(own.get(f.period) ?? { period: f.period, days_rain: 0 }), guess: {} };
-    for (const k of ["rain", "temp", "tmin", "tmax"]) if (f[`${k}_estimated`] === 1) { r[k] = f[k]; r.guess[k] = 1; }
+    for (const k of ["rain", "temp", "tmin", "tmax", "humidity"]) if (f[`${k}_estimated`] === 1) { r[k] = f[k]; r.guess[k] = 1; }
     if (r.guess.rain) r.days_rain = daysOf(r.period);
     out.push(r);
     own.delete(f.period);
@@ -54,7 +54,7 @@ export function complete(periods, filled) {
   const had = new Map(periods.filter((r) => r.period.length === 4).map((r) => [r.period, r]));
   for (const [y, list] of years) {
     const r = { ...(had.get(y) ?? { period: y, days_rain: 0 }), guess: {} };
-    for (const k of ["rain", "temp", "tmin", "tmax"]) {
+    for (const k of ["rain", "temp", "tmin", "tmax", "humidity"]) {
       const v = list.map((m) => (k === "rain" && !m.guess.rain && m.days_rain < daysOf(m.period) ? null : m[k] ?? null)), n = list.filter((m) => m.guess[k]).length;
       if (!n || v.length < 12 || v.includes(null)) continue;
       const sum = v.reduce((a, b) => a + b, 0);
@@ -112,7 +112,7 @@ export function listHtml(all, area, features) {
 const FORMULA = { ratio: "razão normal", difference: "diferença média", weighted: "média ponderada pela correlação", regression: "regressão múltipla" };
 /** How the estimated months were made, with the error found by hiding known years. */
 export const methodHtml = (method) => `<p><strong>≈ são valores estimados, não medidos.</strong> Vêm de estações próximas, porque a desta faltou nesses meses. No gráfico têm só o contorno.</p>
-  <ul>${method.map((r) => `<li>${{ rain: "Chuva", temp: "Temperatura média", tmin: "Mínima", tmax: "Máxima" }[r.variable]}: ${FORMULA[r.method]}, erro típico de ${fmt(r.rmse)}\u00a0${r.variable === "rain" ? "mm" : "°C"} num mês</li>`).join("")}</ul>`;
+  <ul>${method.map((r) => `<li>${{ rain: "Chuva", temp: "Temperatura média", tmin: "Mínima", tmax: "Máxima", humidity: "Humidade" }[r.variable]}: ${FORMULA[r.method.replace("vapour ", "")]}${r.method.startsWith("vapour") ? " da pressão de vapor" : ""}, erro típico de ${fmt(r.rmse)}\u00a0${{ rain: "mm", humidity: "pontos percentuais" }[r.variable] ?? "°C"} num mês</li>`).join("")}</ul>`;
 
 /** Index of 12 months, one step for each month: above zero wetter than usual, below drier. */
 export function droughtHtml(rows) {
@@ -143,7 +143,7 @@ export function countsHtml(rows) {
 export function stationHtml(s, rows, at, years, { full = false, method = [], drought = [], counts = [] } = {}) {
   const list = steps(rows, at), month = at.length === 7, year = at.slice(0, 4), v = (n) => (n === null || n === undefined ? "–" : fmt(n));
   const charts = Object.entries(VARIABLES).map(([k, [name, unit]]) => [k, name, unit, slots(list, k)]).filter(([, , , l]) => l.some((x) => x.measured));
-  const has = (k) => list.some((x) => (x.row?.[k] ?? null) !== null), columns = [["rain", "Chuva, mm"], ["temp", "Média, °C"], ["tmin", "Mínima, °C"], ["tmax", "Máxima, °C"], ["wind", "Vento, km/h"], ["humidity", "Humidade, %"], ["radiation", "Radiação, MJ/m²"], ["evaporation", "Evaporação, mm/dia"], ["et0", "Evapotransp., mm"]].filter(([k]) => has(k));
+  const has = (k) => list.some((x) => (x.row?.[k] ?? null) !== null), columns = [["rain", "Chuva, mm"], ["temp", "Média, °C"], ["tmin", "Mínima, °C"], ["tmax", "Máxima, °C"], ["wind", "Vento médio, km/h"], ["wind_max", "Vento máximo, km/h"], ["humidity", "Humidade, %"], ["radiation", "Radiação, MJ/m²"], ["evaporation", "Evaporação, mm/dia"], ["et0", "Evapotransp., mm"]].filter(([k]) => has(k));
   const guess = (x, k) => (x.row?.guess?.[k] ? "≈ " : "");
   const open = (key) => (key.length === 4 || (key.length === 7 && s.daily)), i = years.indexOf(year);
   const near = month ? [-1, 1].map((n) => new Date(Date.UTC(+year, +at.slice(5) - 1 + n, 1)).toISOString().slice(0, 7)).map((k) => (years.includes(k.slice(0, 4)) ? k : null)) : at ? [years[i - 1], years[i + 1]] : [];
@@ -152,7 +152,7 @@ export function stationHtml(s, rows, at, years, { full = false, method = [], dro
   return `<p><a href="#historico">Todas as séries</a>${at ? ` › <a href="${link(s.id, "", full)}">${esc(s.name)}</a>` : ""}${month ? ` › <a href="${link(s.id, year)}">${year}</a>` : ""}</p>
     <p class="muted">${s.source === "IPMA" ? "Série longa do IPMA" : `Estação ${esc(s.code)} do SNIRH${s.status ? `, ${status[s.status] ?? esc(s.status)}` : ""}`}${s.area ? `, ${esc(areaName(s.area))}` : ""}${s.altitude !== null ? `, ${fmt(s.altitude, 0)} m de altitude` : ""}. Valores de ${s.from.slice(0, 4)} a ${s.to.slice(0, 4)}.</p>
     ${at ? "" : `<section><h3>Toda a série</h3><div class="cards">${s.rain_year === null ? "" : stat("Chuva por ano, média", `${fmt(s.rain_year, 0)}\u00a0mm`, `${s.years} anos completos`)}
-      ${s.rain_max === null ? "" : stat("Dia com mais chuva", `${fmt(s.rain_max)}\u00a0mm`, day(s.rain_max_day))}${s.tmax === null ? "" : stat("Mais alta", `${fmt(s.tmax)}\u00a0°C`, day(s.tmax_day))}${s.tmin === null ? "" : stat("Mais baixa", `${fmt(s.tmin)}\u00a0°C`, day(s.tmin_day))}
+      ${s.rain_max === null ? "" : stat("Dia com mais chuva", `${fmt(s.rain_max)}\u00a0mm`, day(s.rain_max_day))}${(s.wind_max ?? null) === null ? "" : stat("Vento mais forte", `${fmt(s.wind_max, 0)}\u00a0km/h`, day(s.wind_max_day))}${s.tmax === null ? "" : stat("Mais alta", `${fmt(s.tmax)}\u00a0°C`, day(s.tmax_day))}${s.tmin === null ? "" : stat("Mais baixa", `${fmt(s.tmin)}\u00a0°C`, day(s.tmin_day))}
       ${stat("Dias com chuva medida", fmt(s.days_rain, 0), s.days_temp ? `temperatura: ${fmt(s.days_temp, 0)}` : "sem temperatura")}</div></section>`}
     <section><h3>${at ? upper(periodName(at)) : "Ano a ano"}</h3>
       <div class="statbar"><label>Ano<select id="histyear" data-id="${s.id}"><option value="">Todos</option>${[...years].reverse().map((y) => `<option${y === year ? " selected" : ""}>${y}</option>`).join("")}</select></label>
@@ -162,7 +162,7 @@ export function stationHtml(s, rows, at, years, { full = false, method = [], dro
       ${charts.length ? `<div class="duo">${charts.map(([k, name, unit, l]) => `<div><h4>${name}, ${unit}</h4>${chart(l, k, name)}</div>`).join("")}</div>` : "<p>Sem valores suficientes para um gráfico neste período.</p>"}
       ${partial ? '<p class="muted">Barra às riscas e sinal ≥: faltam dias, choveu pelo menos esse valor. Com mais de um décimo dos dias em falta, a barra não aparece e o valor fica só na tabela.</p>' : ""}
       ${columns.length ? `<div class="scroll tall" tabindex="0" role="group" aria-label="Tabela dos valores"><table class="stats"><thead><tr><th>${month ? "Dia" : at ? "Mês" : "Ano"}</th>${columns.map(([, n]) => `<th class="n">${n}</th>`).join("")}</tr></thead>
-        <tbody>${(at ? list : [...list].reverse()).filter((x) => x.row).map((x) => `<tr><td>${open(x.key) ? `<a href="${link(s.id, x.key, full)}">${upper(x.key.length === 4 ? x.key : periodName(x.key))}</a>` : upper(periodName(x.key))}</td>${cells(x)}</tr>`).join("")}</tbody></table></div>` : ""}
+        <tbody>${(at ? list : [...list].reverse()).filter((x) => x.row).map((x) => `<tr><td>${open(x.key) ? `<a href="${link(s.id, x.key, full)}">${upper(x.key.length === 4 ? x.key : periodName(x.key))}</a>` : x.key.length === 10 ? day(x.key).slice(0, -5) : upper(periodName(x.key))}</td>${cells(x)}</tr>`).join("")}</tbody></table></div>` : ""}
       <p class="muted">${s.source === "IPMA" ? "Temperatura média: meio entre a mínima e a máxima. As séries longas juntam por vezes locais e instrumentos diferentes da mesma estação."
     : `${full && !month ? "" : "Só valores desta estação. "}A chuva de um dia é a das 24 h até às 09:00 desse dia. ${s.excluded ? `O controlo de qualidade desta página retirou ${fmt(s.excluded, 0)} valores impossíveis, repetidos ou muito diferentes das vizinhas.` : "O controlo de qualidade desta página não retirou valores."}`}${has("et0") ? " A evapotranspiração não é medida: é calculada com a temperatura mínima e máxima (fórmula de Hargreaves)." : ""}</p></section>
     ${at ? "" : droughtHtml(drought) + countsHtml(counts)}`;

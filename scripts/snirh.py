@@ -11,6 +11,7 @@ Usage:
 
 scripts/install_snirh.ps1 makes the clone and the daily task of Windows. The start of each
 download is the last value on GitHub, so days without the computer are recovered.
+New stations and sensors are found from the lists of SNIRH, which are kept in data/snirh/lists.
 
 Dependencies: Python >= 3.11 and git, no packages.
 """
@@ -22,6 +23,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import time
 import traceback
 import urllib.request
@@ -29,12 +31,13 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from archive import to_csv
-from build_history import LINE, WORKERS, ask, data_url, stations, values, SERIES
+from build_history import LINE, SERIES, WORKERS, ask, data_url, fetch_lists, listed_stations, series_text, stations, values
 
 ROOT = Path(__file__).resolve().parents[1]
 STATE = "https://raw.githubusercontent.com/PedroMMGoncalves/pt-meteo-watch/history/snirh.json"
 AGAIN = 45               # days read again, because values arrive late
-ACTIVE = 400             # days without values after which a series is not asked for
+ACTIVE = 400             # days without values after which a series is asked for only once in ROUND days
+ROUND = 30
 MOST_FAILED = 0.2        # share of the requests
 HEAD = ("uid", "series", "date", "values")
 
@@ -48,6 +51,39 @@ def due(state: dict, today: dt.date) -> list[tuple[str, str, dt.date]]:
             if name in SERIES and (today - end).days <= ACTIVE:
                 out.append((uid, name, end - dt.timedelta(AGAIN)))
     return out
+
+
+def quiet(state: dict, listed: list[dict], known: set[str], today: dt.date) -> list[tuple[str, str, dt.date | None]]:
+    """Series without recent values, or never seen: a part of them each day, so that a station that
+    comes back or gets a new sensor is found within ROUND days. Stations that are new in the list
+    are asked at once. No first day means the whole series."""
+    busy, out = {(u, n) for u, n, _ in due(state, today)}, []
+    for s in listed:
+        uid, new = s["uid"], s["uid"] not in known
+        for i, name in enumerate(SERIES):
+            if (uid, name) in busy or (not s["hourly"] and name not in ("rain", "tavg", "tmin", "tmax")):
+                continue
+            if new or (int(uid) + 7 * i) % ROUND == today.toordinal() % ROUND:
+                last = state.get(uid, {}).get(name)
+                out.append((uid, name, last and dt.date.fromisoformat(last) - dt.timedelta(AGAIN)))
+    return out
+
+
+def read_lists(folder: Path, known: set[str]) -> list[dict]:
+    """The stations of today. A list with a tenth less than before is an error of the server."""
+    fetch_lists(folder)
+    out = listed_stations(folder)
+    if len(out) < 0.9 * len(known):
+        raise ValueError(f"{len(out)} stations instead of {len(known)}")
+    return out
+
+
+def new_lists(folder: Path, fresh: Path) -> None:
+    """Copy the lists only when a station changed: the files have the time of the download."""
+    if not folder.exists() or listed_stations(fresh) != listed_stations(folder):
+        folder.mkdir(parents=True, exist_ok=True)
+        for p in fresh.iterdir():
+            (folder / p.name).write_bytes(p.read_bytes())
 
 
 def rows_of(uid: str, name: str, body: bytes, today: dt.date) -> dict[tuple, str]:
@@ -79,13 +115,13 @@ def merge(folder: Path, new: dict[tuple, str]) -> int:
     return changed
 
 
-def download(state: dict, today: dt.date) -> dict[tuple, str]:
-    jobs, end, failed = due(state, today), f"{today:%d/%m/%Y}", []
+def download(jobs: list[tuple], today: dt.date) -> dict[tuple, str]:
+    end, failed = f"{today:%d/%m/%Y}", []
 
     def one(job):
         uid, name, start = job
         try:
-            body = ask(data_url(uid, name, f"{start:%d/%m/%Y}", end), tries=3)
+            body = ask(data_url(uid, name, f"{start:%d/%m/%Y}", end), tries=3) if start else series_text(uid, name, today)
             if b"DATA," not in body:
                 raise ValueError("no table")
             return rows_of(uid, name, body, today)
@@ -116,11 +152,25 @@ def update() -> None:
     today = dt.date.today()
     with urllib.request.urlopen(STATE, timeout=60) as r:
         state = json.load(r)
-    new = download(state, today)
+    lists = ROOT / "data/snirh/lists"
+    known = {s["uid"] for s in listed_stations(lists)} if lists.exists() else set(state)
+    with tempfile.TemporaryDirectory() as t:
+        fresh, listed = Path(t), []
+        try:
+            listed = read_lists(fresh, known)
+        except (OSError, ValueError, StopIteration) as e:
+            print("lists not read:", e)
+        update_with(download(due(state, today) + quiet(state, listed, known, today), today), fresh if listed else None, lists)
+
+
+def update_with(new: dict[tuple, str], fresh: Path | None, lists: Path) -> None:
     for k in range(5):   # the hourly archive may push at the same moment
         git("fetch", "-q", "--depth", "1", "origin", "main")
         git("reset", "-q", "--hard", "origin/main")
-        if not merge(ROOT / "data/snirh", new):
+        if fresh:
+            new_lists(lists, fresh)
+        merge(ROOT / "data/snirh", new)
+        if not git("status", "--porcelain"):
             print("nothing new")
             return
         git("add", "data/snirh")

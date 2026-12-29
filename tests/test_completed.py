@@ -1,4 +1,4 @@
-"""Offline tests of scripts/build_completed.py (needs numpy, used only by hand)."""
+"""Offline tests of scripts/build_completed.py (needs numpy)."""
 import csv
 import sys
 import tempfile
@@ -45,6 +45,24 @@ class Completed(unittest.TestCase):
         self.assertGreater(c.snht(c.yearly(y, x[0], False)), c.BREAK)
         self.assertLess(c.snht(c.yearly(y, x[1], False)), c.BREAK)
         self.assertEqual(c.one((y, x, False))["near"], [1, 2])
+
+    def test_humidity_through_the_vapour_pressure(self):
+        self.assertAlmostEqual(float(c.saturation(np.array(20.0))), 2.338, places=3)
+        temp, x = self.series()
+        other = np.random.default_rng(4).normal(0, 5, temp.shape)
+        humidity = np.clip(70 + other, 5, 100)
+        vapour = humidity / 100 * c.saturation(temp)
+        gap = humidity.copy()
+        gap[20], temp_gap = np.nan, temp.copy()
+        temp_gap[20] = np.nan
+        near = np.array([vapour * k for k in (0.95, 1.0, 1.05)])
+        v, t = c.one((gap / 100 * c.saturation(temp_gap), near, False)), c.one((temp_gap, x, False))
+        f = c.through_vapour(gap, temp_gap, v, t)
+        self.assertTrue(f["best"].startswith("vapour "))
+        self.assertGreater(f["tested"][f["best"]][3], 0.7)
+        self.assertLess(np.abs(f["values"][20] - humidity[20]).max(), 6)
+        self.assertTrue(np.isnan(np.delete(f["values"], 20, 0)).all())
+        self.assertIsNone(c.through_vapour(gap, temp_gap, v, None)["best"])
 
     def test_drought_index(self):
         for a, x, p in ((1, 1, 0.632121), (2.5, 1.2, 0.208526), (3, 9, 0.993768)):

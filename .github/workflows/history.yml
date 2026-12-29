@@ -37,7 +37,8 @@ jobs:
       - name: Base
         run: |
           mkdir raw
-          gh release download snirh-base --pattern raw.tar --output - | tar -x -C raw
+          gh release download snirh-base --pattern "raw*.tar"
+          for f in raw*.tar; do tar -xf "$f" -C raw && rm "$f"; done
           ln -s "$PWD/data/snirh" raw/updates
 
       - name: Tests, days, months and years

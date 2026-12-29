@@ -404,23 +404,26 @@ powershell -ExecutionPolicy Bypass -File pt-meteo-watch\scripts\install_snirh.ps
 
 The task runs every day at 10:30, or when the computer is on again. Nothing is kept only on
 that computer: each download starts 45 days before the last value on GitHub, so missed days
-are recovered. After 7 days without new values, the workflow opens an issue. Stations that
-SNIRH adds later are not included. On other systems, run `python scripts/snirh.py update` in a
+are recovered. After 7 days without new values, the workflow opens an issue. New
+stations of SNIRH are added when they appear in its list; series without values for 400 days,
+or never seen, are asked for once in 30 days. On other systems, run `python scripts/snirh.py update` in a
 clone used only for this.
 
 | `data/snirh/YYYY-MM.csv` | |
 |---|---|
 | `uid`, `date` | Number of the station in SNIRH, and day |
-| `series` | `rain`, `tavg`, `tmin`, `tmax`, `temp_h`, `wind_h`, `humidity`, `radiation`, `evaporation`, as received and before the tests |
+| `series` | `rain`, `tavg`, `tmin`, `tmax`, `temp_h`, `wind_h`, `wmax_h` (maximum wind of the hour), `humidity`, `radiation`, `evaporation`, as received and before the tests |
 | `values` | One value, or 24 hours separated by spaces with `-` where empty |
 
 Tests of the daily series: temperature outside the records of mainland Portugal (-16 and
 47.3 °C) and other impossible values, minimum above maximum, one hour 8 °C away from
 both sides, a minimum or maximum 14 °C away from the day before and the day after, the same
-value for 12 h, wind of zero for 72 h, a minimum or maximum more than
+value for 12 h, wind of zero for 72 h, a mean wind above 30 m/s in an hour, a maximum wind above
+50 m/s, below the mean, above 5 times the mean (from 15 m/s), or with the same value of 30 m/s
+or more 4 times in the series, which is an error code and also removes the mean of that hour, a minimum or maximum more than
 4 quartile ranges from the median of the month, temperature 12 °C (mean) or 15 °C (extremes)
 from the median of 3 or more stations within 30 km, a month without rain when they had 60 mm,
-and 100 mm in a day when none had 10 mm. All of these values are left out. Small offsets and
+100 mm in a day when none had 10 mm, and a maximum wind of 30 m/s when none had 10 m/s. All of these values are left out. Small offsets and
 changes of instrument or place are not corrected.
 
 **Estimated months.** `python scripts/build_completed.py` fills gaps of temperature and monthly
@@ -438,8 +441,12 @@ A station i needs 10 years in common, a correlation of 0.8 and no break against 
 Alexandersson, 1986, limit 12). Blocks of three whole years are hidden and estimated from the
 other years; each station gets the formula with the smallest error, and is filled only if it
 explains 70 % or more of the variance around the usual value of the month. The error of each
-station is in `methods.csv`. Extremes always come from measured days. Humidity, radiation, wind
-and evaporation are not estimated.
+station is in `methods.csv`. Extremes always come from measured days. Radiation, wind and
+evaporation are not estimated: radiation reached 70 % in 3 of 82 stations.
+
+Humidity is estimated directly, or from the vapour pressure (FAO-56, equation 11) with the
+temperature. Each station gets the one with the smaller error, which for the second includes
+an estimated temperature.
 
 **Calculated values.** Reference evapotranspiration by the formula of Hargreaves (FAO-56,
 equation 52), and SPI by a gamma distribution with 30 years or more (WMO-No. 1090). They are

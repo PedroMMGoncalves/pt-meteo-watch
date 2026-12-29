@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Monthly series of the branch "history" with the gaps estimated from other stations. Run by hand.
+"""Monthly series of the branch "history" with the gaps estimated from other stations.
 
 Usage:
     python scripts/build_completed.py HISTORY          # reads months/, writes completed/
@@ -15,7 +15,8 @@ Formulas, always for the same month of the year (x: station with the gap, i: the
 - regression   multiple linear regression; for rain with square roots, adding the variance of
                the residuals when it is squared back
 The formula of a station is the one with the smallest error when blocks of three whole years
-are hidden. A station whose best formula does not reach the limits below stays with its gaps.
+are hidden. Humidity is estimated in two ways, as it is and from the vapour pressure with the
+temperature, also estimated; both errors are in humidity. A station whose best formula does not reach the limits below stays with its gaps.
 
 drought/ has the standardized precipitation index (SPI) of 1, 3, 6 and 12 months: the sum of
 the rain in a gamma distribution of the same months of all years, 30 or more (WMO-No. 1090),
@@ -38,8 +39,8 @@ import numpy as np
 from archive import to_csv
 
 FIRST, LAST = 1850, 2030
-VARIABLES = ("rain", "temp", "tmin", "tmax")
-KM = {"rain": 60, "temp": 120, "tmin": 120, "tmax": 120}
+VARIABLES = ("rain", "temp", "tmin", "tmax", "humidity")
+KM = {"rain": 60, "temp": 120, "tmin": 120, "tmax": 120, "humidity": 120, "vapour": 120}
 YEARS = 10               # years in common, for the same month
 R = 0.8                  # correlation, for the same month
 MOST = 5                 # stations used for one value
@@ -48,13 +49,13 @@ BREAK = 12               # limit of the test of homogeneity (SNHT), about 99 %
 BLOCK = 3                # years hidden together
 TESTED = 60              # hidden months needed to trust the error
 # Limits to accept a station: share of the variance explained around the usual value of the month
-SKILL = {"rain": 0.7, "temp": 0.7, "tmin": 0.7, "tmax": 0.7}
+SKILL = {"rain": 0.7, "temp": 0.7, "tmin": 0.7, "tmax": 0.7, "humidity": 0.7}
 SPI_YEARS = 30
 SCALES = (1, 3, 6, 12)
 DROUGHT = ("period", *(f"spi{n}" for n in SCALES), "estimated_12")
 METHODS = ("simple", "weighted", "regression")
 NAMES = {("rain", "simple"): "ratio", ("temp", "simple"): "difference"}
-SERIES = ("period", "rain", "rain_estimated", "temp", "temp_estimated", "tmin", "tmin_estimated", "tmax", "tmax_estimated")
+SERIES = ("period", "rain", "rain_estimated", "temp", "temp_estimated", "tmin", "tmin_estimated", "tmax", "tmax_estimated", "humidity", "humidity_estimated")
 REPORT = ("id", "variable", "method", "tested", "rmse", "bias", "skill", "spread", "accepted", "estimated", "stations")
 
 
@@ -75,7 +76,7 @@ def load(folder: Path) -> tuple[list[dict], dict[str, np.ndarray], np.ndarray]:
                     continue
                 y, m = int(r["period"][:4]), int(r["period"][5:])
                 for v in VARIABLES[1:]:
-                    if r[v]:
+                    if r.get(v):
                         out[v][i, y - FIRST, m - 1] = float(r[v])
                 if r["rain"]:
                     if int(r["days_rain"]) >= size(y, m):
@@ -201,7 +202,33 @@ def one(args) -> dict:
     for m in range(12):
         want = np.isnan(y[:, m])
         values[:, m] = predict(y[:, m], x[:, :, m], np.ones(len(y), bool), want, rain)[best]
-    return out | {"best": best, "values": values}
+    return out | {"best": best, "values": values, "hidden": hidden[best], "usual": usual}
+
+
+def saturation(temp):
+    """Vapour pressure of saturated air in kPa (FAO-56, equation 11)."""
+    return 0.6108 * np.exp(17.27 * temp / (temp + 237.3))
+
+
+def through_vapour(y: np.ndarray, temp: np.ndarray, vapour: dict, warm: dict | None) -> dict:
+    """Humidity from the estimated vapour pressure. The hidden values use the temperature hidden
+    in the same years, as in a gap without the thermometer: the error is the larger one."""
+    out = {"near": vapour["near"], "tested": {}, "best": None, "values": None}
+    if not vapour["best"] or not warm or not warm["best"]:
+        return out
+    usual = np.full(y.shape, np.nan)
+    for a in range(0, len(y), BLOCK):
+        rest = np.delete(y, slice(a, a + BLOCK), 0)
+        n = (~np.isnan(rest)).sum(0)
+        usual[a:a + BLOCK] = np.where(n >= YEARS, np.nansum(rest, 0) / np.maximum(n, 1), np.nan)
+    got = np.minimum(100 * vapour["hidden"] / saturation(warm["hidden"]), 100)
+    same = ~np.isnan(y) & ~np.isnan(got) & ~np.isnan(usual)
+    if same.sum() < TESTED:
+        return out
+    best = f"vapour {vapour['best']}"
+    t = np.where(np.isnan(temp), warm["values"], temp)
+    return out | {"best": best, "tested": {best: (int(same.sum()), *scores(y[same], got[same], usual[same]))},
+                  "values": np.where(np.isnan(y), np.minimum(100 * vapour["values"] / saturation(t), 100), np.nan)}
 
 
 def gamma_cdf(a: float, x: float) -> float:
@@ -264,7 +291,8 @@ def nearest(stations: list[dict], i: int, limit: float) -> list[int]:
 def run(folder: Path, only_check: bool) -> list[dict]:
     stations, data, least = load(folder)
     jobs, args = [], []
-    for v in VARIABLES:
+    data["vapour"] = data["humidity"] / 100 * saturation(data["temp"])
+    for v in (*VARIABLES, "vapour"):
         years = (~np.isnan(data[v])).any(2)
         for i in range(len(stations)):
             if years[i].sum() < YEARS:
@@ -275,6 +303,14 @@ def run(folder: Path, only_check: bool) -> list[dict]:
                 args.append((data[v][i], data[v][near], v == "rain"))
     with ProcessPoolExecutor(6) as pool:
         found = list(pool.map(one, args, chunksize=4))
+    by = {(v, i): (near, f) for (v, i, near), f in zip(jobs, found)}
+    for i in [i for v, i in by if v == "vapour"]:
+        near, f = by.pop(("vapour", i))
+        new = through_vapour(data["humidity"][i], data["temp"][i], f, by.get(("temp", i), (None, None))[1])
+        old = by.get(("humidity", i), (None, {"best": None}))[1]
+        if new["best"] and (not old["best"] or new["tested"][new["best"]][1] < old["tested"][old["best"]][1]):
+            by["humidity", i] = near, new
+    jobs, found = [(v, i, near) for (v, i), (near, _) in by.items()], [f for _, f in by.values()]
     if only_check:
         return [{"variable": v, "id": stations[i]["id"], **f} for (v, i, _), f in zip(jobs, found)]
     report, filled = [], {}
@@ -293,7 +329,7 @@ def run(folder: Path, only_check: bool) -> list[dict]:
         use = inside & (flat > first) & (flat < last) & ~np.isnan(values)
         if accepted:
             filled.setdefault(i, {})[v] = np.where(use, np.maximum(values, least[i]) if v == "rain" else values, np.nan)
-        name = NAMES.get((v if v == "rain" else "temp", f["best"]), f["best"])
+        name = f["best"].replace("simple", NAMES["rain" if v == "rain" else "temp", "simple"])
         report.append((stations[i]["id"], v, name, n, f"{rmse:.2f}", f"{bias:.2f}", f"{skill:.2f}", f"{spread:.2f}", int(accepted), int(use.sum()) if accepted else 0, " ".join(stations[near[k]]["id"] for k in f["near"])))
     (folder / "completed").mkdir(exist_ok=True)
     for i, new in filled.items():
@@ -335,7 +371,7 @@ def main(argv=None) -> int:
             tested = [f for f in mine if f["tested"]]
             print(f"{v}: {len(mine)} stations with neighbours, {len(tested)} tested")
             for m in METHODS if tested else ():
-                s = np.array([f["tested"][m] for f in tested])
+                s = np.array([f["tested"][m] for f in tested if m in f["tested"]])
                 q = np.percentile(s[:, 1:], (25, 50, 75), axis=0)
                 print(f"  {m:11} rmse {q[1, 0]:.2f} ({q[0, 0]:.2f} to {q[2, 0]:.2f})  bias {q[1, 1]:+.2f}  skill {q[1, 2]:.2f} ({q[0, 2]:.2f} to {q[2, 2]:.2f})  "
                       f"spread {q[1, 3]:.2f}  best at {sum(f['best'] == m for f in tested)}")

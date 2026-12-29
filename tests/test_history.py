@@ -25,6 +25,16 @@ class Hours(unittest.TestCase):
         self.assertEqual(len(b.test_hours(dict.fromkeys(range(72), 0.0), "wind")), 72)
         self.assertEqual(len(b.test_hours(dict.fromkeys(range(12), 3.1), "wind")), 12)
 
+    def test_broken_maximum_wind_also_removes_the_mean(self):
+        mean = {h: 2 + h % 3 for h in range(40)}
+        most = {h: v * 2 + 0.1 * (h % 4) for h, v in mean.items()}
+        self.assertEqual(b.test_wind(mean, most), ({}, {}))
+        most |= {3: 40.4, 9: 40.4, 15: 40.4, 21: 40.4, 27: 28.0, 30: 1.0}
+        bad, worst = b.test_wind(mean, most)
+        self.assertEqual(bad, dict.fromkeys((3, 9, 15, 21), "code"))
+        self.assertEqual(worst, bad | {27: "factor", 30: "order"})
+        self.assertEqual(b.test_wind({1: 12.0}, {1: 41.0}), ({}, {}))
+
     def test_a_gap_ends_a_run(self):
         self.assertEqual(b.test_hours({h: 3.1 for h in range(20) if h != 10}, "wind"), {})
 
@@ -64,6 +74,11 @@ class Compare(unittest.TestCase):
         dry, wet = ({D + i: {"rain": v} for i in range(31)} for v in (0.0, 3.0))
         self.assertEqual(b.compare(dry, [(wet, 0.0)] * 3, 0.0), [("rain", D, D + 30, 31, "dry", "excluded")])
         self.assertEqual(b.compare(dry, [(dry, 0.0)] * 3, 0.0), [])
+
+    def test_a_strong_wind_alone(self):
+        near = [({D: {"wind_max": 8.0}}, 0.0)] * 3
+        self.assertEqual(b.compare({D: {"wind_max": 35.0}}, near, 0.0)[0][:1], ("wind_max",))
+        self.assertEqual(b.compare({D: {"wind_max": 35.0}}, [*near, ({D + 1: {"wind_max": 15.0}}, 0.0)], 0.0), [])
 
     def test_a_great_rain_alone(self):
         near = [({D + i: {"rain": 1.0} for i in (-1, 0, 1)}, 0.0)] * 3
