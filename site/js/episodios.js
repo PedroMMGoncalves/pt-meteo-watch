@@ -299,7 +299,7 @@ async function stationsView() {
 
 async function history(_, { id, at, area, full }) {
   const old = (path, parse) => read(path, parse, HISTORY), [list, made, features] = await Promise.all([old("stations.csv", hs.parseRows), old("index.json", JSON.parse), local$("data/areas.json")]);
-  const source = `<p class="caption">Fontes: <a href="https://snirh.apambiente.pt/">SNIRH, Agência Portuguesa do Ambiente</a>, e <a href="https://api.ipma.pt/">IPMA</a>. ${made ? `Cópia de ${st.periodName(made.made)}, que não se atualiza sozinha: o SNIRH não responde ao GitHub. ` : ""}`;
+  const source = `<p class="caption">Fontes: <a href="https://snirh.apambiente.pt/">SNIRH, Agência Portuguesa do Ambiente</a>, e <a href="https://api.ipma.pt/">IPMA</a>. ${made ? `Valores do SNIRH até ${st.periodName(made.last ?? made.made)}, atualizados uma vez por dia. As séries longas do IPMA são ficheiros fechados. ` : ""}`;
   if (!list) return `${heading("Histórico")}<section><p>O histórico ainda não foi publicado.</p></section>`;
   const s = list.find((r) => r.id === id);
   if (!s) return `${heading("Histórico das estações")}<p class="muted">Séries antigas de chuva, temperatura e vento. São medições de cada estação, sem modelos.</p>${id ? "<p>Essa série não existe. Escolha outra.</p>" : ""}

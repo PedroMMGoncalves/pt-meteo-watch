@@ -1,0 +1,91 @@
+name: History
+
+# Makes the branch "history" again when new values of SNIRH arrive from scripts/snirh.py.
+# SNIRH answers 403 to GitHub, so the download is the only part made elsewhere.
+on:
+  push:
+    branches: [main]
+    paths: ["data/snirh/**"]
+  schedule:
+    - cron: "41 6 * * *" # only the check of late values
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: history-${{ github.event_name == 'schedule' && 'check' || 'build' }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: ${{ github.event_name != 'schedule' }}
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      OPENBLAS_NUM_THREADS: 1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - run: pip install -q --user numpy==2.4.2 xlrd==2.0.2
+
+      # The download of 29 December 2026, with all years
+      - name: Base
+        run: |
+          mkdir raw
+          gh release download snirh-base --pattern raw.tar --output - | tar -x -C raw
+          ln -s "$PWD/data/snirh" raw/updates
+
+      - name: Tests, days, months and years
+        run: python3 scripts/build_history.py build raw out
+
+      - name: Estimated months and drought index
+        run: python3 scripts/build_completed.py out
+
+      - name: Last value of each series
+        run: python3 scripts/snirh.py state raw out/snirh.json
+
+      - name: Commit
+        run: |
+          git clone -q --depth 1 --branch history --no-checkout "https://x-access-token:$GH_TOKEN@github.com/$GH_REPO.git" old
+          git -C old show HEAD:README.md > out/README.md
+          before=$(git -C old show HEAD:stations.csv | wc -l)
+          after=$(wc -l < out/stations.csv)
+          [ "$after" -ge "$before" ] || { echo "Fewer stations than before: $after, $before"; exit 1; }
+          mv old/.git out/.git
+          cd out
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet && exit 0
+          git commit -q -m "Update the historical series with SNIRH values received by $(date -u +%Y-%m-%d)"
+          git push -q origin HEAD:history
+
+  # An issue, which GitHub sends by e-mail to the owner, when nothing arrived for a week
+  late:
+    if: ${{ github.event_name == 'schedule' }}
+    permissions:
+      contents: read
+      issues: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Check the last values
+        run: |
+          last=$(gh api "repos/$GH_REPO/commits?path=data/snirh&per_page=1" --jq '.[0].commit.committer.date')
+          days=$(( ($(date +%s) - $(date -d "$last" +%s)) / 86400 ))
+          title="SNIRH values are not arriving"
+          open=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          echo "Last values: $last, $days days ago"
+          if [ "$days" -ge 7 ] && [ -z "$open" ]; then
+            gh issue create --title "$title" --assignee "${GH_REPO%%/*}" --body "The last values arrived $days days ago ($last). The computer with the daily task may be off or was formatted. To install it again: README, section Daily download of SNIRH. Missing days are recovered."
+          elif [ "$days" -lt 7 ] && [ -n "$open" ]; then
+            gh issue close "$open" --comment "Values are arriving again."
+          fi

@@ -388,8 +388,32 @@ so that the archive runs do not have to read them:
   W/m2 but is a sum of 24 hourly means (Wh/m2); it is converted to MJ/m2.
 - **IPMA**: 17 long monthly series, the mean of the mainland, and the days of Lisbon.
 
-`python scripts/build_history.py` makes them by hand: SNIRH answers 403 to GitHub Actions
-(tested on 29 December 2026), so this is a copy with a date and is not updated by itself.
+The workflow `history.yml` makes all of them again, once a day, from the download of 29
+December 2026 (release [`snirh-base`](https://github.com/PedroMMGoncalves/pt-meteo-watch/releases/tag/snirh-base))
+and the newer values in `data/snirh`: tests, means, estimated months and drought index.
+
+**Daily download of SNIRH.** SNIRH answers 403 to GitHub Actions (tested on 29 December 2026),
+so a computer in Portugal downloads the new values and pushes them. It does nothing else. To
+install it, or to move it to another Windows computer, with Python 3.11, Git and an account
+that can push to this repository:
+
+```powershell
+git clone https://github.com/PedroMMGoncalves/pt-meteo-watch.git
+powershell -ExecutionPolicy Bypass -File pt-meteo-watch\scripts\install_snirh.ps1
+```
+
+The task runs every day at 10:30, or when the computer is on again. Nothing is kept only on
+that computer: each download starts 45 days before the last value on GitHub, so missed days
+are recovered. After 7 days without new values, the workflow opens an issue. Stations that
+SNIRH adds later are not included. On other systems, run `python scripts/snirh.py update` in a
+clone used only for this.
+
+| `data/snirh/YYYY-MM.csv` | |
+|---|---|
+| `uid`, `date` | Number of the station in SNIRH, and day |
+| `series` | `rain`, `tavg`, `tmin`, `tmax`, `temp_h`, `wind_h`, `humidity`, `radiation`, `evaporation`, as received and before the tests |
+| `values` | One value, or 24 hours separated by spaces with `-` where empty |
+
 Tests of the daily series: temperature outside the records of mainland Portugal (-16 and
 47.3 °C) and other impossible values, minimum above maximum, one hour 8 °C away from
 both sides, a minimum or maximum 14 °C away from the day before and the day after, the same
@@ -414,7 +438,8 @@ A station i needs 10 years in common, a correlation of 0.8 and no break against 
 Alexandersson, 1986, limit 12). Blocks of three whole years are hidden and estimated from the
 other years; each station gets the formula with the smallest error, and is filled only if it
 explains 70 % or more of the variance around the usual value of the month. The error of each
-station is in `methods.csv`. Extremes always come from measured days.
+station is in `methods.csv`. Extremes always come from measured days. Humidity, radiation, wind
+and evaporation are not estimated.
 
 **Calculated values.** Reference evapotranspiration by the formula of Hargreaves (FAO-56,
 equation 52), and SPI by a gamma distribution with 30 years or more (WMO-No. 1090). They are

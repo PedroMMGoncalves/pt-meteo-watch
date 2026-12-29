@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+"""New values of the SNIRH stations, once a day, from a computer in Portugal.
+
+SNIRH answers 403 to GitHub Actions. This script only downloads and sends the values, in
+data/snirh. The tests, means, estimated months and drought index are then made by
+.github/workflows/history.yml.
+
+Usage:
+    python scripts/snirh.py update    # download, commit and push: use a clone only for this
+    python scripts/snirh.py state RAW OUT    # last value of each series, for the next download
+
+scripts/install_snirh.ps1 makes the clone and the daily task of Windows. The start of each
+download is the last value on GitHub, so days without the computer are recovered.
+
+Dependencies: Python >= 3.11 and git, no packages.
+"""
+from __future__ import annotations
+
+import csv
+import datetime as dt
+import json
+import os
+import subprocess
+import sys
+import time
+import traceback
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from archive import to_csv
+from build_history import LINE, WORKERS, ask, data_url, stations, values, SERIES
+
+ROOT = Path(__file__).resolve().parents[1]
+STATE = "https://raw.githubusercontent.com/PedroMMGoncalves/pt-meteo-watch/history/snirh.json"
+AGAIN = 45               # days read again, because values arrive late
+ACTIVE = 400             # days without values after which a series is not asked for
+MOST_FAILED = 0.2        # share of the requests
+HEAD = ("uid", "series", "date", "values")
+
+
+def due(state: dict, today: dt.date) -> list[tuple[str, str, dt.date]]:
+    """Series to ask for, each with its first day."""
+    out = []
+    for uid, series in sorted(state.items()):
+        for name, last in sorted(series.items()):
+            end = min(dt.date.fromisoformat(last), today)
+            if name in SERIES and (today - end).days <= ACTIVE:
+                out.append((uid, name, end - dt.timedelta(AGAIN)))
+    return out
+
+
+def rows_of(uid: str, name: str, body: bytes, today: dt.date) -> dict[tuple, str]:
+    """{(uid, series, date): values}. An hourly day has 24 places separated by spaces, "-" where empty."""
+    out: dict[tuple, dict[int, str]] = {}
+    for d, m, y, h, v in LINE.findall(body):
+        day = f"{y.decode()}-{m.decode()}-{d.decode()}"
+        if day <= today.isoformat():
+            out.setdefault((uid, name, day), {})[int(h) if name.endswith("_h") else 0] = v.decode()
+    return {k: " ".join(v.get(h, "-") for h in range(24)) if name.endswith("_h") else v[0] for k, v in out.items()}
+
+
+def merge(folder: Path, new: dict[tuple, str]) -> int:
+    """Write the values in one file for each month. New values replace old ones, and nothing is deleted."""
+    months: dict[str, dict] = {}
+    for k, v in new.items():
+        months.setdefault(k[2][:7], {})[k] = v
+    changed = 0
+    for month, rows in months.items():
+        path, old = folder / f"{month}.csv", {}
+        if path.exists():
+            with path.open(encoding="utf-8", newline="") as f:
+                old = {(r["uid"], r["series"], r["date"]): r["values"] for r in csv.DictReader(f)}
+        body = to_csv(HEAD, [(*k, v) for k, v in sorted((old | rows).items())])
+        if not path.exists() or path.read_bytes() != body:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(body)
+            changed += 1
+    return changed
+
+
+def download(state: dict, today: dt.date) -> dict[tuple, str]:
+    jobs, end, failed = due(state, today), f"{today:%d/%m/%Y}", []
+
+    def one(job):
+        uid, name, start = job
+        try:
+            body = ask(data_url(uid, name, f"{start:%d/%m/%Y}", end), tries=3)
+            if b"DATA," not in body:
+                raise ValueError("no table")
+            return rows_of(uid, name, body, today)
+        except (OSError, ValueError) as e:
+            failed.append((uid, name, str(e)))
+            return {}
+
+    with ThreadPoolExecutor(WORKERS) as pool:
+        out = {k: v for rows in pool.map(one, jobs) for k, v in rows.items()}
+    print(f"{len(jobs)} series asked, {len(failed)} failed, {len(out)} days with values", *failed[:5], sep="\n")
+    if not jobs or len(failed) > MOST_FAILED * len(jobs):
+        raise RuntimeError("SNIRH did not answer to most requests" if jobs else "no active series")
+    return out
+
+
+def git(*args: str) -> str:
+    flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+    env = os.environ | {"GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}
+    r = subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True, encoding="utf-8", env=env, creationflags=flags, timeout=600)
+    if r.returncode:
+        raise RuntimeError(f"git {args[0]}: {r.stderr.strip()}")
+    return r.stdout.strip()
+
+
+def update() -> None:
+    if git("status", "--porcelain") or git("log", "--oneline", "origin/main..HEAD"):
+        raise RuntimeError("this clone has changes of its own: use one only for this script")
+    today = dt.date.today()
+    with urllib.request.urlopen(STATE, timeout=60) as r:
+        state = json.load(r)
+    new = download(state, today)
+    for k in range(5):   # the hourly archive may push at the same moment
+        git("fetch", "-q", "--depth", "1", "origin", "main")
+        git("reset", "-q", "--hard", "origin/main")
+        if not merge(ROOT / "data/snirh", new):
+            print("nothing new")
+            return
+        git("add", "data/snirh")
+        git("commit", "-q", "-m", f"Add SNIRH observations up to {max(x[2] for x in new)}")
+        try:
+            git("push", "-q", "origin", "HEAD:main")
+            print("sent")
+            return
+        except RuntimeError as e:
+            print(e)
+            time.sleep(10 * (k + 1))
+    git("reset", "-q", "--hard", "origin/main")
+    raise RuntimeError("could not send the values")
+
+
+def make_state(raw: Path, out: Path) -> None:
+    """Last day of every series, from the files that the history is made of."""
+    state: dict[str, dict] = {}
+    for s in stations(raw):
+        for name in SERIES:
+            if v := values(raw, s["uid"], name):
+                last = max(v)
+                state.setdefault(s["uid"], {})[name] = dt.date.fromordinal(last // 24 if name.endswith("_h") else last).isoformat()
+    out.write_text(json.dumps(state, indent=0, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
+    print(f"ok state: {len(state)} stations, last value {max(d for s in state.values() for d in s.values())}")
+
+
+def main() -> int:
+    if sys.argv[1:2] == ["state"]:
+        make_state(Path(sys.argv[2]), Path(sys.argv[3]))
+        return 0
+    if sys.argv[1:] != ["update"]:
+        print(__doc__)
+        return 2
+    if sys.stdout is None:   # started by the task, without a window
+        sys.stdout = sys.stderr = (ROOT.parent / "snirh.log").open("w", encoding="utf-8")
+    print(dt.datetime.now().isoformat(timespec="seconds"))
+    try:
+        update()
+        return 0
+    except Exception:
+        traceback.print_exc()
+        return 1
+    finally:
+        sys.stdout.flush()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

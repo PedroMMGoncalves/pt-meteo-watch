@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Historical series of SNIRH and IPMA, for the branch "history". Run by hand.
+"""Historical series of SNIRH and IPMA, for the branch "history".
 
-SNIRH refuses requests from outside Portugal, so GitHub Actions cannot do this. The result
-is therefore a copy with a date, not a series that is kept up to date.
+SNIRH answers 403 to GitHub Actions, so `fetch` was run once by hand and its files are in the
+release "snirh-base". New values come from scripts/snirh.py, in RAW/updates, and
+.github/workflows/history.yml runs `build`.
 
 Usage:
     python scripts/build_history.py fetch RAW        # download what is missing in the folder RAW
@@ -22,6 +23,7 @@ from __future__ import annotations
 import argparse
 import csv
 import datetime as dt
+import functools
 import gzip
 import html
 import http.cookiejar
@@ -208,14 +210,26 @@ LINE = re.compile(rb"(?m)^(\d\d)/(\d\d)/(\d{4}) (\d\d):\d\d,(-?[\d.]+)")
 def values(raw: Path, uid: str, series: str) -> dict:
     """{hour or date: value} of a downloaded file; hours count from the year 1."""
     path = raw / f"{uid}_{series}.gz"
-    if not path.exists():
-        return {}
     out, days, hourly = {}, {}, series.endswith("_h")
-    for d, m, y, h, v in LINE.findall(gzip.decompress(path.read_bytes())):
+    for d, m, y, h, v in LINE.findall(gzip.decompress(path.read_bytes())) if path.exists() else ():
         key = days.get((y, m, d))
         if key is None:
             key = days[(y, m, d)] = dt.date(int(y), int(m), int(d)).toordinal()
         out[key * 24 + int(h) if hourly else key] = float(v)
+    for date, got in updates(raw / "updates").get((uid, series), ()):
+        key = dt.date.fromisoformat(date).toordinal()
+        out.update({key * 24 + h: float(v) for h, v in enumerate(got.split()) if v != "-"} if hourly else {key: float(got)})
+    return out
+
+
+@functools.cache
+def updates(folder: Path) -> dict[tuple, list]:
+    """Values of scripts/snirh.py: {(uid, series): [(date, values)]}. They replace those of the base."""
+    out: dict[tuple, list] = {}
+    for path in sorted(folder.glob("*.csv")):
+        with path.open(encoding="utf-8", newline="") as f:
+            for r in csv.DictReader(f):
+                out.setdefault((r["uid"], r["series"]), []).append((r["date"], r["values"]))
     return out
 
 
@@ -646,7 +660,7 @@ def build(raw: Path, out: Path) -> None:
         r["area"] = area_of(r["lon"], r["lat"], shapes) if r["lat"] is not None else ""
     write(out / "stations.csv", STATION, [tuple("" if r.get(k) is None else r.get(k, "") for k in STATION) for r in listed])
     write(out / "quality.csv", FLAG, flags)
-    (out / "index.json").write_text(json.dumps({"made": dt.date.today().isoformat(), "stations": len(listed)}) + "\n", encoding="utf-8")
+    (out / "index.json").write_text(json.dumps({"made": dt.date.today().isoformat(), "last": max(r["to"] for r in listed if r["source"] == "SNIRH"), "stations": len(listed)}) + "\n", encoding="utf-8")
     print(f"ok history: {len(listed)} series, {sum(r['excluded'] for r in listed)} values left out")
 
 
