@@ -9,6 +9,7 @@ const DAY = 24 * HOUR;
 const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 export const PERIODS = { h24: "24 h", d7: "7 dias", d30: "30 dias", m12: "12 meses", years: "Anos" };
 const VARIABLES = {
+  humidity: { mean: "Humidade", unit: "%" }, radiation: { mean: "Radiação", unit: "MJ/m²" }, evaporation: { mean: "Evaporação", unit: "mm" }, et0: { mean: "Evapotranspiração", unit: "mm" },
   temp: { mean: "Temperatura média", unit: "°C" },
   rain: { mean: "Precipitação", unit: "mm" },
   wind: { mean: "Vento médio", unit: "km/h" },
@@ -135,7 +136,7 @@ export function chart(list, variable, label) {
   if (bars) {
     const w = Math.max(1, Math.min(20, slot - (n > 60 ? 1 : 3)));
     list.forEach((s, i) => {
-      if (s.measured?.v > 0) out += `<rect x="${(x(i) - w / 2).toFixed(1)}" width="${w.toFixed(1)}" y="${y(s.measured.v)}" height="${(BASE - y(s.measured.v)).toFixed(1)}" rx="1.5" ${s.measured.atLeast ? `fill="url(#atleast)" stroke="${BLUE}"` : `fill="${BLUE}"`}/>`;
+      if (s.measured?.v > 0) out += `<rect x="${(x(i) - w / 2).toFixed(1)}" width="${w.toFixed(1)}" y="${y(s.measured.v)}" height="${(BASE - y(s.measured.v)).toFixed(1)}" rx="1.5" ${s.measured.estimated ? `fill="${BACK}" stroke="${BLUE}"` : s.measured.atLeast ? `fill="url(#atleast)" stroke="${BLUE}"` : `fill="${BLUE}"`}/>`;
     });
     if (usual) out += `<path d="${usual}" fill="none" ${USUAL}/>`;
   } else {

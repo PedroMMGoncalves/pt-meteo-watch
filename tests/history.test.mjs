@@ -20,8 +20,8 @@ const MONTHS = `period,rain,days_rain,temp,tmin,tmax,days_temp,wind,days_wind
 const rows = h.parseRows(MONTHS), [ipma, leiria] = h.parseRows(LIST);
 
 test("addresses of the history", () => {
-  assert.deepEqual(route("#historico=snirh-1&em=1997-11"), { view: "history", id: "snirh-1", at: "1997-11", area: "c" });
-  assert.deepEqual(route("#historico&area=LRA"), { view: "history", id: null, at: "", area: "LRA" });
+  assert.deepEqual(route("#historico=snirh-1&em=1997-11"), { view: "history", id: "snirh-1", at: "1997-11", area: "c", full: false });
+  assert.deepEqual(route("#historico&area=LRA"), { view: "history", id: null, at: "", area: "LRA", full: false });
   assert.equal(route("#historico=<b>&em=1997-13").at, "");
 });
 
@@ -48,6 +48,26 @@ test("page of a station: only its values, names made safe, days only where they 
   assert.match(html, /retirou 12 valores/);
   assert.match(h.stationHtml(leiria, rows, "2001", ["2001"]), /em=2001-01/);
   assert.doesNotMatch(h.stationHtml({ ...ipma, daily: 0 }, rows, "2001", ["2001"]), /em=2001-01/);
+});
+
+test("estimated months are marked, never replace measured ones, and complete the year", () => {
+  const own = h.parseRows("period,rain,days_rain,temp\n" + Array.from({ length: 11 }, (_, i) => `2001-${String(i + 1).padStart(2, "0")},10,${new Date(Date.UTC(2001, i + 1, 0)).getUTCDate()},`).join("\n") + "\n2001,110,334,");
+  const filled = h.parseRows("period,rain,rain_estimated,temp,temp_estimated\n" + Array.from({ length: 12 }, (_, i) => `2001-${String(i + 1).padStart(2, "0")},${i === 11 ? "50,1" : "99,0"},,`).join("\n"));
+  const all = h.complete(own, filled), by = new Map(all.map((r) => [r.period, r]));
+  assert.equal(by.get("2001-01").rain, 10);
+  assert.equal(by.get("2001-12").rain, 50);
+  assert.equal(by.get("2001").rain, 160);
+  assert.equal(h.slots(h.steps(all, "2001"), "rain")[11].measured.estimated, true);
+  const method = [{ variable: "rain", method: "ratio", rmse: 20 }];
+  assert.match(h.stationHtml(leiria, all, "2001", ["2001"], { full: true, method }), /≈ 50.*/);
+  assert.doesNotMatch(h.stationHtml(leiria, own, "2001", ["2001"], { method }), /≈/);
+});
+
+test("drought index and yearly counts", () => {
+  const rows = h.parseRows("period,spi1,spi3,spi6,spi12,estimated_12\n" + Array.from({ length: 130 }, (_, i) => `${1990 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")},,,,${i === 50 ? -2.5 : 0.5},0`).join("\n"));
+  assert.match(h.droughtHtml(rows), /-2,5, foi em março de 1994.*Só com chuva medida/);
+  assert.equal(h.droughtHtml(rows.slice(0, 100)), "");
+  assert.match(h.countsHtml(h.parseRows("year,days_rain,rain_10,rain_20,rain_50,dry_run,days_temp,frost,tropical,hot\n2010,365,20,5,1,60,0,,,")), /50 mm ou mais/);
 });
 
 test("stations of a district or of a region", () => {

@@ -126,7 +126,7 @@ export function route(hash) {
   if (q.has("estacoes")) return { view: "stations" };
   if (q.has("historico")) {
     const id = q.get("historico"), at = q.get("em"), area = q.get("area");
-    return { view: "history", id: /^(snirh-\d+|ipma-\w+)$/.test(id) ? id : null, at: /^\d{4}(-(0[1-9]|1[0-2]))?$/.test(at ?? "") ? at : "", area: /^([A-Z]{3}|[cma])$/.test(area ?? "") ? area : "c" };
+    return { view: "history", id: /^(snirh-\d+|ipma-\w+)$/.test(id) ? id : null, at: /^\d{4}(-(0[1-9]|1[0-2]))?$/.test(at ?? "") ? at : "", area: /^([A-Z]{3}|[cma])$/.test(area ?? "") ? area : "c", full: q.get("completa") === "1" };
   }
   if (q.has("estatisticas")) {
     const period = q.get("estatisticas"), area = q.get("area");

@@ -116,6 +116,11 @@
 .stationmap.history circle{fill:#3E9FCF}
 .stationmap.history circle.IPMA,.keys2 .IPMA{fill:#fff;background:#fff}
 .stationmap.history a:hover circle{stroke:#fff;stroke-width:2}
+.spi{display:block;width:100%;min-width:32rem;height:auto}
+.spi line{stroke:#33444C}
+.spi text{fill:var(--muted);font-size:12px}
+.spi .wet{fill:#3E9FCF}
+.spi .dry{fill:#B98A62}
 .keys2{display:flex;flex-wrap:wrap;justify-content:center;gap:.25rem 1.25rem;margin:0 0 .75rem;padding:0;list-style:none;color:var(--muted);font-size:.875rem}
 .keys2 i{display:inline-block;width:.625rem;height:.625rem;margin-right:.375rem;border-radius:50%;background:#3E9FCF}
 .statbar .step{display:flex;align-items:center;min-height:2.75rem;padding:0 .5rem}

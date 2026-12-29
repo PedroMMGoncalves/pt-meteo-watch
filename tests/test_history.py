@@ -72,8 +72,35 @@ class Compare(unittest.TestCase):
 
     def test_unusual_for_the_month(self):
         days = {D + 365 * y + i: {"tmin": 5 + i % 4, "tmax": 15 + i % 6} for y in range(4) for i in range(28)}
-        days[D + 3]["tmax"] = 48
+        days[D + 3]["tmax"] = 45
         self.assertEqual(b.unusual(days), [D + 3])
+
+
+class Peaks(unittest.TestCase):
+    def test_one_day_far_from_both_sides(self):
+        days = {D: {"tmax": 24}, D + 1: {"tmax": 45}, D + 2: {"tmax": 25}, D + 3: {"tmax": 40}, D + 4: {"tmax": 41}}
+        self.assertEqual(b.peaks(days), [D + 1])
+
+
+class Others(unittest.TestCase):
+    def test_evapotranspiration_of_the_manual(self):
+        # FAO-56, example 8: 20 degrees south on 3 September, 32.2 MJ; example 20: 5.0 mm
+        self.assertAlmostEqual(b.extraterrestrial(-20, dt.date(2015, 9, 3).toordinal()), 32.2, delta=0.1)
+        self.assertAlmostEqual(b.hargreaves(14.8, 26.6, 40.55), 5.0, delta=0.1)
+
+    def test_radiation_units_and_physical_limit(self):
+        with tempfile.TemporaryDirectory() as t:
+            text = "DATA,\n" + "".join(f"{i + 1:02}/07/2010 09:00,{v},,\n" for i, v in enumerate((7000, 18554)))
+            (Path(t) / "1_radiation.gz").write_bytes(gzip.compress(text.encode()))
+            days = {}
+            flags = b.other_days(Path(t), {"uid": "1", "lat": 39.0}, days)
+        self.assertEqual([r["radiation"] for r in days.values()], [25.2])
+        self.assertEqual(flags[0][4], "range")
+
+    def test_counts_need_nearly_all_the_days(self):
+        days = {D + i: {"rain": 60.0 if i == 100 else 0.0, "tmin": -1 if i < 5 else 21, "tmax": 36} for i in range(365)}
+        self.assertEqual(b.counts(days), [(2010, 365, 1, 1, 1, 264, 365, 5, 360, 365)])
+        self.assertEqual(b.counts({d: r for d, r in days.items() if d < D + 300}), [])
 
 
 class Summary(unittest.TestCase):

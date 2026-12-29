@@ -47,7 +47,8 @@ SNIRH = "https://snirh.apambiente.pt"
 SITE = f"{SNIRH}/snirh/_dadosbase/site"
 IPMA = "https://api.ipma.pt/open-data/observation/climate/monthly-long-series"
 NETWORKS = {"c": "920123704", "a": "111307213", "m": "100406020"}
-SERIES = {"rain": "413026594", "tavg": "490270830", "tmax": "1852", "tmin": "1853", "temp_h": "100745177", "wind_h": "100750606"}
+SERIES = {"rain": "413026594", "tavg": "490270830", "tmax": "1852", "tmin": "1853", "temp_h": "100745177", "wind_h": "100750606",
+          "humidity": "439882260", "radiation": "490269378", "evaporation": "100733600"}
 WORKERS = 4              # requests at the same time: a public service
 # Position, from the description in each file. Ponta Delgada has the position of another station
 # there, so its own is used. `now` is the station of today that continues the same series.
@@ -62,8 +63,10 @@ LONG = {"11": ("Montalegre", 41.82, -7.78, 1005, ""), "107": ("Coimbra, Bencanta
         "575": ("Bragança", 41.80, -6.73, 690, "1200575"), "PT100": ("Portugal continental, média de cerca de 50 estações", None, None, None, "")}
 LISBON = ("tmintmaxdaily_1855-2018_Lisbon-Geofisico.xlsx", "precdaily_1863-2018_Lisbon-Geofisico_28072020.xls")
 
-TEMP, WIND, RAIN = (-20, 50), (0, 200 / 3.6), (0, 500)   # possible hourly °C and m/s, daily mm
+# Records of mainland Portugal (Miranda do Douro and Penhas da Saúde, Amareleja), hourly m/s, daily mm
+TEMP, WIND, RAIN = (-16, 47.3), (0, 200 / 3.6), (0, 500)
 SPIKE = 8                # °C in one hour, from both the hour before and the hour after
+PEAK = 14                # °C, maximum or minimum of a day, from both the day before and the day after
 STUCK = 12               # hours with the same value
 CALM = 72                # hours of wind zero: a blocked sensor
 HOURS = 18               # hours of a daily mean
@@ -75,8 +78,15 @@ DRY = 60                 # mm in a month at the neighbours, with zero at the sta
 ALONE = (100, 10)        # mm in a day, and the most at the neighbours around it
 NEAR_KM, LEAST, MOST = 30, 3, 8
 
-DAY = ("date", "rain", "temp", "tmin", "tmax", "wind")
-MONTH = ("period", "rain", "days_rain", "temp", "tmin", "tmax", "days_temp", "wind", "days_wind")
+DAY = ("date", "rain", "temp", "tmin", "tmax", "wind", "humidity", "radiation", "evaporation")
+MEAN = DAY[2:]           # the rain is a sum
+COUNTS = ("year", "days_rain", "rain_10", "rain_20", "rain_50", "dry_run", "days_temp", "frost", "tropical", "hot")
+WET = 1                  # mm of a day with rain, for the longest dry spell
+WHOLE = 0.95             # share of the days of a year needed to count
+LIMITS = {"humidity": (5, 100), "evaporation": (0, 20)}   # %, mm in a day
+SAME = 10                # days with the same humidity
+MONTH = ("period", "rain", "days_rain", "temp", "tmin", "tmax", "days_temp", "wind", "days_wind",
+         "humidity", "radiation", "evaporation", "et0")
 STATION = ("id", "source", "code", "name", "area", "lat", "lon", "altitude", "status", "now", "from", "to", "days_rain", "days_temp", "days_wind",
            "rain_year", "years", "rain_max", "rain_max_day", "tmax", "tmax_day", "tmin", "tmin_day", "excluded", "daily")
 FLAG = ("id", "variable", "from", "to", "values", "test", "action")
@@ -136,7 +146,7 @@ def fetch(raw: Path) -> None:
         uid, hourly = job
         for name in SERIES:
             path = raw / f"{uid}_{name}.gz"
-            if path.exists() or (name == "wind_h" and not hourly) or (name == "temp_h" and not hourly and not values(raw, uid, "tavg")):
+            if path.exists() or (name in ("wind_h", "humidity", "radiation", "evaporation") and not hourly) or (name == "temp_h" and not hourly and not values(raw, uid, "tavg")):
                 continue
             try:
                 path.write_bytes(gzip.compress(series_text(uid, name, today)))
@@ -291,11 +301,31 @@ def station_days(raw: Path, uid: str) -> tuple[dict[int, dict], list[tuple]]:
             row[name] = round(statistics.fmean(v), 1)
             if name == "temp":
                 row.update(tmin=min(v), tmax=max(v))
-    for d in unusual(days):
-        flags.append(("temp", d, d, 1, "climate", "excluded"))
+    odd = dict.fromkeys(unusual(days), "climate") | dict.fromkeys(peaks(days), "peak")
+    for d, test in sorted(odd.items()):
+        flags.append(("temp", d, d, 1, test, "excluded"))
         for k in ("temp", "tmin", "tmax"):
             days[d].pop(k, None)
     return days, flags
+
+
+def peaks(days: dict[int, dict]) -> list[int]:
+    """Days with a minimum or maximum far above, or far below, both the day before and the day after.
+    The largest goes first, so that a good day beside a wrong one is not lost."""
+    out = set()
+    for k in ("tmin", "tmax"):
+        v = {d: r[k] for d, r in days.items() if k in r}
+
+        def jump(d):
+            if d not in v or d - 1 not in v or d + 1 not in v:
+                return 0
+            a, b = v[d] - v[d - 1], v[d] - v[d + 1]
+            return min(abs(a), abs(b)) if a * b > 0 else 0
+        for _, d in sorted(((n, d) for d in v if (n := jump(d)) > PEAK), reverse=True):
+            if jump(d) > PEAK:
+                out.add(d)
+                del v[d]
+    return sorted(out)
 
 
 def unusual(days: dict[int, dict]) -> list[int]:
@@ -311,6 +341,75 @@ def unusual(days: dict[int, dict]) -> list[int]:
                 a, mid, b = statistics.quantiles([v for v, _ in list_], n=4)
                 out |= {d for v, d in list_ if abs(v - mid) > CLIMATE[0] * max(b - a, CLIMATE[1])}
     return sorted(out)
+
+
+def extraterrestrial(lat: float, day: int) -> float:
+    """Radiation at the top of the atmosphere, MJ/m2 in a day (FAO-56, equation 21)."""
+    j = 2 * math.pi * dt.date.fromordinal(day).timetuple().tm_yday / 365
+    sun, phi = 0.409 * math.sin(j - 1.39), math.radians(lat)
+    w = math.acos(max(-1, min(1, -math.tan(phi) * math.tan(sun))))
+    return 37.586 * (1 + 0.033 * math.cos(j)) * (w * math.sin(phi) * math.sin(sun) + math.cos(phi) * math.cos(sun) * math.sin(w))
+
+
+def hargreaves(tmin: float, tmax: float, ra: float) -> float:
+    """Reference evapotranspiration, mm in a day (FAO-56, equation 52)."""
+    return max(0.0, 0.0023 * ((tmin + tmax) / 2 + 17.8) * math.sqrt(max(0, tmax - tmin)) * 0.408 * ra)
+
+
+def other_days(raw: Path, s: dict, days: dict[int, dict]) -> list[tuple]:
+    """Adds humidity, radiation and evaporation, read as daily values. The radiation is a sum of
+    24 hourly means in W/m2, which is Wh/m2, and cannot be more than at the top of the atmosphere."""
+    flags = []
+    for name in ("humidity", "radiation", "evaporation"):
+        got = values(raw, s["uid"], name)
+        if name == "radiation":
+            got = {d: v * 0.0036 for d, v in got.items()}
+        bad = {}
+        for d, v in got.items():
+            lo, hi = LIMITS.get(name) or (0, 0.9 * extraterrestrial(s["lat"], d))
+            if not lo <= v <= hi:
+                bad[d] = "range"
+        if name == "humidity":
+            run: list[int] = []
+            for d in [*sorted(got), None]:
+                if d is not None and run and d == run[-1] + 1 and got[d] == got[run[-1]]:
+                    run.append(d)
+                    continue
+                if len(run) >= SAME:
+                    bad.update(dict.fromkeys(run, "stuck"))
+                run = [d]
+        for test in sorted(set(bad.values())):
+            flags += [(name, a, b, b - a + 1, test, "excluded") for a, b in runs(sorted(d for d, t in bad.items() if t == test))]
+        for d, v in got.items():
+            if d not in bad:
+                days.setdefault(d, {})[name] = round(v, 1)
+    return flags
+
+
+def counts(days: dict[int, dict]) -> list[tuple]:
+    """Days of each year above or below fixed limits, only in years with nearly all the days."""
+    years: dict[int, list[int]] = {}
+    for d in sorted(days):
+        years.setdefault(dt.date.fromordinal(d).year, []).append(d)
+    out = []
+    for y, list_ in years.items():
+        size = dt.date(y, 12, 31).timetuple().tm_yday
+        rain = [(d, days[d]["rain"]) for d in list_ if "rain" in days[d]]
+        temp = [days[d] for d in list_ if "tmin" in days[d] and "tmax" in days[d]]
+        row = [y, len(rain), "", "", "", "", len(temp), "", "", ""]
+        if len(rain) >= WHOLE * size:
+            row[2:5] = [sum(v >= n for _, v in rain) for n in (10, 20, 50)]
+            best = run = 0
+            before = None
+            for d, v in rain:  # a missing day ends the spell
+                run = 0 if v >= WET else run + 1 if before == d - 1 else 1
+                best, before = max(best, run), d
+            row[5] = best
+        if len(temp) >= WHOLE * size:
+            row[7:] = [sum(t["tmin"] < 0 for t in temp), sum(t["tmin"] >= 20 for t in temp), sum(t["tmax"] >= 35 for t in temp)]
+        if row[2] != "" or row[7] != "":
+            out.append(tuple(row))
+    return out
 
 
 def km(a: dict, b: dict) -> float:
@@ -357,7 +456,7 @@ def compare(days: dict[int, dict], near: list[tuple[dict[int, dict], float | Non
 
 # --------------------------------------------------------------------- write
 
-def summary(days: dict[int, dict]) -> list[tuple]:
+def summary(days: dict[int, dict], lat: float | None = None) -> list[tuple]:
     """Months and years. Rain is the sum of the days with a value, with their number. A monthly
     mean needs at most 10 missing days, and an annual mean its 12 months."""
     groups: dict[str, list[dict]] = {}
@@ -368,12 +467,18 @@ def summary(days: dict[int, dict]) -> list[tuple]:
         y, m = map(int, month.split("-"))
         size = (dt.date(y + m // 12, m % 12 + 1, 1) - dt.date(y, m, 1)).days
         got = {k: [r[k] for r in rows if k in r] for k in DAY[1:]}
-        mean = {k: statistics.fmean(got[k]) if len(got[k]) >= size - 10 else None for k in DAY[2:]}
+        mean = {k: statistics.fmean(got[k]) if len(got[k]) >= size - 10 else None for k in MEAN}
+        mean["et0"] = None
+        if lat is not None:
+            each = [hargreaves(r["tmin"], r["tmax"], extraterrestrial(lat, dt.date(y, m, 15).toordinal())) for r in rows if "tmin" in r and "tmax" in r]
+            if len(each) >= size - 10:
+                mean["et0"] = size * statistics.fmean(each)
         n = [len(got["rain"]), max(len(got["temp"]), min(len(got["tmin"]), len(got["tmax"]))), len(got["wind"])]
         years.setdefault(month[:4], []).append((sum(got["rain"]), n, mean))
         out.append(line(month, sum(got["rain"]), n, mean))
     for year, list_ in years.items():
-        mean = {k: statistics.fmean(m[k] for *_, m in list_) if len(list_) == 12 and all(m[k] is not None for *_, m in list_) else None for k in DAY[2:]}
+        mean = {k: statistics.fmean(m[k] for *_, m in list_) if len(list_) == 12 and all(m.get(k) is not None for *_, m in list_) else None for k in (*MEAN, "et0")}
+        mean["et0"] = mean["et0"] and 12 * mean["et0"]
         out.append(line(year, sum(r for r, *_ in list_), [sum(n[i] for _, n, _ in list_) for i in range(3)], mean))
     return out
 
@@ -383,7 +488,8 @@ def text(v, digits=1) -> str:
 
 
 def line(period, rain, n, mean) -> tuple:
-    return (period, text(rain) if n[0] else "", n[0], text(mean["temp"]), text(mean["tmin"]), text(mean["tmax"]), n[1], text(mean["wind"]), n[2])
+    return (period, text(rain) if n[0] else "", n[0], text(mean["temp"]), text(mean["tmin"]), text(mean["tmax"]), n[1], text(mean["wind"]), n[2],
+            *(text(mean.get(k)) for k in ("humidity", "radiation", "evaporation")), text(mean.get("et0"), 0))
 
 
 def facts(days: dict[int, dict], periods: list[tuple]) -> dict:
@@ -443,7 +549,8 @@ def long_months(path: Path) -> list[tuple]:
         years.setdefault(month[:4], []).append((g.get("prec", 0), n, mean))
         out.append(line(month, g.get("prec", 0), n, mean))
     for year, list_ in years.items():
-        mean = {k: statistics.fmean(m[k] for *_, m in list_) if len(list_) == 12 and all(m[k] is not None for *_, m in list_) else None for k in DAY[2:]}
+        mean = {k: statistics.fmean(m[k] for *_, m in list_) if len(list_) == 12 and all(m.get(k) is not None for *_, m in list_) else None for k in (*MEAN, "et0")}
+        mean["et0"] = mean["et0"] and 12 * mean["et0"]
         out.append(line(year, sum(r for r, *_ in list_), [sum(n[i] for _, n, _ in list_) for i in range(3)], mean))
     return out
 
@@ -474,12 +581,16 @@ def area_of(x: float, y: float, shapes: list) -> str:
 
 
 def _days(args):
-    return station_days(*args)
+    raw, s = args
+    days, flags = station_days(raw, s["uid"])
+    return days, flags + other_days(raw, s, days)
 
 
 def _write(args):
-    out, id_, days = args
-    periods = summary(days)
+    out, id_, days, lat = args
+    periods = summary(days, lat)
+    if rows := counts(days):
+        write(out / f"counts/{id_}.csv", COUNTS, rows)
     write(out / f"days/{id_}.csv", DAY, day_rows(days))
     write(out / f"months/{id_}.csv", MONTH, periods)
     return facts(days, periods)
@@ -493,7 +604,7 @@ def build(raw: Path, out: Path) -> None:
     all_ = stations(raw)
     listed, flags = [], []
     with ProcessPoolExecutor(6) as pool:
-        got = dict(zip((s["uid"] for s in all_), pool.map(_days, [(raw, s["uid"]) for s in all_], chunksize=4)))
+        got = dict(zip((s["uid"] for s in all_), pool.map(_days, [(raw, s) for s in all_], chunksize=4)))
         some = [s for s in all_ if got[s["uid"]][0]]
         jobs = []
         for s in some:
@@ -508,7 +619,7 @@ def build(raw: Path, out: Path) -> None:
             s["flags"] = own + more
             s["days"] = {d: r for d, r in days.items() if r}
         some = [s for s in some if s["days"]]
-        for s, f in zip(some, pool.map(_write, [(out, f"snirh-{s['uid']}", s["days"]) for s in some], chunksize=4)):
+        for s, f in zip(some, pool.map(_write, [(out, f"snirh-{s['uid']}", s["days"], s["lat"]) for s in some], chunksize=4)):
             id_ = f"snirh-{s['uid']}"
             iso = lambda d: dt.date.fromordinal(d).isoformat()
             flags += [(id_, n, iso(a), iso(b), *rest) for n, a, b, *rest in sorted(s["flags"])]
@@ -524,6 +635,7 @@ def build(raw: Path, out: Path) -> None:
         if code == "535":
             days = lisbon(raw)
             write(out / f"days/{id_}.csv", DAY, day_rows(days))
+            write(out / f"counts/{id_}.csv", COUNTS, counts(days))
             f = facts(days, [])
             row |= {k: v for k, v in f.items() if re.match(r"rain_max|tm", k)} | {"daily": 1}
         listed.append(row)

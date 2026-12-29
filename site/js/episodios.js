@@ -297,7 +297,7 @@ async function stationsView() {
 
 // -------------------------------------------------------------------- history
 
-async function history(_, { id, at, area }) {
+async function history(_, { id, at, area, full }) {
   const old = (path, parse) => read(path, parse, HISTORY), [list, made, features] = await Promise.all([old("stations.csv", hs.parseRows), old("index.json", JSON.parse), local$("data/areas.json")]);
   const source = `<p class="caption">Fontes: <a href="https://snirh.apambiente.pt/">SNIRH, Agência Portuguesa do Ambiente</a>, e <a href="https://api.ipma.pt/">IPMA</a>. ${made ? `Cópia de ${st.periodName(made.made)}, que não se atualiza sozinha: o SNIRH não responde ao GitHub. ` : ""}`;
   if (!list) return `${heading("Histórico")}<section><p>O histórico ainda não foi publicado.</p></section>`;
@@ -305,8 +305,10 @@ async function history(_, { id, at, area }) {
   if (!s) return `${heading("Histórico das estações")}<p class="muted">Séries antigas de chuva, temperatura e vento. São medições de cada estação, sem modelos.</p>${id ? "<p>Essa série não existe. Escolha outra.</p>" : ""}
     ${hs.listHtml(list, area, features.features)}${source}<a href="${HISTORY}stations.csv">Lista em CSV</a>.</p>`;
   const periods = (await old(`months/${s.id}.csv`, hs.parseRows)) ?? [], years = periods.filter((r) => r.period.length === 4).map((r) => r.period).sort(), when = years.includes(at.slice(0, 4)) && (at.length === 4 || s.daily) ? at : "";
-  const rows = when.length === 7 ? (await old(`days/${s.id}.csv`, hs.parseRows)) ?? [] : periods;
-  return `${heading(s.name)}${hs.stationHtml(s, rows, when, years)}${source}<a href="${HISTORY}months/${s.id}.csv">Meses e anos</a>${s.daily ? ` e <a href="${HISTORY}days/${s.id}.csv">dias</a>` : ""} em CSV, com o vento em m/s.</p>`;
+  const [methods, drought, counts] = await Promise.all([old("completed/methods.csv", hs.parseRows), when ? null : old(`drought/${s.id}.csv`, hs.parseRows), when || !s.daily ? null : old(`counts/${s.id}.csv`, hs.parseRows)]);
+  const method = (methods ?? []).filter((r) => r.id === s.id && r.accepted && r.estimated), extra = { full: full && method.length > 0, method, drought: drought ?? [], counts: counts ?? [] };
+  const rows = when.length === 7 ? (await old(`days/${s.id}.csv`, hs.parseRows)) ?? [] : extra.full ? hs.complete(periods, (await old(`completed/${s.id}.csv`, hs.parseRows)) ?? []) : periods;
+  return `${heading(s.name)}${hs.stationHtml(s, rows, when, years, extra)}${source}<a href="${HISTORY}months/${s.id}.csv">Meses e anos</a>${s.daily ? ` e <a href="${HISTORY}days/${s.id}.csv">dias</a>` : ""}${method.length ? ` e <a href="${HISTORY}completed/${s.id}.csv">série completada</a>` : ""} em CSV, com o vento em m/s.</p>`;
 }
 
 // ----------------------------------------------------------------------- start

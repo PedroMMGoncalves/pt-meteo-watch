@@ -375,21 +375,50 @@ so that the archive runs do not have to read them:
 | `stations.csv` | Series, position, period, days with values, mean rain of the complete years, extremes |
 | `months/<id>.csv` | Months and years: sum of the rain with the number of days, means |
 | `days/<id>.csv` | Days (SNIRH, and Lisbon of IPMA) |
+| `counts/<id>.csv` | Days of each year above or below fixed limits, in years with 95 % of the days |
+| `completed/<id>.csv` | Months with the gaps estimated, each value marked 0 (measured) or 1 (estimated) |
+| `completed/methods.csv` | Formula, error and stations used for each completed series |
+| `drought/<id>.csv` | Standardized precipitation index (SPI) of 1, 3, 6 and 12 months |
 | `quality.csv` | Values left out, with the test |
 
 - **SNIRH** (Agência Portuguesa do Ambiente): rain, temperature and wind of its weather
   networks. The date of a daily value is that of the reading at 09:00, so it belongs to the
   24 h before. Hourly temperature and wind become days of 00 to 23 h with 18 h or more.
+  Humidity, radiation and evaporation are its daily values. The daily radiation is labelled
+  W/m2 but is a sum of 24 hourly means (Wh/m2); it is converted to MJ/m2.
 - **IPMA**: 17 long monthly series, the mean of the mainland, and the days of Lisbon.
 
 `python scripts/build_history.py` makes them by hand: SNIRH answers 403 to GitHub Actions
 (tested on 29 December 2026), so this is a copy with a date and is not updated by itself.
-Tests of the daily series: impossible values, minimum above maximum, one hour 8 °C away from
-both sides, the same value for 12 h, wind of zero for 72 h, a minimum or maximum more than
+Tests of the daily series: temperature outside the records of mainland Portugal (-16 and
+47.3 °C) and other impossible values, minimum above maximum, one hour 8 °C away from
+both sides, a minimum or maximum 14 °C away from the day before and the day after, the same
+value for 12 h, wind of zero for 72 h, a minimum or maximum more than
 4 quartile ranges from the median of the month, temperature 12 °C (mean) or 15 °C (extremes)
 from the median of 3 or more stations within 30 km, a month without rain when they had 60 mm,
 and 100 mm in a day when none had 10 mm. All of these values are left out. Small offsets and
 changes of instrument or place are not corrected.
+
+**Estimated months.** `python scripts/build_completed.py` fills gaps of temperature and monthly
+rain from other stations of the same history, never from a model. The page shows them only on
+request, as outlines and with the sign ≈. For the same month of the year, with the stations x
+(gap) and i (others within 60 km for rain and 120 km for temperature):
+
+| Formula | Temperature | Rain |
+|---|---|---|
+| Simple | mean of Ti + (mean Tx - mean Ti) | mean of Pi · mean Px / mean Pi (normal ratio) |
+| Weighted | the same, with weights r²(n - 2)/(1 - r²) (Young, 1992) | the same |
+| Regression | multiple linear | multiple, with square roots |
+
+A station i needs 10 years in common, a correlation of 0.8 and no break against x (SNHT,
+Alexandersson, 1986, limit 12). Blocks of three whole years are hidden and estimated from the
+other years; each station gets the formula with the smallest error, and is filled only if it
+explains 70 % or more of the variance around the usual value of the month. The error of each
+station is in `methods.csv`. Extremes always come from measured days.
+
+**Calculated values.** Reference evapotranspiration by the formula of Hargreaves (FAO-56,
+equation 52), and SPI by a gamma distribution with 30 years or more (WMO-No. 1090). They are
+not measured.
 
 ## Statistics
 
