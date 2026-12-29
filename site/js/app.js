@@ -71,6 +71,9 @@ function createMaps() {
       dragging: main && !L.Browser.mobile, doubleClickZoom: main, touchZoom: main, boxZoom: false, keyboard: main,
       maxBoundsViscosity: 1,
     });
+    // A shape with a label gets the keyboard focus in Chromium: more than 200 stops without a name.
+    // The lists of areas and stations have the same information.
+    map.on("layeradd", ({ layer }) => { if (layer instanceof L.Path) layer.getElement()?.setAttribute("tabindex", "-1"); });
     if (main) L.control.zoom({ position: "bottomleft", zoomInTitle: "Aproximar", zoomOutTitle: "Afastar" }).addTo(map);
     ["sat", "field", "isobars"].forEach((name, k) => { map.createPane(name).style.zIndex = 210 + k; });
     map.createPane("fire").style.zIndex = 210; // created after the satellite, so it is above it
