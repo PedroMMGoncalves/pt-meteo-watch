@@ -32,7 +32,7 @@ test("a missing hour never gives a 6 h total", () => {
 
 test("only hours inside the warning count", () => {
   const w = warn("Precipitação", 2, 4);
-  assert.equal(run("Precipitação", "PTO", "precAcumulada", [50, 50, 1, 2, 3, 50], w)[0].best.value, 3);
+  assert.equal(run("Precipitação", "PTO", "precAcumulada", [50, 50, 60, 2, 3, 50], w)[0].best.value, 3); // hour 2 is the rain before the start
 });
 
 test("wind is compared in the Azores only, cold uses the lowest value", () => {

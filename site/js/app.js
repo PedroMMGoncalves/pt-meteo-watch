@@ -364,13 +364,14 @@ function measuredDetail(g) {
     <p class="muted">${gusts ? "O critério de vento do IPMA usa rajadas, que as estações não publicam: aqui só há a média horária. " : ""}${temp ? "São médias horárias, por isso os extremos reais são mais acentuados, e o critério exige 48 h de duração. " : ""}As estações podem não apanhar o pior da área. <a href="${measured.CRITERIA_URL}">Critérios do IPMA</a></p>`;
 }
 
+const AZORES_TIME = '<p class="muted">Horas do continente. Nos Açores é 1 h mais cedo.</p>';
 /** "A minha zona": the answer for now, whatever the cursor shows. */
 function drawZone() {
   const el = $("answer");
   let html = "";
   if (state.zone && state.warnings) {
     const a = m.areaAnswer(state.warnings, state.zone, now());
-    html = `<p><span class="dot ${a.level} ${a.state}"></span><strong>${a.title}</strong></p>${a.lines.map((l) => `<p>${esc(l)}</p>`).join("")}`;
+    html = `<p><span class="dot ${a.level} ${a.state}"></span><strong>${a.title}</strong></p>${a.lines.map((l) => `<p>${esc(l)}</p>`).join("")}${m.regionOf(state.zone) === "a" ? AZORES_TIME : ""}`;
   } else if (state.zone && state.warningsError) html = "<p>Não foi possível ler os avisos.</p>";
   if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; } // announced only when it changes
 }
@@ -486,7 +487,9 @@ async function loadChanges() {
 
 function drawDots() {
   const field = $("dots").value, scale = m.SCALES[field];
-  const past = isPast(), hours = [], k = unit();
+  const past = isPast(), future = cursor() > now() + 60e3, hours = [], k = unit();
+  // The 24 h file covers the part of the past that the file of the last 3 h does not.
+  const at = (s) => m.recordAt(s, state.t) ?? m.recordAt({ history: state.series.get(s.id) ?? [] }, state.t);
   for (const slot of slots) {
     slot.dots.clearLayers();
     if (!scale) continue;
@@ -494,14 +497,15 @@ function drawDots() {
     for (const s of state.stations.values()) {
       if (!extent.contains([s.lat, s.lon])) continue;
       const total = { rain6: 6, rain24: 24 }[field];
-      const r = total ? rainTotal(state.series.get(s.id) ?? [], total, past ? state.t : now()) : past ? m.recordAt(s, state.t) : s;
-      const value = (total ? r?.value : r?.[field]) ?? null, sel = s.id === state.station;
+      const r = total ? rainTotal(state.series.get(s.id) ?? [], total, past ? state.t : now()) : past ? at(s) : now() - s.t < 4 * m.HOUR ? s : null;
+      const known = (total ? r?.value : r?.[field]) ?? null, sel = s.id === state.station;
+      const value = future ? null : known; // nothing measured yet: a colour would read as a forecast
       if (r) hours.push(r.t);
       const radius = (slot.region === "n" ? 1.5 : slot.region === "p" ? Math.min(4.5, Math.max(2.5, slot.el.clientWidth / 350)) / k : inset ? 3.5 : small() ? 6 / k : 5) * k + (sel ? 3 : 0);
       L.circleMarker([s.lat, s.lon], { radius: value === null && !sel ? radius - 1.5 : radius,
         color: sel ? "#fff" : value === null ? "#8FA3AB" : "#0B1216", weight: sel ? 2.5 : inset || wide(slot.region) ? 0.75 : 1.5, interactive: !(inset && small()),
         fillColor: m.colorOf(scale, value) ?? "#0B1216", fillOpacity: value === null ? 0.4 : 1, bubblingMouseEvents: false })
-        .bindTooltip(`${esc(s.name)}: ${value === null ? "sem dados" : `${fmt(value)} ${scale.unit}, ${m.clock(r.t)}`}`)
+        .bindTooltip(`${esc(s.name)}: ${known === null ? "sem dados" : `${fmt(known)} ${scale.unit}, ${future ? "última observação, " : ""}${m.dayClock(r.t)}`}`)
         .on("click", () => openStation(s.id)).addTo(slot.dots);
     }
   }
@@ -510,7 +514,7 @@ function drawDots() {
   const count = new Map();
   for (const h of hours) count.set(h, (count.get(h) ?? 0) + 1);
   const hour = [...count].sort((x, y) => y[1] - x[1])[0]?.[0];
-  setLegend("scale", `${scale.name}, ${scale.unit}`, `${ramp(scale.colors.map((c, i) => [c, i ? fmt(scale.from[i - 1]) : `&lt;${fmt(scale.from[0])}`]))}<small>Estações, ${hour ? `às ${m.clock(hour)}` : "sem observações nessa hora"}</small>`);
+  setLegend("scale", `${scale.name}, ${scale.unit}`, `${ramp(scale.colors.map((c, i) => [c, i ? fmt(scale.from[i - 1]) : `&lt;${fmt(scale.from[0])}`]))}<small>${future ? "As estações só têm valores até agora" : `Estações, ${hour ? m.dayClock(hour) : "sem observações nessa hora"}`}</small>`);
 }
 
 const EXTREMES = { rain: ["Mais chuva", "mm"], hot: ["Mais calor", "°C"], cold: ["Mais frio", "°C"], wind: ["Mais vento médio", "km/h"] };
@@ -546,7 +550,7 @@ function drawNear() {
   const list = measured.nearCriteria(state.areaStations, state.series, state.warnings, now());
   const items = list.slice(0, state.nearAll ? 40 : 4);
   el.innerHTML = (items.length ? items.map((x) => `<button type="button" data-station="${esc(x.id)}"><strong>${fmt(x.value)} ${x.unit}</strong> ${x.label}, ${esc(x.station)}
-      <small>${x.level ? `Atinge o critério ${m.LEVEL_NAME[x.level]}` : `Perto do critério amarelo (${fmt(x.limits[0])} ${x.unit})`}, ${x.warned ? "com aviso em vigor" : "sem aviso em vigor"}. ${esc(m.areaName(x.area))}, ${m.dayClock(x.t)}</small></button>`).join("")
+      <small>${x.level ? `Atinge o critério ${m.LEVEL_NAME[x.level]}` : `Perto do critério amarelo (${fmt(x.limits[0])} ${x.unit})`}, ${x.warned ? "com aviso nessa hora" : "sem aviso nessa hora"}. ${esc(m.areaName(x.area))}, ${m.dayClock(x.t)}</small></button>`).join("")
     : "<p>Nenhuma estação perto dos critérios de chuva, nem do de vento médio nos Açores.</p>")
     + (list.length > 4 ? `<button type="button" class="link" id="nearall" aria-expanded="${state.nearAll}">${state.nearAll ? "Mostrar menos" : `Mostrar ${list.length > 40 ? "40" : "todas"} (${list.length})`}</button>` : "")
     + `<p class="muted">Não significa ausência de perigo: rajadas, mar e trovoada não são medidos, e as observações chegam com atraso. Chuva em 1 h e em 6 h; o vento médio só tem critério nos Açores; as temperaturas exigem 48 h e não são comparadas aqui. <a href="${measured.CRITERIA_URL}">Critérios do IPMA</a></p>`;
@@ -608,7 +612,7 @@ function drawForecast() {
   // Values are asked for the main map only, to stay within the limits of the sources.
   const wind = state.forecast === "wind" || state.forecast === "gusts" ? dwdField("wind", t) : null;
   const grid = layer?.source === "dwd" ? (layer.set === "wind" ? wind : dwdField(layer.set, t)) : layer?.kind === "grid" ? state.grid : null;
-  const h = grid?.times ? fc.hourIndex(grid, t) : 0;
+  const h = grid?.times ? fc.hourIndex(grid, t, layer.set === "gusts") : 0;
   const values = !grid || h < 0 ? null : grid.times ? grid[layer.field][h] : grid[layer.field];
   const old = main.layers.field;
   // While the next hour of the same layer is on its way, the previous one stays.
@@ -749,10 +753,10 @@ function drawForecastScale() {
   const key = state.forecast || (state.isobars ? "pressure" : ""), layer = fc.LAYERS[state.forecast];
   if (!key) { setLegend("fscale", ""); return; }
   const t = cursor(), rain = key === "rain", end = fc.mapTime(t);
-  const time = rain ? `${m.dayClock(end - 3 * m.HOUR)} às ${m.clock(end)}` : key === "pressure" ? m.dayClock(t) : layer.source === "dwd" ? m.dayClock(fc.pressureTime(t)) : m.dayClock(Math.round(t / m.HOUR) * m.HOUR);
+  const time = rain ? `${m.dayClock(end - 3 * m.HOUR)} às ${m.clock(end)}` : key === "pressure" ? m.dayClock(t) : layer.source === "dwd" ? m.dayClock(fc.pressureTime(t)) : layer.set === "gusts" ? `${m.dayClock(Math.ceil(t / m.HOUR) * m.HOUR - m.HOUR)} às ${m.clock(Math.ceil(t / m.HOUR) * m.HOUR)}` : m.dayClock(Math.round(t / m.HOUR) * m.HOUR);
   const failed = state.forecastError || (layer && state.fieldError) || (state.isobars && state.pressureError) || Object.values(slots[0].layers).some((x) => x.failed);
   const status = failed ? "Previsão em falta, nova tentativa em breve" : (!layer ? !fc.pressureAt(t) : layer.source === "dwd" ? !fc.readyField(layer.set, state.main, t) : layer.kind === "grid" && !state.grid) ? "A carregar a previsão…" : "";
-  const run = state.forecastRun?.key === key ? `, cálculo de ${m.dayClock(state.forecastRun.t)}` : "";
+  const run = layer?.kind === "grid" && layer.source !== "dwd" ? (state.grid?.readAt ? `, lido às ${m.clock(state.grid.readAt)}` : "") : state.forecastRun?.key === key ? `, cálculo de ${m.dayClock(state.forecastRun.t)}` : "";
   const source = !layer || rain || layer.source === "dwd" ? '<a href="https://www.dwd.de/">Fonte: Deutscher Wetterdienst</a>' : '<a href="https://open-meteo.com/" lang="en">Weather data by Open-Meteo.com</a>';
   const colors = layer ? ramp(layer.colors.flatMap((c, i) => (c ? [[c, i ? fmt(layer.from[i - 1]) : `&lt;${fmt(layer.from[0])}`]] : []))) : "";
   const focus = document.activeElement?.id === "particles";
@@ -989,8 +993,9 @@ function drawTown() {
   let html = town ? "" : '<p class="muted">Chuva, rajadas, ondas e marés para as próximas 72 h.</p>';
   if (town && !data) html = `<p class="muted">${state.townError ? "Não foi possível ler a previsão. Nova tentativa em breve." : "A ler a previsão…"}</p>`;
   else if (town) {
-    const days = [0, 1].map((d) => [["Hoje", "amanhã"][d], ex.fireAt(state.fire, now() + d * 24 * m.HOUR)?.values.get(town.code)]).filter(([, v]) => v);
+    const days = [now(), m.midnights(now())[0] + 12 * m.HOUR].map((t, d) => [["Hoje", "amanhã"][d], ex.fireAt(state.fire, t)?.values.get(town.code)]).filter(([, v]) => v);
     html = tw.townHtml(town, data, tw.warningsOf(town, state.warnings), m.areaName, now())
+      .replace(/^/, town.areas.some((a) => m.regionOf(a) === "a") ? AZORES_TIME : "")
       .replace("<details>", `${days.length ? `<p><strong>Perigo de incêndio rural</strong> (IPMA)<br>${days.map(([n, v]) => `${n}: ${ex.FIRE[v - 1][0].toLowerCase()}`).join(", ")}</p>` : ""}<details>`);
   }
   if (el.dataset.html !== html) {
@@ -1013,7 +1018,7 @@ function drawTown() {
 function markTown(t) {
   const el = $("townview"), hair = el.querySelector(".hair"), data = state.townData;
   if (!hair || !data) return;
-  const w = tw.windowOf(data.times, now()), at = Math.max(w.from, Math.round(t / m.HOUR) * m.HOUR), x = tw.chartX(at, w);
+  const w = tw.windowOf(data.times, now()), at = Math.max(w.from + m.HOUR, Math.ceil(t / m.HOUR) * m.HOUR), x = tw.chartX(at - m.HOUR / 2, w);
   hair.setAttribute("x1", x); hair.setAttribute("x2", x);
   hair.setAttribute("visibility", "visible");
   el.querySelector(".readout").textContent = tw.readout(data, at);

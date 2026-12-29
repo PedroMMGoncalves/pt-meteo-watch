@@ -129,8 +129,11 @@ comes from `data/warnings`.
   restarts the chain if it breaks.
   Stations recover after a gap of up to about 23 h; warnings do not recover.
 - Wind is the hourly mean. The feed has no gusts.
-- Warning times are read as UTC, as on IPMA's warnings page. IPMA does not state
-  the time zone of the observations; they are stored as published and assumed UTC.
+- Warning times are read as UTC, as on IPMA's warnings page. The
+  observations are in UTC too, and each value is for the hour that ends at its time: the
+  solar radiation of 2026-12-28 is centred half an hour after solar noon.
+- The day of the daily summary is 00:00 to 23:00 UTC by time stamp, so its rain fell from
+  23:00 of the day before to 23:00. In summer it also differs from the local day.
 - Temperature is an hourly mean, so `tmin` and `tmax` are the lowest and highest
   hourly means, not the true extremes of the day.
 - The observations are not documented as quality-controlled.

@@ -120,9 +120,10 @@ export function centres({ xs, ys }, values) {
   return out;
 }
 
-/** Hour of the grid closest to t, or -1 when t is outside the forecast. */
-export function hourIndex(grid, t) {
-  const i = Math.round((t - grid.times[0]) / HOUR);
+/** Hour of the grid closest to t, or -1 when t is outside the forecast. Rain and gusts are for
+ *  the hour that ends at their time (`period`), so it is the end of the hour with t. */
+export function hourIndex(grid, t, period = false) {
+  const i = Math[period ? "ceil" : "round"]((t - grid.times[0]) / HOUR);
   return i >= 0 && i < grid.times.length ? i : -1;
 }
 
@@ -167,11 +168,12 @@ export async function stored(key, url) {
   try {
     store = await caches.open("forecast-1");
     const old = await store.match(`/${key}`);
-    if (old && Date.now() - old.headers.get("X-Time") < 3 * HOUR) return await old.json();
+    const at = Number(old?.headers.get("X-Time"));
+    if (old && Date.now() - at < 3 * HOUR) return Object.assign(await old.json(), { readAt: at });
   } catch { /* storage blocked */ }
   const text = await (await get(url)).text(), json = JSON.parse(text);
   try { await store?.put(`/${key}`, new Response(text, { headers: { "X-Time": String(Date.now()) } })); } catch { /* no space */ }
-  return json;
+  return Object.assign(json, { readAt: Date.now() });
 }
 
 /** Gusts or waves from Open-Meteo, for every hour of the time axis. */
@@ -185,7 +187,8 @@ export const loadGrid = (region, set) => once(`${region} ${set}`, async () => {
       : { hourly: "wind_gusts_10m", models: modelOf(set, region) === MODEL.eu ? "icon_seamless" : "icon_global" }),
   });
   const host = set === "waves" ? "https://marine-api.open-meteo.com/v1/marine" : "https://api.open-meteo.com/v1/forecast";
-  return parseGrid(await stored(`${region}-${set}`, `${host}?${query}`), region, set);
+  const answer = await stored(`${region}-${set}`, `${host}?${query}`);
+  return { ...parseGrid(answer, region, set), readAt: answer.readAt };
 });
 
 /** Extent and scale of the values asked for at DWD. Pressure is always for the whole Atlantic,

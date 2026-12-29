@@ -460,6 +460,13 @@ def check_analysis(pixel) -> None:
         raise ChartError("another map projection")
 
 
+def analysis_time(published: dt.datetime) -> dt.datetime:
+    """Analyses are for 00, 06, 12 and 18 UTC. A chart takes more than 1 h to draw, so one
+    published just after such an hour is for the hour before."""
+    base = published - dt.timedelta(hours=1)
+    return base.replace(hour=base.hour // 6 * 6, minute=0, second=0, microsecond=0)
+
+
 def read_analysis(data: bytes, published: dt.datetime) -> dict:
     """Validity and fronts of the analysis of DWD."""
     w, h, n, rows = read_png(data)
@@ -487,8 +494,7 @@ def read_analysis(data: bytes, published: dt.datetime) -> dict:
     for kind, count_of in share.items():
         cells = {c for c, n in count_of.items() if n * 4 > GROUP ** 2}
         out[str(kind)] = describe(cells, geo, 2, 8, 12)
-    # Analyses are for 00, 06, 12 and 18 UTC and are published less than 6 h later.
-    valid = published.replace(hour=published.hour // 6 * 6, minute=0, second=0, microsecond=0)
+    valid = analysis_time(published)
     return {"valid": f"{valid:%Y-%m-%dT%H:%MZ}", "published": f"{published:%Y-%m-%dT%H:%MZ}",
             "hours": 0, "lines": out}
 

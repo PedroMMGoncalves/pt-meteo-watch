@@ -28,6 +28,7 @@ test("values are interpolated between points, and only inside the forecast", () 
   assert.ok(Math.abs(sample(g, g.gusts[1], -17.2, 32.7) - 32.7) < 1e-4);
   assert.ok(Number.isNaN(sample(g, g.gusts[0], 5, 32.7)));
   assert.deepEqual([hourIndex(g, T + 20 * 60e3), hourIndex(g, T + 40 * 60e3), hourIndex(g, T + 3 * HOUR), hourIndex(g, T - HOUR)], [0, 1, -1, -1]);
+  assert.deepEqual([hourIndex(g, T + 20 * 60e3, true), hourIndex(g, T, true)], [1, 0]); // the gust of 12:00 to 13:00 has the time 13:00
 });
 
 /** Tiled GeoTIFF as sent by GeoServer: 3 x 2 cells of 1°, tiles of 2 x 2, two bands. */

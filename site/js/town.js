@@ -2,7 +2,7 @@
 // It shows values and the time of the peak. It never derives a level of risk.
 // The functions above "loading" are pure and tested in tests/.
 import { stored } from "./forecast.js";
-import { dayClock, esc, fmt, FUTURE_H, HOUR, LEVEL_NAME, local, midnights, typeShort } from "./model.js";
+import { clock, dayClock, esc, fmt, FUTURE_H, HOUR, LEVEL_NAME, local, midnights, typeShort } from "./model.js";
 import { get } from "./satellite.js";
 
 const WAVES = "wave_height_meteofrance_wave", LEVEL = "sea_level_height_msl_meteofrance_currents";
@@ -58,11 +58,12 @@ export function periods(data, now) {
 }
 
 /** Values of one hour in words, for the time cursor and the pointer. */
+/** Values for the hour that ends at t: total rain, highest gust, and the waves at its end. */
 export function readout(data, t) {
   const i = Math.round((t - data.times[0]) / HOUR);
   if (!(i >= 0 && i < data.times.length)) return "";
   const say = (name, v, unit, digits = 1) => (v === null || v === undefined ? "" : `${name} ${fmt(v, digits)} ${unit}`);
-  return `${dayClock(data.times[i])}: ${[say("chuva", data.rain[i], "mm"), say("rajadas", data.gusts[i], "km/h", 0),
+  return `${dayClock(data.times[i] - HOUR)} às ${clock(data.times[i])}: ${[say("chuva", data.rain[i], "mm"), say("rajadas", data.gusts[i], "km/h", 0),
     say("ondas", data.waves?.[i], "m")].filter(Boolean).join(", ")}`;
 }
 

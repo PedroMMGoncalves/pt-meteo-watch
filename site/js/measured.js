@@ -1,6 +1,6 @@
 // Compares a warning with what the stations of its area measured. No DOM.
 // Criteria: IPMA, "Critérios de Emissão dos Avisos Meteorológicos", read on 2026-12-28.
-import { HOUR, LEVELS, regionOf, series, stateAt } from "./model.js";
+import { HOUR, LEVELS, regionOf, series } from "./model.js";
 import { plausible, rainTotal } from "./extremes.js";
 
 export const CRITERIA_URL = "https://www.ipma.pt/pt/enciclopedia/otempo/sam/index.html?page=criterios.xml";
@@ -51,11 +51,12 @@ export const comparable = (type) => metrics(type, "PTO").length > 0;
 const sum = (list) => Math.round(list.reduce((a, b) => a + b, 0) * 10) / 10;
 
 /** Most extreme value of each metric in one area, from the start of the warning to
- *  now (or its end). The observations cover the last 24 h only.
+ *  now (or its end). A record is for the hour that ends at its time, so the one stamped at
+ *  the start of the warning is left out. The observations cover the last 24 h only.
  *  @param stations [{id, name}] of that area */
 export function measure({ type, start, end }, area, stations, observations, now) {
   const to = Math.min(end, now);
-  const inside = stations.map((s) => ({ ...s, rows: series(observations, s.id).filter((r) => r.t >= start && r.t <= to) }));
+  const inside = stations.map((s) => ({ ...s, rows: series(observations, s.id).filter((r) => r.t > start && r.t <= to) }));
   return metrics(type, area).map((metric) => {
     const { field, hours, cold } = metric;
     let best = null, count = 0;
@@ -81,12 +82,11 @@ const NEAR = 0.8;
 /** Stations that meet or are close to IPMA's criteria for rain (1 h and 6 h) and mean
  *  wind (Azores only). Temperature is left out: its criteria need 48 h, and there are
  *  observations for 24 h. One entry per station and type, and those without a
- *  warning of that type in force come first.
+ *  warning of that type while it was measured come first.
  *  @param stations Map of area to [{id, name}]; @param rows Map of station id to series */
 export function nearCriteria(stations, rows, warnings, now) {
   const out = [];
   for (const [area, list] of stations) for (const type of ["precipitação", "vento"]) {
-    const warned = warnings.some((w) => w.area === area && w.type.toLowerCase() === type && stateAt(w, now) === "on");
     for (const s of list) {
       let best = null;
       for (const metric of metrics(type, area)) {
@@ -100,7 +100,8 @@ export function nearCriteria(stations, rows, warnings, now) {
         if (top.value < NEAR * limits[0]) continue;
         const level = reached(top.value, limits);
         const rank = (level ? LEVELS[level] : 0) + top.value / limits[0] / 100;
-        if (!best || rank > best.rank) best = { ...metric, id: s.id, station: s.name, area, type, value: top.value, t: top.t, level, warned, rank };
+        if (!best || rank > best.rank) best = { ...metric, id: s.id, station: s.name, area, type, value: top.value, t: top.t, level, rank,
+          warned: warnings.some((w) => w.area === area && w.type.toLowerCase() === type && w.start < top.t && w.end > top.t - hours * HOUR) };
       }
       if (best) out.push(best);
     }

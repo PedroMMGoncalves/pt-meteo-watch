@@ -91,6 +91,10 @@ class Analysis(unittest.TestCase):
         with self.assertRaises(f.ChartError):
             f.check_analysis(lambda x, y: (133, 146, 163))  # no land where it should be
 
+    def test_time_of_an_analysis_that_is_late(self):
+        for hour, minute, valid in ((8, 31, 6), (10, 40, 6), (0, 5, 18), (12, 50, 6), (13, 30, 12)):
+            self.assertEqual(f.analysis_time(dt.datetime(2026, 12, 29, hour, minute, tzinfo=UTC)).hour, valid)
+
     def test_known_charts_are_not_read_again(self):
         old = [{"valid": "2026-12-29T06:00Z", "published": "2026-12-29T08:31Z", "hours": 0, "lines": {}}]
         def get(url, known):

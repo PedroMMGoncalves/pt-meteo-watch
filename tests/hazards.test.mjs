@@ -118,3 +118,8 @@ test("the next warning is the first that starts after the chosen time", () => {
   assert.equal(nextStart(list, T + 2 * HOUR), T + 5 * HOUR);
   assert.equal(nextStart(list, T + 9 * HOUR), null);
 });
+
+test("the readout of a municipality names the hour that the rain covers", async () => {
+  const { readout } = await import("../site/js/town.js"), t = Date.parse("2026-12-29T10:00:00Z");
+  assert.equal(readout({ times: [t, t + 36e5], rain: [0, 5], gusts: [20, 30], waves: null }, t + 36e5).replace(/^\S+ /, ""), "10:00 às 11:00: chuva 5 mm, rajadas 30 km/h");
+});
