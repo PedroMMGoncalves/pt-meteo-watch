@@ -349,7 +349,7 @@ async function stormView(index, { id }, now) {
   const [storm, towns] = await Promise.all([read(`storms/${id}.json`, JSON.parse), local$("data/towns.json")]);
   if (!storm) return `${heading("Tempestade desconhecida")}<p>Essa ficha não existe. <a href="#tempestades">Ver todas as tempestades</a></p>`;
   return event(index, { area: "c", from: storm.from, to: storm.to }, now, { title: `Tempestade ${esc(storm.name)}, ${ev.spanName(storm.from, storm.to)}`,
-    top: `<p><a href="#tempestades">Todas as tempestades</a></p>${sr.factsHtml(storm)}`, photos: sr.photosHtml(storm.photos, towns, storm.accessed) });
+    top: `<p><a href="#tempestades">Todas as tempestades</a></p>${sr.factsHtml(storm)}`, photos: sr.photosHtml(storm.photos, towns, storm.accessed), doubt: sr.doubtHtml(storm), keep: sr.trusted(storm) });
 }
 /** Report of some days in a place. A storm has its own title, facts and photos around it. */
 async function event(index, to, now, storm = null) {
@@ -367,7 +367,7 @@ async function event(index, to, now, storm = null) {
     hasOccurrences ? local$("data/towns.json") : null, hasOccurrences ? readAll(months.concat(today.slice(0, 7)).filter((m, i, l) => l.indexOf(m) === i && m >= "2026-12").map((m) => `occurrences/${m}.csv`), x.parseCsv) : null]);
   const here = (ipma ?? []).filter((s) => areas.includes(s.area)), names = new Map([...here.map((s) => [s.id, { name: s.name, area: areas.length > 1 ? s.area : null }]), ...(old ?? []).map((s) => [s.id, { name: s.name, area: areas.length > 1 ? s.area : null, href: hs.link(s.id, from.slice(0, 7)) }])]);
   const records = Object.fromEntries([["rain", "rain_max_day"], ["wind_max", "wind_max_day"], ["tmax", "tmax_day"], ["tmin", "tmin_day"]].map(([k, d]) => [k, new Map((old ?? []).filter((s) => s[`${k}_from`]).map((s) => [s.id, { day: s[d], since: s[`${k}_from`].slice(0, 4), years: s.to.slice(0, 4) - s[`${k}_from`].slice(0, 4) }]))]));
-  const texts = metar.filter(Boolean), d = { area, from, to: end, names, records, mainland, ipma: ev.fromDays(recent.map((day, i) => ({ day, rows: daily[i] })), new Set(here.map((s) => s.id))), snirh: ev.fromYears(snirh.flatMap((r) => r ?? []), from, end),
+  const texts = metar.filter(Boolean), d = { area, from, to: end, names, records, mainland, ipma: ev.fromDays(recent.map((day, i) => ({ day, rows: daily[i] })), new Set(here.map((s) => s.id))), snirh: ev.fromYears(snirh.flatMap((r) => r ?? []).filter(storm?.keep ?? (() => true)), from, end),
     warnings: episodes && ev.warningsOf(episodes.flat(), areas, from, end), partialWarnings: from <= "2026-12-28", occurrences: occurrences && ev.occurrencesOf(occurrences.flatMap((r) => r ?? []), towns, areas, from, end), partialOccurrences: from <= "2026-12-29",
     gusts: texts.length ? ev.gustsOf(texts, features.features, areas, from, end) : [] };
   shown = d;
@@ -378,7 +378,7 @@ async function event(index, to, now, storm = null) {
   return `${heading(storm?.title ?? `${st.placeName(area)}, ${ev.spanName(from, end)}`)}${storm ? storm.top : `<div class="noprint">${form}</div>`}
     <p class="caption noprint"><button type="button" class="print">Imprimir ou guardar em PDF</button> <button type="button" class="print" id="evcopy">Copiar ligação</button> ${some ? '<button type="button" class="print" id="evcsv">Descarregar valores (CSV)</button>' : ""} <span id="evdone" role="status"></span></p>
     ${storm?.photos ?? ""}<section><h3>${storm ? "Medido nas estações do continente" : "Resumo"}</h3>${ev.summaryHtml(d)}${open ? "<p><strong>Provisório.</strong> Ainda podem chegar valores destes dias.</p>" : ""}
-      <p class="muted">São valores de estações, que são pontos: entre elas pode ter chovido ou ventado mais. Só entram valores medidos, depois do controlo de qualidade desta página.</p></section>
+      <p class="muted">São valores de estações, que são pontos: entre elas pode ter chovido ou ventado mais. Só entram valores medidos, depois do controlo de qualidade desta página.</p>${storm?.doubt ?? ""}</section>
     ${ev.warningsHtml(d, (e) => x.stateOf(e, null, now, Date.parse(index.last_check)))}${["rain", "wind_max", "tmax", "tmin"].map((k) => ev.variableHtml(k, d)).join("")}${ev.occurrencesHtml(d)}
     <p class="caption">Relatório de uma página independente e não oficial, feito a ${st.periodName(today)}, às ${local(now).time}. Fontes: IPMA; SNIRH, Agência Portuguesa do Ambiente; ANEPC; NOAA (aeródromos). ${esc(location.origin + location.pathname)}${ev.link(area, from, end)}</p>`;
 }

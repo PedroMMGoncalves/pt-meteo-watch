@@ -1,0 +1,106 @@
+{
+ "id": "gong",
+ "name": "Gong",
+ "from": "2013-01-18",
+ "to": "2013-01-19",
+ "accessed": "2026-12-29",
+ "note": "O nome não é do IPMA, que só mais tarde começou a dar nomes às tempestades. Na altura falou-se sobretudo no temporal de 19 de janeiro.",
+ "facts": [
+  {
+   "title": "Rajada mais forte medida",
+   "value": "140 km/h",
+   "note": "Cabo Carvoeiro, 19 de janeiro. Boletim do inverno de 2012-2013, IPMA",
+   "source": "https://www.ipma.pt/resources.www/docs/im.publicacoes/edicoes.online/20130321/qCCTjdovCtfmEtpjdYTI/cli_20121201_20130228_pcl_sz_co_pt.pdf"
+  }
+ ],
+ "photos": [
+  {
+   "town": "1312",
+   "parish": "",
+   "title": "Remoção de uma árvore caída na Praça Filipa de Lencastre",
+   "credit": "",
+   "publisher": "jornal i",
+   "archived": "2013-02-01",
+   "page": "https://arquivo.pt/wayback/20130201001203/http://www.ionline.pt/fotogaleria/mau-tempo-pais-acorda-chuva-ventos-fortes-cortes-no-transito-queda-arvores-sem-comunicac",
+   "image": "https://arquivo.pt/wayback/20130201001440im_/http://www.ionline.pt/sites/default/files/imagecache/iphotogallery_main_big/imagens/port-ramo-caido.jpg",
+   "place_from": "caption"
+  },
+  {
+   "town": "0603",
+   "parish": "",
+   "title": "Árvore caída na Avenida Inês de Castro",
+   "credit": "",
+   "publisher": "Diário As Beiras",
+   "archived": "2013-01-19",
+   "page": "https://arquivo.pt/wayback/20130119160221/http://www.asbeiras.pt/",
+   "image": "https://arquivo.pt/wayback/20130119161537im_/http://www.asbeiras.pt/wp-content/uploads/2013/01/MAU-TEMPO-COIMBRA-13-AA-495x278.jpg",
+   "place_from": "caption"
+  },
+  {
+   "town": "1106",
+   "parish": "",
+   "title": "Árvore derrubada numa praça, ainda no local semanas depois",
+   "credit": "Fernanda Ribeiro",
+   "publisher": "O Corvo",
+   "archived": "2013-11-10",
+   "page": "https://arquivo.pt/wayback/20131110231040/http://ocorvo.pt/tag/ambiente/page/2/",
+   "image": "https://arquivo.pt/wayback/20131110231309im_/http://ocorvo.pt/wp-content/uploads/2013/03/Arvore-1b-FR.jpg",
+   "place_from": "text"
+  },
+  {
+   "town": "1318",
+   "parish": "",
+   "title": "Rua inundada",
+   "credit": "",
+   "publisher": "O Notícias da Trofa",
+   "archived": "2013-01-23",
+   "page": "https://arquivo.pt/wayback/20130123192259/http://www.onoticiasdatrofa.pt/ntt/index.php/ultimas-noticias/trofa/10103-mautempojaneiro2013",
+   "image": "https://arquivo.pt/wayback/20130119162438im_/http://www.onoticiasdatrofa.pt/ntt/images/stories/ano2013/trofa/inundacaoazenhabairros.jpg",
+   "place_from": "text"
+  },
+  {
+   "town": "1010",
+   "parish": "",
+   "title": "Árvores caídas sobre a estrada",
+   "credit": "Câmara Municipal da Marinha Grande",
+   "publisher": "TVI24",
+   "archived": "2013-01-24",
+   "page": "https://arquivo.pt/wayback/20130124054702/http://www.tvi24.iol.pt/fotos/sociedade/1/298084",
+   "image": "https://arquivo.pt/wayback/20130124054943im_/http://www.tvi24.iol.pt/multimedia/oratvi/multimedia/imagem/id/13788787",
+   "place_from": "caption"
+  },
+  {
+   "town": "1010",
+   "parish": "",
+   "title": "Limpeza de uma estrada junto ao pinhal",
+   "credit": "Câmara Municipal da Marinha Grande",
+   "publisher": "TVI24",
+   "archived": "2013-01-24",
+   "page": "https://arquivo.pt/wayback/20130124054702/http://www.tvi24.iol.pt/fotos/sociedade/1/298084",
+   "image": "https://arquivo.pt/wayback/20130124054902im_/http://www.tvi24.iol.pt/multimedia/oratvi/multimedia/imagem/id/13788789",
+   "place_from": "caption"
+  },
+  {
+   "town": "0111",
+   "parish": "",
+   "title": "Árvore caída num caminho da Mata do Buçaco",
+   "credit": "",
+   "publisher": "Jornal da Mealhada",
+   "archived": "2013-01-22",
+   "page": "https://arquivo.pt/wayback/20130122160900/http://www.jornaldamealhada.com/noticias/Print.aspx?idcont=1093",
+   "image": "https://arquivo.pt/wayback/20130122160439im_/http://media.jornaldamealhada.com/multimedia/fotos/1093/0003C182789CCD.JPG",
+   "place_from": "text"
+  },
+  {
+   "town": "1207",
+   "parish": "",
+   "title": "Automóvel atingido por uma árvore",
+   "credit": "Nuno Veiga, Lusa",
+   "publisher": "jornal i",
+   "archived": "2013-02-01",
+   "page": "https://arquivo.pt/wayback/20130201001203/http://www.ionline.pt/fotogaleria/mau-tempo-pais-acorda-chuva-ventos-fortes-cortes-no-transito-queda-arvores-sem-comunicac",
+   "image": "https://arquivo.pt/wayback/20130201001500im_/http://www.ionline.pt/sites/default/files/imagecache/iphotogallery_main_big/imagens/elvas.jpg",
+   "place_from": "caption"
+  }
+ ]
+}

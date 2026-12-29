@@ -14,7 +14,11 @@ export const listHtml = (list) => `<p class="muted">Tempestades com nome, com os
   <section><ul class="storms">${[...list].sort((a, b) => b.from.localeCompare(a.from)).map((s) => `<li><a href="${link(s.id)}">${esc(s.name)}</a><small>${spanName(s.from, s.to)}</small></li>`).join("")}</ul></section>`;
 
 export const factsHtml = (storm) => `<section><h3>O que ficou registado</h3><div class="cards">${storm.facts.map((f) => `<div class="stat"><span>${esc(f.title)}</span><strong>${esc(f.value)}</strong><small>${esc(f.note)}. <a href="${safe(f.source)}">Fonte</a></small></div>`).join("")}</div>
-  <p class="muted">Este valor vem de notícias, não deste arquivo. Os das secções seguintes são os das estações guardadas aqui.</p></section>`;
+  <p class="muted">Valores do IPMA e de notícias, não deste arquivo. Os das secções seguintes são os das estações guardadas aqui.</p>${storm.note ? `<p>${esc(storm.note)}</p>` : ""}</section>`;
+
+/** Values that a comparison with the stations nearby shows to be wrong or very doubtful. They stay out of the lists. */
+export const doubtHtml = (storm) => (storm.doubtful?.length ? `<p><strong>Fora destas listas, por serem duvidosos:</strong> ${storm.doubtful.map((d) => esc(d.text)).join("; ")}.</p>` : "");
+export const trusted = (storm) => (row) => !storm.doubtful?.some((d) => d.id === row.id && d.variable === row.variable);
 
 /** Photos by municipality. Only addresses of Arquivo.pt are shown. */
 export function photosHtml(photos, towns, accessed) {

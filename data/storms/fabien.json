@@ -1,0 +1,96 @@
+{
+ "id": "fabien",
+ "name": "Fabien",
+ "from": "2019-12-21",
+ "to": "2019-12-22",
+ "accessed": "2026-12-29",
+ "note": "Chegou um dia depois da tempestade Elsa. As cheias do Mondego vêm da chuva das duas.",
+ "facts": [
+  {
+   "title": "Ocorrências, Elsa e Fabien em conjunto",
+   "value": "mais de 11 600",
+   "note": "A maioria inundações e quedas de árvores. Lusa, na Renascença",
+   "source": "https://arquivo.pt/wayback/20200104011151/https://rr.sapo.pt/2019/12/22/pais/comboios-suspensos-inundacoes-e-casas-evacuadas-veja-os-estragos-deixados-por-elsa/especial/176063/"
+  }
+ ],
+ "doubtful": [
+  {
+   "id": "snirh-920686044",
+   "variable": "rain",
+   "text": "Sobral da Serra (Guarda), com 60 mm de chuva no dia 23, quando quase todas as vizinhas tiveram 5 mm ou menos"
+  },
+  {
+   "id": "snirh-920685412",
+   "variable": "rain",
+   "text": "Lamoso (Porto), com 120 mm no dia 22 e 54 mm no dia 23, quando as vizinhas tiveram 20 mm ou menos e 9 mm ou menos"
+  }
+ ],
+ "photos": [
+  {
+   "town": "0308",
+   "parish": "",
+   "title": "Rua com água, na noite de 21 de dezembro",
+   "credit": "",
+   "publisher": "Guimarães Digital",
+   "archived": "2020-02-18",
+   "page": "https://arquivo.pt/wayback/20200218190910/https://www.guimaraesdigital.com/index.php/informacao/ambiente/57631-depressao-fabien-provocou-varias-inundacoes-e-quedas-de-arvores-em-guimaraes",
+   "image": "https://arquivo.pt/wayback/20200218181324im_/https://www.guimaraesdigital.com/cache/images/mpmcache/5c9c9c01837656916bd70290123c421f_w1000.jpg",
+   "place_from": "text"
+  },
+  {
+   "town": "0308",
+   "parish": "",
+   "title": "Rio fora do leito",
+   "credit": "",
+   "publisher": "Guimarães Digital",
+   "archived": "2019-12-22",
+   "page": "https://arquivo.pt/wayback/20191222183857/https://www.guimaraesdigital.com/index.php?a=noticias&c=6&start=55614",
+   "image": "https://arquivo.pt/wayback/20191222180819im_/https://www.guimaraesdigital.com/cache/resized/baab62dc06b702902269a63b65f8ef56.jpg",
+   "place_from": "text"
+  },
+  {
+   "town": "0610",
+   "parish": "",
+   "title": "Estrada coberta de detritos, em Formoselha",
+   "credit": "",
+   "publisher": "Correio da Manhã",
+   "archived": "2019-12-22",
+   "page": "https://arquivo.pt/wayback/20191222184332/https://www.cmjornal.pt/sociedade/clima/detalhe/depressao-fabien-deixa-rasto-de-destruicao-em-varias-aldeias-de-coimbra-veja-as-imagens?ref=HP_PrimeirosDestaques",
+   "image": "https://arquivo.pt/wayback/20191222184523im_/https://cdn1.cmjornal.pt/images/2019-12/img_900x509$2019_12_22_09_49_31_911739.jpg",
+   "place_from": "caption"
+  },
+  {
+   "town": "0610",
+   "parish": "",
+   "title": "Casa rodeada de água, em Formoselha",
+   "credit": "",
+   "publisher": "Correio da Manhã",
+   "archived": "2019-12-22",
+   "page": "https://arquivo.pt/wayback/20191222184332/https://www.cmjornal.pt/sociedade/clima/detalhe/depressao-fabien-deixa-rasto-de-destruicao-em-varias-aldeias-de-coimbra-veja-as-imagens?ref=HP_PrimeirosDestaques",
+   "image": "https://arquivo.pt/wayback/20191222184500im_/https://cdn3.cmjornal.pt/images/2019-12/img_900x509$2019_12_22_09_49_31_911740.jpg",
+   "place_from": "caption"
+  },
+  {
+   "town": "0610",
+   "parish": "",
+   "title": "Cheia do Mondego",
+   "credit": "Fernando Fontes, Global Imagens",
+   "publisher": "Dinheiro Vivo",
+   "archived": "2020-01-03",
+   "page": "https://arquivo.pt/wayback/20200103203114/https://www.dinheirovivo.pt/economia/1403651/?utm_source=feedburner&utm_medium=feed&utm_campaign=Feed%3A+DV-economia+%28DV+-+Economia%29",
+   "image": "https://arquivo.pt/wayback/20200103185244im_/https://www.dinheirovivo.pt/wp-content/uploads/2020/01/36466290_GI221219FERNANDOFONTES011_WEB-1060x594.jpg",
+   "place_from": "caption"
+  },
+  {
+   "town": "0603",
+   "parish": "",
+   "title": "Parque Verde do Mondego coberto de água",
+   "credit": "",
+   "publisher": "Correio da Manhã",
+   "archived": "2019-12-24",
+   "page": "https://arquivo.pt/wayback/20191224002723/https://www.cmjornal.pt/sociedade/clima/detalhe/ainda-preocupa-mas-nao-com-o-mesmo-grau-de-intensidade-protecao-civil-mantem-alerta-em-montemor-o-velho?ref=Sociedade_DestaquesPrincipais",
+   "image": "https://arquivo.pt/wayback/20191222184205im_/https://cdn5.cmjornal.pt/images/2019-12/img_900x509$2019_12_21_18_39_20_911639.jpg",
+   "place_from": "caption"
+  }
+ ]
+}

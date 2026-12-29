@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 globalThis.window = { innerWidth: 1440 };
 globalThis.devicePixelRatio = 1;
-const { factsHtml, listHtml, photosHtml } = await import("../site/js/storms.js");
+const { doubtHtml, factsHtml, listHtml, photosHtml, trusted } = await import("../site/js/storms.js");
 const { route } = await import("../site/js/episodes.js");
 
 const json = (path) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), "utf8")), towns = json("site/data/towns.json");
@@ -21,6 +21,12 @@ test("photos come only from Arquivo.pt and their text is escaped", () => {
   assert.doesNotMatch(html, /<img/); // the photos open at Arquivo.pt
   assert.match(html, /Muro &#60;b&#62;/);
   assert.doesNotMatch(html, /Outra|Script|example\.org/);
+});
+test("doubtful values stay out of the lists and are named", () => {
+  const storm = { doubtful: [{ id: "snirh-1", variable: "rain", text: "Serra, com 298 mm" }] };
+  assert.deepEqual([["snirh-1", "rain"], ["snirh-1", "wind_max"], ["snirh-2", "rain"]].map(([id, variable]) => trusted(storm)({ id, variable })), [false, true, true]);
+  assert.match(doubtHtml(storm), /Serra, com 298 mm/);
+  assert.equal(doubtHtml({}), "");
 });
 test("the files of the storms are complete", () => {
   const index = json("data/storms/index.json"), codes = new Set(towns.map((t) => t.code));

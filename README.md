@@ -515,6 +515,7 @@ measured values of the days of a storm with links to photos of the damage, by mu
 are found with the image search of [Arquivo.pt](https://arquivo.pt/) and looked at one by one, because a
 caption often belongs to another picture. Only the link, a short title, the author when known and the
 place are kept. `place_from` says where the place was read: caption, text of the page or name of the file.
+`doubtful` lists values that the stations nearby contradict: the page names them and leaves them out.
 To add a storm, write `data/storms/<id>.json` and its line in `data/storms/index.json`.
 
 ## Warning episodes and reports
