@@ -35,6 +35,12 @@ jobs:
         continue-on-error: true
         run: python3 scripts/fronts.py
 
+      # Daily and monthly series, made from the data above. The next run tries again what fails here.
+      - name: Series
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: python3 scripts/series.py update
+
       # Also after a failure: the log of failed runs is part of the archive.
       - name: Commit data
         if: ${{ !cancelled() }}
