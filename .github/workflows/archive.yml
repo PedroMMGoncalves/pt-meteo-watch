@@ -81,6 +81,27 @@ jobs:
         timeout-minutes: 1
         run: python3 scripts/metar.py
 
+      # Tables for the page of episodes, made from the data above
+      - name: Episodes
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 1
+        run: python3 scripts/episodes.py
+
+      # The month before, once, when its last day of observations is closed
+      - name: Monthly report
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 1
+        run: python3 scripts/report.py due
+
+      # Finished days against the stations; the only download is one day of ICON from Open-Meteo
+      - name: Comparison
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 1
+        run: python3 scripts/compare.py
+
       # Also after a failure: the log of failed runs is part of the archive.
       - name: Commit data
         if: ${{ !cancelled() }}

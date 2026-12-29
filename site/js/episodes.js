@@ -129,7 +129,7 @@ export function route(hash) {
 // -------------------------------------------------------------------- stations
 
 export const METRIC = {
-  rain_1h: "Chuva em 1 h", rain_6h: "Chuva em 6 h", rain_day: "Chuva num dia (0 às 23 h UTC)", wind_mean: "Vento médio",
+  rain_1h: "Chuva em 1\u00a0h", rain_6h: "Chuva em 6\u00a0h", rain_day: "Chuva num dia (0 às 23 h UTC)", wind_mean: "Vento médio",
   temp_max: "Temperatura mais alta", temp_min: "Temperatura mais baixa",
 };
 const BY_TYPE = {
@@ -165,7 +165,7 @@ export function measuredOf(rows, e) {
   }
   return { list, note, verdict };
 }
-export const coverage = (r) => `${r.withData} de ${r.stations} ${r.stations === 1 ? "estação" : "estações"} com valores, ${fmt((100 * r.present) / r.expected, 0)} % das horas`;
+export const coverage = (r) => `${r.withData} de ${r.stations} ${r.stations === 1 ? "estação" : "estações"} com valores, ${fmt((100 * r.present) / r.expected, 0)}\u00a0% das horas`;
 
 // ----------------------------------------------------------------------- waves
 

@@ -30,6 +30,9 @@ what was warned can be compared with what was measured.
 | `data/series/` | Daily, monthly and annual series with marked gap filling, see [Time series](#time-series) | every 6 h |
 | `data/series/rain.csv` | Rain of the last 7 and 30 days per station, with the hours measured, without history | every 6 h |
 | `data/metar/YYYY/YYYY-MM-DD.csv` | Weather reports of 21 aerodromes (METAR and SPECI): raw report, mean wind and gust in knots | every run |
+| `data/episodes/` | Warning episodes, their versions and station values, see [Warning episodes and reports](#warning-episodes-and-reports) | every run |
+| `data/reports/` | Report of each complete month (JSON and CSV) | monthly |
+| `data/comparison/` | Warnings and the ICON forecast against the stations | daily |
 | `data/fronts.json` | Fronts of the current analysis and forecast charts, without history | when a chart is new |
 | `data/radar/YYYY-MM.csv` | Radar rain of the hour at the mainland stations, wet hours only, see [Other sources](#other-sources-kept) | every 6 h |
 | `data/radar/YYYY-MM-hours.csv` | Every radar hour read, dry ones included | every 6 h |
@@ -300,6 +303,40 @@ asks for much more. Repeat the check after 30 days of archive, and each season.
 gives the last 24 h. Later than that the hours are lost and stay empty (`hours_without_data`).
 After a change of the rules, run `python scripts/series.py rebuild` and commit `data/series`.
 
+## Warning episodes and reports
+
+The page [`episodios.html`](https://pedrommgoncalves.github.io/pt-meteo-watch/episodios.html) shows
+what the archive can tell. All its files are derived and can be built again.
+
+**Episodes** (`scripts/episodes.py`; columns in [`data/episodes/README.md`](data/episodes/README.md)).
+An episode is the warning of one type in one area, followed from check to check while its
+periods overlap or are at most 3 h apart.
+
+- "First seen" is not "issued". Each event has the check that saw it and the one before,
+  which did not, so a lead time is a range. Warnings present in the first check of the
+  archive (2026-12-28 22:54 UTC) only have a minimum.
+- A warning gone when its end also fell between the two checks counts as ended, not as withdrawn.
+- Station values are the extremes at the stations of the area while the warning was in force,
+  with the stations and hours present. They are not the extremes of the area.
+- The waves of a sea state warning are modelled (ECMWF WAM, from Open-Meteo), at one point off
+  the coast of each area. The browser reads them when the sheet is opened; nothing is stored.
+
+**Monthly report** (`scripts/report.py`): hours under warning by area, type and level, changes,
+station extremes and completeness of the archive. It is made once, when the last day is closed
+(normally on the 2nd). A month that began before the archive is refused, so the first is January
+2027. More hours of warning do not mean worse weather, and there is no ranking or trend.
+
+**Comparisons** (`scripts/compare.py`), for finished days:
+
+- Rain warnings, and wind warnings in the Azores, against the criteria for 1 h and 6 h of rain and
+  for mean wind. The result is "criterion reached at a station" or "not seen at the stations",
+  which does not mean that it did not happen. "Not seen" needs 80 % of the station hours. The
+  summary starts after 182 days, about one wet season, and is never given by district.
+- ICON 1, 2 and 3 days ahead, from Open-Meteo's Previous Runs API: two requests for each finished
+  day, tried again for 10 days. It verifies ICON, not IPMA. Results start after 30 days for temperature
+  and mean wind. Rain is only described, after 182 days. The mean of the forecasts at the two ends
+  of each hour is compared with IPMA's hourly mean, so hour 00 is left out.
+
 ## Limits
 
 - Warnings are issued by district or island group. They record what was
@@ -329,6 +366,9 @@ python scripts/archive.py warnings
 python scripts/archive.py stations
 python scripts/series.py update  # derived series
 python scripts/series.py check   # error of the gap filling
+python scripts/episodes.py       # warning episodes; --rebuild after a change of the rules
+python scripts/report.py 2027-01 # report of one month
+python scripts/compare.py        # comparisons with the stations
 python scripts/pressure.py pressure.gz
 python scripts/radar_rain.py     # --force reads before the 6 h have passed
 python scripts/keep.py fronts    # or criteria, or fire

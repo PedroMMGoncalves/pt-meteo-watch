@@ -71,7 +71,7 @@ test("comparison with the criterion, in the agreed words", () => {
   assert.equal(x.measuredOf([row("wind_mean")], e).verdict, null); // sea state is not measured
   assert.equal(x.measuredOf([row("wind_mean")], { ...e, type: "Vento" }).verdict, null); // gusts on the mainland
   assert.equal(x.measuredOf([row("wind_mean", { level_reached: "yellow" })], { ...e, type: "Vento", area: "ACE" }).verdict.key, "yellow");
-  assert.equal(x.coverage(x.measuredOf([row("wind_mean")], e).list[0]), "8 de 9 estações com valores, 95 % das horas");
+  assert.equal(x.coverage(x.measuredOf([row("wind_mean")], e).list[0]), "8 de 9 estações com valores, 95\u00a0% das horas");
 });
 
 test("waves: highest inside the warning, and an error without values", () => {
