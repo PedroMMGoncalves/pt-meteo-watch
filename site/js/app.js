@@ -108,6 +108,10 @@ function createMaps() {
     map.createPane("fronts").style.zIndex = 214;
     map.createPane("lines").style.zIndex = 211;
     map.createPane("plates").style.zIndex = 214;
+    map.createPane("casing").style.zIndex = 390; // dark edge under the limits, above every layer
+    map.createPane("names").style.zIndex = 610;
+    // White lines on white clouds cannot be seen: each one goes over a wider dark line
+    L.geoJSON(state.areas, { pane: "casing", interactive: false, style: { fill: false, color: "#0B1216", weight: main ? 4.5 : 3, opacity: 0.8 } }).addTo(map);
     const areas = L.geoJSON(state.areas, {
       onEachFeature: (f, layer) => layer.on("click", (e) => pickArea(i, f.properties.code, e)),
     });
@@ -185,13 +189,19 @@ function assignRegions() {
 
 /** Coasts and borders of the neighbours, so that Portugal is not alone on dark images. */
 const COUNTRIES = [["Espanha", 40.3, -4.2], ["Marrocos", 32.2, -6.3], ["França", 46.6, 2.3], ["Irlanda", 53.2, -8], ["Reino Unido", 52.6, -1.6], ["Argélia", 32.5, 2.5], ["Islândia", 64.9, -18.6], ["Itália", 42.9, 12.4], ["Alemanha", 51, 10.2]];
+/** Names beside the islands: the two groups in the wide views, each island in the view of its region. */
+const ARCHIPELAGOS = [["Açores", 40.15, -28.2], ["Madeira", 33.35, -16.75]];
+const ISLANDS = { a: [["Corvo", 39.79, -31.1], ["Flores", 39.3, -31.2], ["Graciosa", 39.17, -28.02], ["Terceira", 38.72, -26.5], ["São Jorge", 38.82, -27.95], ["Pico", 38.33, -28.3], ["Faial", 38.7, -28.82], ["São Miguel", 37.98, -25.5], ["Santa Maria", 36.74, -25.45]],
+  m: [["Madeira", 32.93, -17], ["Porto Santo", 33.17, -16.33], ["Desertas", 32.5, -16.35]] };
 function drawLines(slot) {
   if (!state.lines) return;
   slot.lines?.remove();
   const main = slot === slots[0], style = { pane: "lines", interactive: false, color: "#DCE8EC" };
   slot.lines = L.layerGroup([
-    L.polyline(state.lines.coast, { ...style, weight: main ? 1 : 0.7, opacity: 0.6 }),
-    L.polyline(state.lines.borders, { ...style, weight: main ? 1.2 : 0.7, opacity: 0.6, dashArray: "6 3 1.5 3" }),
+    ...[state.lines.coast, state.lines.borders].map((l) => L.polyline(l, { ...style, color: "#0B1216", weight: main ? 3.5 : 2.2, opacity: 0.55 })),
+    L.polyline(state.lines.coast, { ...style, weight: main ? 1.3 : 0.8, opacity: 0.9 }),
+    L.polyline(state.lines.borders, { ...style, weight: main ? 1.4 : 0.8, opacity: 0.9, dashArray: "6 3 1.5 3" }),
+    ...(main ? (wide(slot.region) ? ARCHIPELAGOS : ISLANDS[slot.region] ?? []).map(([name, lat, lon]) => L.marker([lat, lon], { pane: "names", interactive: false, keyboard: false, icon: L.divIcon({ className: "country island", iconSize: [0, 0], html: `<span>${name}</span>` }) })) : []),
     ...(main ? COUNTRIES.map(([name, lat, lon]) => L.marker([lat, lon], { pane: "lines", interactive: false, keyboard: false, icon: L.divIcon({ className: "country", iconSize: [0, 0], html: `<span>${name}</span>` }) })) : []),
   ]).addTo(slot.map);
 }
@@ -280,8 +290,8 @@ function drawAreas() {
       const tiny = on && m.regionOf(code) !== "c" && (inset || wide(slot.region));
       layer.setStyle({
         color: sel && !tiny ? "#fff" : none ? (calm ? COLOR.green : "#fff") : COLOR[s.level],
-        weight: none ? (sel ? 3 : 1) : tiny ? 7 * unit() : sel || s.level === "red" ? 3 : 2,
-        opacity: sel || !none || calm ? 1 : 0.65,
+        weight: none ? (sel ? 3 : inset ? 1.1 : 1.6) : tiny ? 7 * unit() : sel || s.level === "red" ? 3 : 2,
+        opacity: 1,
         fillColor: on ? COLOR[s.level] : "#fff",
         fillOpacity: ["incendio", "terreno"].includes(state.extra) && m.regionOf(code) === "c" ? 0 : on ? { yellow: 0.28, orange: 0.42, red: 0.62 }[s.level] : sel ? 0.14 : 0,
       });
