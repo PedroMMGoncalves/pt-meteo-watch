@@ -1748,7 +1748,7 @@ function chart(rows) {
 /** Statistics of a station of IPMA. Its record here is recent, so an older one is offered too. */
 function statsLink(s) {
   const long = sr.LONG[s.id], near = long ? null : nt.longRecord(s, [...(state.snirh?.values() ?? [])]);
-  return nt.toStats(`episodios.html#estacao=${s.id}`, "Médias, extremos e valores por dia, mês e ano, desde dezembro de 2026",
+  return nt.toStats(`episodios.html#estacao=${s.id}`, "Médias, extremos e valores por dia, mês e ano, desde dezembro de 2026. Pode guardá-los em CSV",
     long ? `<a href="episodios.html#historico=ipma-${long[0]}">Série longa do IPMA, de ${long[1]} a ${long[2]}</a>` : near ? nt.longText(near, `episodios.html#historico=${near.s.id}`) : "");
 }
 function drawStation() {

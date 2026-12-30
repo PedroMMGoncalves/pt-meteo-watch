@@ -5,6 +5,7 @@ import { parseCsv, when } from "./episodes.js";
 import { areaOptions, periodName, REGIONS } from "./stats.js";
 import { KINDS } from "./occurrences.js";
 import { AERODROMES, parseReports } from "./metar.js";
+import { toCsv } from "./export.js";
 
 export const MOST_DAYS = 31, FIRST = "2026-12-28"; // first whole day of the archive of IPMA
 const DAY = 24 * HOUR, KMH = 3.6, TOP = 10;
@@ -231,10 +232,10 @@ export function municipalHtml(rows, name) {
 
 /** The values of the tables, for a spreadsheet. */
 export function csvOf(d) {
-  const cell = (v) => (/[",\n]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v), out = [["rede", "estacao", "variavel", "unidade", "data", "valor", "duvidoso"].join()];
+  const out = [];
   for (const source of ["ipma", "snirh"]) for (const variable of Object.keys(SHIFT)) {
     const from = plus(d.from, source === "snirh" ? SHIFT[variable] : 0), name = { rain: "chuva", wind_max: source === "ipma" ? "vento medio, hora mais forte" : "vento maximo", tmin: "temperatura minima", tmax: "temperatura maxima" }[variable];
-    for (const r of d[source]?.[variable] ?? []) r.values.forEach((v, i) => { if (v !== null) out.push([source.toUpperCase(), d.names.get(r.id)?.name ?? r.id, name, UNIT[variable], plus(from, i), String(+v.toFixed(1)), r.doubt ? "sim" : ""].map(cell).join()); });
+    for (const r of d[source]?.[variable] ?? []) r.values.forEach((v, i) => { if (v !== null) out.push([source.toUpperCase(), d.names.get(r.id)?.name ?? r.id, name, UNIT[variable], plus(from, i), +v.toFixed(1), r.doubt ? "sim" : ""]); });
   }
-  return `${out.join("\n")}\n`;
+  return toCsv(["rede", "estacao", "variavel", "unidade", "data", "valor", "duvidoso"].map((n, i) => [n, (r) => r[i]]), out);
 }

@@ -27,9 +27,10 @@ export function join(today, old, silent = []) {
 /** "Vila Nova de Gaia (Porto)", or one name when both are the same or there is no municipality. */
 const placeOf = (town, area) => (town && town !== area ? `${town} (${area})` : area);
 /** The list of a place, with its map. */
+/** Stations of a place and network, by name. An aerodrome gets the area where it is. */
+export const listed = (all, { area, net }, features) => hs.inPlace(all.map((s) => ({ ...s, area: s.area || (s.net === "A" ? areaAt([s.lon, s.lat], features) : "") })), area).filter((s) => net === "T" || s.net === net).sort((a, b) => a.name.localeCompare(b.name, "pt") || a.net.localeCompare(b.net));
 export function listHtml(all, { area, net }, features, townOf = () => "") {
-  const placed = all.map((s) => ({ ...s, area: s.area || (s.net === "A" ? areaAt([s.lon, s.lat], features) : "") })), here = hs.inPlace(placed, area);
-  const list = here.filter((s) => net === "T" || s.net === net).sort((a, b) => a.name.localeCompare(b.name, "pt") || a.net.localeCompare(b.net)), mean = all.find((s) => s.id === "ipma-PT100");
+  const here = listed(all, { area, net: "T" }, features), list = here.filter((s) => net === "T" || s.net === net), mean = all.find((s) => s.id === "ipma-PT100");
   const count = (k) => (k === "T" ? here.length : here.filter((s) => s.net === k).length);
   return `<div class="statbar"><label>Local<select id="stationarea">${areaOptions(area)}</select></label>
       <div class="kinds" role="group" aria-label="Rede">${["T", "I", "A", "S"].map((k) => `<a href="${listLink(area, k)}"${k === net ? ' aria-current="true"' : ""}>${NETS[k]}</a>`).join("")}</div>

@@ -44,10 +44,11 @@ const mark = (v) => (v?.doubt ? " ?" : "");
 const DOUBT = "O sinal ? indica um udómetro que regista, ou pode registar, menos chuva desde 2001: a normal pode ser demasiado baixa.";
 const HOW = "Uma normal é a média de cada mês em 30 anos. As do IPMA são as que o instituto publicou para 1991-2020. As outras são calculadas por esta página, com pelo menos 24 dos 30 anos em todos os meses, e não são oficiais. Não estão corrigidas de mudanças de local ou de instrumento.";
 
+/** Stations of a place with a normal of this period and measure, by name. */
+export const listed = (all, { area, period, measure }, features) => inPlace(all.map((s) => ({ ...s, area: s.area || (s.lat === null ? "" : areaAt([s.lon, s.lat], features)) })), area).filter((s) => s.normals[period]?.[measure]).sort((a, b) => a.name.localeCompare(b.name, "pt"));
 export function listHtml(all, { area, period, measure }, features, townOf = () => "") {
   const [name, unit, dec, sum] = MEASURES[measure], has = (s) => s.normals[period]?.[measure], to = (more) => listLink({ area, period, measure, ...more });
-  const placed = all.map((s) => ({ ...s, area: s.area || (s.lat === null ? "" : areaAt([s.lon, s.lat], features)) }));
-  const list = inPlace(placed, area).filter(has).sort((a, b) => a.name.localeCompare(b.name, "pt")).map((s) => ({ ...s, href: link(s.id, period) }));
+  const list = listed(all, { area, period, measure }, features).map((s) => ({ ...s, href: link(s.id, period) }));
   const mean = area === "c" ? all.find((s) => s.id === "ipma-PT100" && has(s)) : null, count = (net) => list.filter((s) => s.net === net).length;
   const row = (s, note) => { const v = has(s); return `<tr data-name="${esc(plain(`${s.name} ${townOf(s)}`))}"><td><a href="${link(s.id, period)}">${esc(s.name)}</a><small>${note}${source(v)}</small></td><td class="n"><strong>${fmtColumn(v.year, dec)}${mark(v)}</strong></td>${v.months.map((x) => `<td class="n">${fmtColumn(x)}</td>`).join("")}</tr>`; };
   const where = (s) => { const t = townOf(s), a = areaName(s.area); return `${icon(s.net, "open")} ${NETS[s.net]}, ${esc(t && t !== a ? `${t} (${a})` : a)}; `; };

@@ -11,7 +11,8 @@ import * as mt from "./metar.js";
 import * as dv from "./dayview.js";
 import * as cv from "./compareview.js";
 import * as cl from "./climate.js";
-import { longRecord, towns as townNames } from "./networks.js";
+import * as csv from "./export.js";
+import { longRecord, NETS, towns as townNames } from "./networks.js";
 import { chart, parseTable } from "./series.js";
 import { AREAS, areaName, clock, esc, fmt, fmtColumn, HOUR, LEVEL_NAME, LEVELS, local, regionOf, typeName } from "./model.js";
 import { get } from "./satellite.js";
@@ -273,7 +274,7 @@ async function stats(_, { period, area }) {
       ${row ? st.cards(row, stations, kind === "day" ? "horas insuficientes" : "dias insuficientes para uma média") : "<p>Sem estações com dados neste local e período.</p>"}
       <p class="muted">É a média das estações, não do território: a distribuição das estações não é uniforme. A mínima e a máxima resultam de médias horárias: os extremos reais são mais acentuados.</p></section>
     ${evolution.length ? `<section><h3>Evolução</h3><div class="duo">${evolution.map(([c, l]) => `<div><h4>${st.COLUMNS[c][0]}, ${st.COLUMNS[c][1]}</h4>${chart(l, c, st.COLUMNS[c][0])}</div>`).join("")}</div></section>` : ""}
-    <section><h3>Estações</h3><div class="statbar"><label>Mostrar no mapa<select id="column">${Object.entries(st.COLUMNS).map(([k, [n]]) => `<option value="${k}"${k === sort.column ? " selected" : ""}>${n}</option>`).join("")}</select></label></div>
+    <section><h3>Estações</h3>${some.length ? csv.box([{ label: `${st.placeName(area)}, ${st.periodName(chosen)}`, name: csv.fileName("ipma", st.placeName(area), chosen), make: async () => csv.periodCsv(some, chosen, await townOf(), areaName) }]) : ""}<div class="statbar"><label>Mostrar no mapa<select id="column">${Object.entries(st.COLUMNS).map(([k, [n]]) => `<option value="${k}"${k === sort.column ? " selected" : ""}>${n}</option>`).join("")}</select></label></div>
       ${some.length ? `${st.map(some, area, sort.column, kind, features.features)}${st.table(some, { period: chosen, ...sort, hours, normals })}
       <p class="muted">Selecione o nome de uma coluna para ordenar. O sinal ≥ indica horas em falta: o valor é um mínimo.${some.some((r) => st.anomaly(r, chosen, normals) !== null) ? " Valor habitual: normais do IPMA de 1991-2020, disponíveis para 24 estações." : ""}</p>` : "<p>Sem estações com dados.</p>"}</section>
     ${others.length > 1 ? `<section><h3>Por distrito e ilha</h3><div class="scroll" tabindex="0" role="group" aria-label="Tabela"><table><thead><tr><th>Local</th><th class="n">Média, °C</th><th class="n">Mínima, °C</th><th class="n">Máxima, °C</th><th class="n">Chuva média, mm</th><th class="n">Vento médio, km/h</th><th class="n">Estações</th></tr></thead>
@@ -285,8 +286,10 @@ async function stats(_, { period, area }) {
 const townOf = () => Promise.all([local$("data/places.json"), local$("data/towns.json")]).then((a) => townNames(...a)).catch((e) => { console.error(e); return () => ""; });
 async function stationsView(_, { area, net }) {
   const [town, today, old, features] = await Promise.all([townOf(), read("stats/stations.csv", st.parseStations), read("stations.csv", hs.parseRows, HISTORY).catch((e) => { console.error(e); return null; }), local$("data/areas.json")]);
-  return `${heading("Estatísticas por estação")}<p class="muted">Escolha uma estação no mapa, na lista ou pelo nome. A ficha tem médias, extremos e valores por dia, mês e ano, e os ficheiros CSV.</p>
-    ${sx.listHtml(sx.join(today ?? [], old ?? [], st.silent(today ?? [])), { area, net }, features.features, town)}
+  const all = sx.join(today ?? [], old ?? [], st.silent(today ?? [])), place = st.placeName(area);
+  return `${heading("Estatísticas por estação")}<p class="muted">Escolha uma estação no mapa, na lista ou pelo nome. A ficha tem médias, extremos e valores por dia, mês e ano, e permite guardá-los em CSV.</p>
+    ${csv.box([{ label: `Lista de estações, ${place}`, name: csv.fileName("estacoes", net === "T" ? "" : NETS[net], place), make: () => csv.stationsCsv(sx.listed(all, { area, net }, features.features), town, (a) => (a ? areaName(a) : "")) }], "A lista tem o município, as coordenadas e os anos de cada estação. Os valores medidos guardam-se na ficha de cada uma.")}
+    ${sx.listHtml(all, { area, net }, features.features, town)}
     ${old ? "" : "<p>Não foi possível ler a lista do SNIRH e das séries longas.</p>"}
     <p class="caption">Listas: ${link("stats/stations.csv", "IPMA")} e <a href="${HISTORY}stations.csv">SNIRH e séries longas</a> (CSV). Fontes: IPMA; <a href="https://snirh.apambiente.pt/">SNIRH, Agência Portuguesa do Ambiente</a>; <a href="https://aviationweather.gov/">NOAA, Aviation Weather Center</a>.</p>`;
 }
@@ -301,16 +304,33 @@ async function climateView(_, { id, ...to }) {
   const [town, official, rows, long, today, features] = await Promise.all([townOf(), local$("data/normals.json"), calculated(), read("stations.csv", hs.parseRows, HISTORY).catch(() => null), read("stats/stations.csv", st.parseStations).catch(() => null), local$("data/areas.json")]);
   const all = cl.join(official, rows ?? [], long ?? [], today ?? []), s = id && all.find((x) => x.id === id || x.long === id);
   if (id && !s) return `${heading("Sem normais")}<p>${rows && long ? "Esta estação não tem 24 dos 30 anos em nenhum dos períodos." : "Não foi possível ler as normais calculadas. Tente de novo mais tarde."} <a href="#normais">Ver todas as normais</a></p>`;
-  return `${heading(s ? `Normais climatológicas, ${esc(s.name)}` : "Normais climatológicas")}${s ? cl.stationHtml(s, to.period) : cl.listHtml(all, to, features.features, town)}
+  const files = s ? { label: "Normais desta estação", name: csv.fileName("normais", s.name), make: () => csv.normalsCsv([s], cl.PERIODS, Object.keys(cl.MEASURES)) }
+    : { label: `${st.placeName(to.area)}, ${to.period}, chuva e temperatura`, name: csv.fileName("normais", st.placeName(to.area), to.period), make: () => csv.normalsCsv([...new Set(Object.keys(cl.MEASURES).flatMap((measure) => cl.listed(all, { ...to, measure }, features.features)))].filter((x, i, l) => l.findIndex((o) => o.id === x.id) === i), [to.period], Object.keys(cl.MEASURES)) };
+  return `${heading(s ? `Normais climatológicas, ${esc(s.name)}` : "Normais climatológicas")}${csv.box([files])}${s ? cl.stationHtml(s, to.period) : cl.listHtml(all, to, features.features, town)}
     ${rows && long ? "" : "<p>Não foi possível ler as normais calculadas. Só aparecem as do IPMA.</p>"}
     <p class="caption">Dados: <a href="${official.source}">normais do IPMA, 1991-2020</a> e <a href="${HISTORY}normals.csv">normais calculadas</a> (CSV). Fontes: IPMA; <a href="https://snirh.apambiente.pt/">SNIRH, Agência Portuguesa do Ambiente</a>.</p>`;
 }
+/** The hours of a month of IPMA are in one file for each day, with every station. */
+async function hoursOf(month) {
+  const days = [], today = new Date().toISOString().slice(0, 10);
+  for (let d = `${month}-01`; d.startsWith(month) && d <= today; d = ev.plus(d, 1)) if (d >= "2026-12-27") days.push(d);
+  const file = async (path) => { try { return await get(ARCHIVE + path); } catch (e) { if (e.status === 404) return null; throw e; } };
+  const one = async (d) => {
+    const done = await file(`stations/${d.slice(0, 4)}/${d}.csv.gz`);
+    if (done) return new Response((await done.blob()).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+    return (await (await file(`stations/open/${d}.csv`))?.text()) ?? "";
+  };
+  const out = [];
+  while (days.length) out.push(...await Promise.all(days.splice(0, 6).map(one)));
+  return out.filter(Boolean);
+}
+const spans = (rows) => [["Meses", "mes", rows.filter((r) => r.period.length === 7)], ["Anos", "ano", rows.filter((r) => r.period.length === 4)]].filter(([, , l]) => l.length);
 /** Sheet of a station of IPMA, or of an aerodrome, with everything kept since December 2026. */
 async function stationView(index, { id, at, show }, now) {
   if (id in mt.AERODROMES) {
     const days = (await read("metar/days.csv", mt.parseDays))?.filter((r) => r.station === id) ?? [], day = days.some((r) => r.date === at) ? at : days.at(-1)?.date;
     const reports = day && mt.parseReports(...(await Promise.all([ev.plus(day, -1), day].map((d) => read(`metar/${d.slice(0, 4)}/${d}.csv`, (t) => t)))).filter(Boolean)).get(id);
-    return `${heading(`${mt.AERODROMES[id][0]}, aeródromo`)}${sx.keep(reports), sx.aerodromeHtml(id, days, day, reports, now)}
+    return `${heading(`${mt.AERODROMES[id][0]}, aeródromo`)}${days.length ? csv.box([{ label: "Dias", name: csv.fileName("aerodromo", mt.AERODROMES[id][0], "dias"), make: () => csv.aerodromeCsv({ net: "A", id, name: mt.AERODROMES[id][0] }, days) }]) : ""}${sx.keep(reports), sx.aerodromeHtml(id, days, day, reports, now)}
       ${day ? `<p class="caption">Dados: ${link("metar/days.csv", "valores de cada dia")} e ${link(`metar/${day.slice(0, 4)}/${day}.csv`, `comunicados de ${st.periodName(day)}`)} (CSV, vento em nós). <a href="https://aviationweather.gov/">Fonte: NOAA, Aviation Weather Center</a></p>` : ""}`;
   }
   const [list, stats, long] = await Promise.all([read("stats/stations.csv", st.parseStations), json("stats/index.json"), read("stations.csv", hs.parseRows, HISTORY).catch(() => null)]);
@@ -319,7 +339,10 @@ async function stationView(index, { id, at, show }, now) {
   const years = stats?.years ?? [], [periods, open, ...daily] = await Promise.all([read(`series/periods/${id}.csv`, parseTable), read("series/open.csv", parseTable), ...years.map((y) => read(`series/daily/${y}/${id}.csv`, parseTable))]);
   const record = sx.recordOf(daily.flatMap((d) => d ?? []), (open ?? []).filter((r) => r.idEstacao === id), periods ?? []), when = sx.periodOf(record, at);
   const own = long?.find((r) => r.now === id), normals = await normalsOf(id, own?.id);
-  return `${heading(s.name)}${sx.ipmaHtml({ ...s, normals }, record, when, own, st.silent(list).includes(s) ? st.since(s.last) : "", own ? null : longRecord(s, long ?? []), show)}
+  const me = { net: "I", id, name: s.name }, name = (what) => csv.fileName("ipma", s.name, what), month = when.length === 7 ? when : record.periods.filter((r) => r.period.length === 7).at(-1)?.period;
+  const files = record.days.length ? csv.box([...(month ? [{ label: `Horas de ${st.periodName(month)}`, name: name(`horas-${month}`), make: async () => csv.hoursCsv(me, await hoursOf(month)) }] : []), { label: "Dias", name: name("dias"), make: () => csv.seriesCsv(me, record.days, "dia_utc") },
+    ...spans(record.periods).map(([label, time, rows]) => ({ label, name: name(label), make: () => csv.seriesCsv(me, rows, time) }))], `As horas estão como o IPMA as publicou, sem controlo de qualidade.${own ? ` Os valores de ${own.from.slice(0, 4)} a ${own.to.slice(0, 4)} estão na página da série longa.` : ""}`) : "";
+  return `${heading(s.name)}${files}${sx.ipmaHtml({ ...s, normals }, record, when, own, st.silent(list).includes(s) ? st.since(s.last) : "", own ? null : longRecord(s, long ?? []), show)}
     <p class="caption">Dados: ${[...record.files].map((y) => link(`series/daily/${y}/${id}.csv`, `dias de ${y}`)).concat(periods ? [link(`series/periods/${id}.csv`, "meses e anos")] : []).join(", ")}${record.files.size || periods ? " (CSV, vento em m/s). " : ""}<a href="https://api.ipma.pt/">Fonte: IPMA</a></p>`;
 }
 async function stateView() {
@@ -361,7 +384,11 @@ async function history(_, { id, at, area, full, show }) {
   const [methods, drought, counts] = await Promise.all([old("completed/methods.csv", hs.parseRows), when ? null : old(`drought/${s.id}.csv`, hs.parseRows), when || !s.daily ? null : old(`counts/${s.id}.csv`, hs.parseRows)]);
   const method = (methods ?? []).filter((r) => r.id === s.id && r.accepted && r.estimated), extra = { full: full && method.length > 0, method, drought: drought ?? [], counts: counts ?? [], loss: loss && mine(loss)[0], shift: mine(shift), rare: mine(rare)[0], show, periods };
   const rows = when.length === 7 ? (await old(`days/${s.id}.csv`, hs.parseRows)) ?? [] : extra.full ? hs.complete(periods, (await old(`completed/${s.id}.csv`, hs.parseRows)) ?? []) : periods;
-  return `${heading(s.name)}${hs.stationHtml({ ...s, normals: await normalsOf(s.id) }, rows, when, years, extra)}${source}<a href="${HISTORY}months/${s.id}.csv">Meses e anos</a>${s.daily ? ` e <a href="${HISTORY}days/${s.id}.csv">dias</a>` : ""}${method.length ? ` e <a href="${HISTORY}completed/${s.id}.csv">série completada</a>` : ""} em CSV, com o vento em m/s.</p>`;
+  const me = { net: s.source === "IPMA" ? "I" : "S", id: s.id, name: s.name }, name = (what) => csv.fileName(s.source, s.name, s.source === "IPMA" ? "serie longa" : "", what);
+  const files = csv.box([...(s.daily ? [{ label: "Dias", name: name("dias"), make: async () => csv.seriesCsv(me, (await old(`days/${s.id}.csv`, hs.parseRows)) ?? [], "dia") }] : []),
+    ...spans(periods).map(([label, time, rows]) => ({ label, name: name(label), make: () => csv.seriesCsv(me, rows, time) })),
+    ...(method.length ? [{ label: "Meses, com falhas estimadas", name: name("meses-com-estimativas"), make: async () => csv.completedCsv(me, (await old(`completed/${s.id}.csv`, hs.parseRows)) ?? []) }] : [])], `Toda a série, de ${s.from.slice(0, 4)} a ${s.to.slice(0, 4)}. Um mês ou ano pode estar incompleto: há uma coluna com o número de dias medidos.`);
+  return `${heading(s.name)}${files}${hs.stationHtml({ ...s, normals: await normalsOf(s.id) }, rows, when, years, extra)}${source}<a href="${HISTORY}months/${s.id}.csv">Meses e anos</a>${s.daily ? ` e <a href="${HISTORY}days/${s.id}.csv">dias</a>` : ""}${method.length ? ` e <a href="${HISTORY}completed/${s.id}.csv">série completada</a>` : ""} em CSV, com o vento em m/s.</p>`;
 }
 
 // ---------------------------------------------------------- report of an event
@@ -445,9 +472,7 @@ view.addEventListener("click", async (e) => {
   const done = (text) => { document.getElementById("evdone").textContent = text; };
   if (e.target.id === "evcopy") { try { await navigator.clipboard.writeText(location.href); done("Ligação copiada."); } catch { prompt("Copie a ligação:", location.href); } }
   if (e.target.id === "evcsv" && shown) {
-    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob(["\ufeff", ev.csvOf(shown)], { type: "text/csv" })), download: `evento-${shown.area}-${shown.from}-${shown.to}.csv` });
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    csv.save(`evento-${shown.area}-${shown.from}-${shown.to}.csv`, ev.csvOf(shown));
     done("Ficheiro criado.");
   }
 });
@@ -508,6 +533,8 @@ view.addEventListener("change", (e) => {
   location.hash = `${x.route(location.hash).view === "report" ? "relatorio" : "mes"}=${e.target.value}`;
 });
 view.addEventListener("click", (e) => {
+  const file = e.target.closest("[data-csv]");
+  if (file) { csv.press(file); return; }
   if (e.target.closest(".print:not([id])")) print();
   // Another variable of the same station: the page stays where it is
   const other = e.target.closest("a[data-show]");
