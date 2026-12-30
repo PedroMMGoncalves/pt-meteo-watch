@@ -88,7 +88,7 @@ export async function press(button) {
   say("A preparar o ficheiro…");
   try {
     const text = await x.make();
-    if (typeof text === "string" && text.indexOf("\r\n") === text.length - 2) say("Sem valores para guardar.");
+    if (typeof text === "string" && !text.slice(0, -2).includes("\r\n")) say("Sem valores para guardar.");
     else { const name = typeof x.name === "function" ? x.name() : x.name; save(name, text); say(`Ficheiro criado: ${name}`); }
   } catch (e) { if (e.say) say(e.say); else { console.error(e); say("Não foi possível criar o ficheiro. Tente de novo."); } }
   button.removeAttribute("aria-disabled");

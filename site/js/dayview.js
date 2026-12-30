@@ -100,7 +100,7 @@ export async function start(root, to, api, turn) {
     if (!list.some((x) => x.id === s.id)) s.id = list[0]?.id ?? "";
     const [, unit, , title] = dy.MEASURES[s.m], short = (d) => `${+d.slice(8)}/${+d.slice(5, 7)}`;
     $("daybar").innerHTML = `${storm ? set("day", "Dia", [...days.map((d, i) => [i, short(d)]), ...(s.m === "rain" ? [["t", "Total"]] : [])], s.i)
-      : `<div class="daystep"><button type="button" class="print" id="dayprev" aria-label="Dia anterior">‹</button><input type="date" id="daypick" aria-label="Dia" value="${s.day}" min="1900-01-01" max="${today}"><button type="button" class="print" id="daynext" aria-label="Dia seguinte"${s.day >= today ? " disabled" : ""}>›</button></div>`}
+      : `<div class="daystep"><button type="button" class="print" id="dayprev" aria-label="Dia anterior">‹</button><input type="date" id="daypick" aria-label="Dia" value="${esc(s.day)}" min="1900-01-01" max="${today}"><button type="button" class="print" id="daynext" aria-label="Dia seguinte"${s.day >= today ? " disabled" : ""}>›</button></div>`}
       ${set("m", "Medida", Object.entries(dy.MEASURES).map(([k, v]) => [k, v[0]]), s.m)}${set("net", "Rede", nets.map((n) => [n, dy.NETS[n]]), s.net)}${set("region", "Região", regions.map((r) => [r, st.REGIONS[r]]), s.region)}`;
     if (!storm) { root.querySelector("#h-view").textContent = dy.longDay(s.day); document.title = `${dy.longDay(s.day)}, arquivo de avisos`; }
     $("daystate").textContent = list.length ? "" : `Sem valores desta medida ${total() ? "nestes dias" : `a ${st.periodName(days[s.i])}`}. ${s.day > last ? "Os do SNIRH chegam um a dois dias depois." : "Experimente a chuva, que tem as séries mais antigas."}`;
