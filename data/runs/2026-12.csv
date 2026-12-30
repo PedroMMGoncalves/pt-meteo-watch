@@ -159,3 +159,7 @@ fetched_at,dataset,status,source_last_modified,n_records,n_kept,changed,message
 2026-12-30T17:42:06Z,notices_portosanto,ok,,0,0,1,
 2026-12-30T17:42:08Z,metar,ok,,106,14,1,
 2026-12-30T17:42:09Z,occurrences,ok,,6,1,1,
+2026-12-30T18:37:49Z,warnings,ok,"Wed, 30 Dec 2026 18:15:02 GMT",226,26,0,
+2026-12-30T18:37:53Z,radar,ok,,43,6,1,
+2026-12-30T18:38:05Z,metar,ok,,103,32,1,
+2026-12-30T18:38:15Z,occurrences,ok,,5,3,1,
