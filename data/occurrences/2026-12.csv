@@ -57,3 +57,6 @@ seen_at,event,number,code,type,municipality,started_at
 2026-12-30T15:32:10Z,open,20261836816,3103,Mato,Setúbal,2026-12-30T15:00:00Z
 2026-12-30T15:32:10Z,closed,20261836380,3301,Queda de Árvore,Aljezur,2026-12-30T13:27:00Z
 2026-12-30T15:32:10Z,closed,20261836598,3301,Queda de Árvore,Ourém,2026-12-30T14:22:00Z
+2026-12-30T16:28:23Z,open,20261836986,3309,Desabamento de estruturas edificadas,Setúbal,2026-12-30T15:25:00Z
+2026-12-30T16:28:23Z,closed,20261836377,3301,Queda de Árvore,Odivelas,2026-12-30T13:22:00Z
+2026-12-30T16:28:23Z,closed,20261836816,3103,Mato,Setúbal,2026-12-30T15:00:00Z
