@@ -201,3 +201,6 @@ fetched_at,dataset,status,source_last_modified,n_records,n_kept,changed,message
 2026-12-30T23:15:48Z,metar,ok,,88,3,1,
 2026-12-30T23:15:54Z,occurrences,ok,,5,0,0,
 2026-12-30T23:15:55Z,content,ok,,10,,,
+2026-12-30T23:39:45Z,metar,ok,,86,11,1,
+2026-12-30T23:39:47Z,occurrences,ok,,5,0,0,
+2026-12-30T23:39:47Z,content,ok,,4,,,
