@@ -8,7 +8,8 @@ import * as st from "./stats.js";
 import * as ev from "./event.js";
 import * as mt from "./metar.js";
 import { esc, local, regionOf } from "./model.js";
-import { get } from "./satellite.js";
+import { stored } from "./forecast.js";
+import * as es from "./hourly.js";
 
 const BACK = { none: "Só estações", day: "Satélite", rain: "Chuva por satélite" }, HOURS = [0, 6, 12, 18];
 const two = (n) => String(n).padStart(2, "0");
@@ -18,14 +19,20 @@ const set = (name, label, list, on) => (list.length < 2 ? "" : `<div class="kind
 export const frame = (storm = null) => `<div class="statbar daybar" id="daybar"></div><p id="daystate" role="status">A ler as estações…</p>
   <div class="daygrid"><div class="daymapbox"><div id="daymap"></div><div id="dayback" class="noprint"></div><p id="daybacknote" class="muted" role="status"></p></div>
     <div><section id="daycard" hidden></section><section id="daylist" hidden></section></div></div>
+  <section id="dayhours" hidden></section>
   <section id="daychart"><h3>Carta do dia</h3><div class="statbar" id="charthours"></div><div class="scroll" id="chartscroll" tabindex="0" role="group" aria-label="Carta do dia"><svg class="synoptic" viewBox="0 0 960 560" role="img" aria-label="Pressão ao nível do mar no Atlântico e na Europa ocidental"><image id="chartback" width="960" height="560" preserveAspectRatio="none"/><g id="chartlines"></g></svg></div><p id="chartnote" class="muted" role="status"></p></section>
   <section id="daygusts" hidden></section>${storm ? `<p class="noprint"><a href="${ev.link("c", storm.from, storm.to)}">Relatório completo destes dias</a>, com todas as tabelas e os valores em CSV</p>` : ""}`;
 
 const blocks = new Map(); // pressure of 14 days, kept while the page is open
 function pressure(day, last) {
-  const b = pc.blockOf(day, last), key = b.from + b.to;
-  if (!blocks.has(key)) blocks.set(key, get(pc.pressureUrl(b)).then((r) => r.json()).then(pc.parsePressure).catch((e) => { blocks.delete(key); throw e; }));
+  const recent = day > last, b = recent ? { from: ev.plus(last, 1), to: local(Date.now()).date } : pc.blockOf(day, last), key = b.from + b.to;
+  if (!blocks.has(key)) blocks.set(key, stored(`pressure-${key}`, pc.pressureUrl(b, recent)).then(pc.parsePressure).catch((e) => { blocks.delete(key); throw e; }));
   return blocks.get(key);
+}
+const guesses = new Map(); // hourly estimates of a place
+function estimate(url) {
+  if (!guesses.has(url)) guesses.set(url, stored(`hours-${encodeURIComponent(url)}`, url).then(es.parseEstimate).catch((e) => { guesses.delete(url); throw e; }));
+  return guesses.get(url);
 }
 /** Pixels of a picture. Both sources let other pages read their images. */
 async function pixels(url, width, height) {
@@ -40,7 +47,7 @@ async function pixels(url, width, height) {
 
 export async function start(root, to, api, turn) {
   const $ = (id) => root.querySelector(`#${id}`), alive = () => api.current(turn), today = local(Date.now()).date;
-  const s = { m: to.measure, id: to.station, day: to.at, i: 0, net: /^\d/.test(to.station) ? "I" : "S", region: "c", back: "none", hour: 12, chart: 12, all: false, aero: "" };
+  const s = { m: to.measure, id: to.station, day: to.at, i: 0, net: /^\d/.test(to.station) ? "I" : "S", region: "c", back: "none", hour: 12, chart: 12, cursor: null, all: false, aero: "" };
   let storm = null, at, features, ids, areas, last, past, marks, lines, days = [], rows = [], list = [], job = 0, seen = false, scroll = true;
   const fail = (e) => { console.error(e); if (alive()) $("daystate").innerHTML = 'Não foi possível ler as estações. Verifique a ligação e <a href="" id="again">tente de novo</a>.'; };
   try {
@@ -104,7 +111,7 @@ export async function start(root, to, api, turn) {
     $("daylist").innerHTML = `<h3>${total() ? "Chuva total dos dias da tempestade" : `${title}, ${short(days[s.i])}`}: ${list.length} ${list.length === 1 ? "estação" : "estações"}, ${unit}</h3>${dy.tableHtml(list, at, s.m, days, s.i, s.id, s.all)}<p class="muted">${dy.NETS[s.net]}. ${note} Traço: sem valor.${good < list.length ? " ? é um valor duvidoso, no fim da lista." : ""}</p>${storm ? sr.doubtHtml({ doubtful: storm.doubtful?.filter((d) => d.variable === s.m) }) : ""}`;
     if (key) root.querySelector(key)?.focus({ preventScroll: true });
     history.replaceState(null, "", address());
-    station(); back(); gusts(); if (seen) chart();
+    station(); hourly(); back(); gusts(); if (seen) chart();
   }
 
   async function station() {
@@ -112,7 +119,7 @@ export async function start(root, to, api, turn) {
     box.hidden = !r;
     if (!r) return;
     // With the total chosen, the place in the history is that of the highest day
-    const i = total() ? r.values.indexOf(Math.max(...r.values.filter((v) => v !== null))) : s.i, one = { ...r, v: r.values[i], q: r.doubt[i] }, day = days[i], o = at.get(id);
+    const i = dayOn(r), one = { ...r, v: r.values[i], q: r.doubt[i] }, day = days[i], o = at.get(id);
     const options = [...list].sort((a, b) => at.get(a.id).name.localeCompare(at.get(b.id).name, "pt")).map((x) => `<option value="${esc(x.id)}"${x.id === id ? " selected" : ""}>${esc(at.get(x.id).name)}</option>`).join("");
     const notes = s.m === "rain" && o.net === "S" ? ev.notesOf({ id, best: one.v, doubt: one.q }, [day], marks).map((n) => `${n[0].toUpperCase()}${n.slice(1)}.`) : [];
     const put = (place) => { const focused = document.activeElement?.id === "daystation"; box.innerHTML = dy.stationHtml(o, one, s.m, day, place, notes, options); if (focused) $("daystation").focus({ preventScroll: true }); };
@@ -122,6 +129,40 @@ export async function start(root, to, api, turn) {
       const rows = await api.read(`days/${id}.csv`, hs.parseRows, api.HISTORY);
       if (alive() && s.id === id && $("daycard") === box && rows && list.includes(r)) put(dy.placeOf(rows, s.m, one.v, storm ? days : [day]));
     } catch (e) { console.error(e); if (alive() && s.id === id) box.insertAdjacentHTML("beforeend", '<p role="status">Não foi possível ler a história da estação.</p>'); }
+  }
+
+  /** Day of the value on the card: with the total of a storm chosen, the highest of the station. */
+  const dayOn = (r) => (total() ? r.values.indexOf(Math.max(...r.values.filter((v) => v !== null))) : s.i);
+  /** Estimates of a model for every hour, at the place of the station. */
+  async function hourly() {
+    const box = $("dayhours"), r = list.find((x) => x.id === s.id), o = r && at.get(r.id), key = r ? `${r.id} ${days[0]} ${s.m} ${s.i}` : "";
+    box.hidden = !r || days[0] < es.FIRST;
+    if (box.dataset.key === key) return;
+    box.dataset.key = key;
+    if (box.hidden) return;
+    const live = () => alive() && $("dayhours") === box && box.dataset.key === key, i = dayOn(r), title = `<h3>Hora a hora em ${esc(o.name)}: estimado, não medido</h3>`;
+    if (!box.firstElementChild) box.innerHTML = `${title}<p class="muted" role="status">A carregar…</p>`;
+    await new Promise((go) => setTimeout(go, 400)); // several steps in a row ask only for the last
+    if (!live()) return;
+    try {
+      const all = await estimate(es.estimateUrl(o, days, today)), hours = es.drawn(all, days);
+      if (!live()) return;
+      if (!hours.length || hours.every((h) => h.rain === null && h.temp === null && h.gust === null)) { box.innerHTML = `${title}<p class="muted" role="status">Sem estimativas para estes dias.</p>`; return; }
+      const [a] = es.windowOf(s.m, o.net, days[i]), first = hours.findIndex((h) => h.t >= a), held = document.activeElement?.id === "hourpick";
+      s.cursor = Math.min(hours.length - 1, Math.max(0, hours.findIndex((h) => h.t === s.time) >= 0 ? hours.findIndex((h) => h.t === s.time) : first + 12));
+      box.innerHTML = `${title}${es.pairHtml(r.doubt[i] ? null : r.values[i], es.sameAs(all, s.m, o.net, days[i]), dy.MEASURES[s.m], days[i])}
+        <label class="hour">Hora<input type="range" id="hourpick" min="0" max="${hours.length - 1}" value="${s.cursor}"></label><p id="hourtext"></p>
+        ${es.hoursHtml(hours, days)}<p class="muted">${es.sourceText(days, today)} É a média de uma área de vários quilómetros: os extremos de um local ficam muitas vezes por apanhar.</p>`;
+      const pick = $("hourpick"), svg = box.querySelector("svg"), show = (k) => {
+        s.cursor = k; s.time = hours[k].t; pick.value = k;
+        $("hourtext").innerHTML = es.readout(hours[k], Date.now()); pick.setAttribute("aria-valuetext", $("hourtext").textContent);
+        $("hourcursor").setAttribute("d", `M${es.xOf(k, hours.length).toFixed(1)} 24V352`);
+      };
+      show(s.cursor);
+      if (held) pick.focus({ preventScroll: true });
+      pick.addEventListener("input", () => show(+pick.value));
+      for (const kind of ["pointermove", "pointerdown"]) svg.addEventListener(kind, (e) => { const b = svg.getBoundingClientRect(); show(es.hourAt((e.clientX - b.left) / b.width, hours.length)); });
+    } catch (e) { console.error(e); if (live()) { box.innerHTML = `${title}<p class="muted" role="status">${e.status === 429 ? pc.limitText(e.reason) : "Não foi possível carregar as estimativas."}</p>`; box.dataset.key = ""; } }
   }
 
   /** Picture behind or over the stations. */
@@ -186,7 +227,7 @@ export async function start(root, to, api, turn) {
     $("chartlines").innerHTML = pc.chartHtml(null, lines, 960);
     if (scroll) { const w = $("chartscroll"); w.scrollLeft = 0.62 * w.scrollWidth - w.clientWidth / 2; scroll = false; } // on a phone, start over Iberia
     // Clouds come in about a second. The first request for a fortnight of pressure can take half a minute.
-    const latest = ev.plus(today, -6), said = { sky: "", isobars: "A carregar as isóbaras. Podem demorar cerca de meio minuto." }, tell = () => { note.textContent = `${said.sky} ${said.isobars}`.trim(); };
+    const latest = es.lastEra5(today), said = { sky: "", isobars: "A carregar as isóbaras. Podem demorar cerca de meio minuto." }, tell = () => { note.textContent = `${said.sky} ${said.isobars}`.trim(); };
     const sky = async () => {
       if (day < pc.SINCE.day) { said.sky = "Não há imagens de satélite antes de 24 de fevereiro de 2000."; return; }
       let canvas = null;
@@ -197,13 +238,12 @@ export async function start(root, to, api, turn) {
     };
     const isobars = async () => {
       if (day < pc.SINCE.pressure) { said.isobars = "As isóbaras começam em 1940."; return; }
-      if (day > latest) { said.isobars = "As isóbaras chegam com cerca de 6 dias de atraso."; return; }
       try {
         const values = pc.pressureAt(await pressure(day, latest), t);
         if (!live()) return;
         if (values) $("chartlines").innerHTML = pc.chartHtml(values, lines, 960);
-        said.isobars = values ? "Isóbaras de 4 em 4 hPa: reanálise ERA5 (ECMWF, Copernicus), por Open-Meteo. É um modelo ajustado às observações da época. A: alta pressão. B: baixa pressão, com o valor aproximado do centro." : "Sem isóbaras para esta hora.";
-      } catch (e) { console.error(e); said.isobars = e.status === 429 ? pc.limitText(e.reason) : "Não foi possível carregar as isóbaras."; }
+        said.isobars = values ? `Isóbaras de 4 em 4 hPa${day > latest ? `${t > Date.now() ? ", previstas" : ""}: modelo ICON (DWD), por Open-Meteo. Ao fim de 6 dias passam a vir da reanálise ERA5.` : ": reanálise ERA5 (ECMWF, Copernicus), por Open-Meteo. É um modelo ajustado às observações da época."} A: alta pressão. B: baixa pressão, com o valor aproximado do centro.` : "Sem isóbaras para esta hora.";
+      } catch (e) { console.error(e); said.isobars = e.status === 429 ? `Sem isóbaras. ${pc.limitText(e.reason)}` : "Não foi possível carregar as isóbaras."; }
     };
     tell();
     await Promise.all([sky, isobars].map((f) => f().then(() => { if (live()) tell(); })));

@@ -601,15 +601,23 @@ The pictures are read by the browser from their source and nothing is stored (`s
 | Clouds, one picture a day | MODIS on Terra and Aqua, NASA GIBS | 24 February 2000 |
 | Clouds at 00, 06, 12 and 18 UTC | Meteosat infrared, EUMETSAT | October 2020 |
 | Rain rate, each hour | IMERG, about 10 km, NASA GIBS | 1998 |
-| Sea level pressure | ERA5, through Open-Meteo | 1940 |
+| Sea level pressure | ERA5, and ICON for the last 6 days, through Open-Meteo | 1940 |
 
 - IMERG is an estimate from satellites, not radar. Its colours are changed to the rain scale of the page.
 - The pressure is asked for at 269 points: every 4° over the Atlantic and Europe and every 1.5° around Iberia.
   With 3° alone, the centre of storm Kristin passed between the points. The value of a centre is approximate.
 - Open-Meteo counts each point as a request, for up to 14 days, and allows 600 a minute and 10 000 a day. The page
   asks for fixed blocks of 14 days, so moving from day to day repeats few requests.
+  An answer is kept in the browser for 3 h.
+- The limits are for each internet address, so visitors do not use up the quota of others, except when they share a
+  network. The same is true of the files read from `raw.githubusercontent.com`.
 - There are no fronts and no radar of past days. The public archive of the European radar composite was still
   empty on 30 December 2026.
+
+**Hour by hour** (`site/js/hourly.js`): rain, temperature and gust estimated at the place of the chosen station, from ERA5 and
+ERA5-Land since 1940, and from ICON for the last 6 days. They are never joined to the measured values. The page shows
+the measured value next to the estimate for the same hours (for SNIRH rain, the 24 h until 09:00). A model gives the mean of an
+area of several kilometres, so local extremes are often missed.
 
 **Side by side** ([`#comparar`](https://pedrommgoncalves.github.io/pt-meteo-watch/episodios.html#comparar), `site/js/compare.js` and
 `compareview.js`): up to three series, each one a station in a year. A month needs every day for rain and at most 5

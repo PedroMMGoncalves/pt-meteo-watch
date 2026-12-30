@@ -68,13 +68,14 @@ export function blockOf(day, last) {
   const from = Math.floor(Date.parse(day) / DAY / 14) * 14 * DAY, iso = (t) => new Date(t).toISOString().slice(0, 10), to = iso(from + 13 * DAY);
   return { from: iso(from) < SINCE.pressure ? SINCE.pressure : iso(from), to: to > last ? last : to };
 }
-export function pressureUrl({ from, to }) {
-  return `https://archive-api.open-meteo.com/v1/archive?latitude=${POINTS.map((p) => p[0]).join()}&longitude=${POINTS.map((p) => p[1]).join()}&start_date=${from}&end_date=${to}&hourly=pressure_msl&models=era5&timeformat=unixtime&timezone=GMT`;
+/** Past days from the ERA5 reanalysis, or the last ones (`recent`) from the ICON model. */
+export function pressureUrl({ from, to }, recent = false) {
+  return `https://${recent ? "api.open-meteo.com/v1/forecast" : "archive-api.open-meteo.com/v1/archive"}?latitude=${POINTS.map((p) => p[0]).join()}&longitude=${POINTS.map((p) => p[1]).join()}&start_date=${from}&end_date=${to}&hourly=pressure_msl&models=${recent ? "icon_seamless" : "era5"}&timeformat=unixtime&timezone=GMT`;
 }
 /** What to say when Open-Meteo refuses for too many requests: it has a limit a minute, an hour and a day. */
 export function limitText(reason = "") {
   const when = /daily/i.test(reason) ? "amanhã" : /hourly/i.test(reason) ? "na próxima hora" : "daqui a um minuto";
-  return `Sem isóbaras: foi atingido o limite de pedidos ao Open-Meteo. Escolha de novo a hora da carta ${when}.`;
+  return `Foi atingido o limite de pedidos ao Open-Meteo. Tente de novo ${when}.`;
 }
 /** {first: ms, series: one list of hourly values for each point} */
 export function parsePressure(json) {

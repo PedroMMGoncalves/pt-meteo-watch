@@ -235,6 +235,7 @@ export async function stored(key, url) {
   const text = await (await get(url)).text(), json = JSON.parse(text);
   // A wrong answer is not kept: it would stay for 3 h, even after the source is right again
   if (![json].flat().every((x) => Object.values(x ?? {}).some((v) => v?.time?.length))) throw new Error("Resposta sem valores");
+  try { for (const r of (await store?.keys()) ?? []) if (!(Date.now() - Number((await store.match(r))?.headers.get("X-Time")) < 3 * HOUR)) await store.delete(r); } catch { /* the old ones stay */ }
   try { await store?.put(`/${key}`, new Response(text, { headers: { "X-Time": String(Date.now()) } })); } catch { /* no space */ }
   return Object.assign(json, { readAt: Date.now() });
 }

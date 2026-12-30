@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 globalThis.window = { innerWidth: 1440 };
 globalThis.devicePixelRatio = 1;
-const dy = await import("../site/js/day.js"), pc = await import("../site/js/pictures.js"), cp = await import("../site/js/compare.js");
+const dy = await import("../site/js/day.js"), pc = await import("../site/js/pictures.js"), cp = await import("../site/js/compare.js"), es = await import("../site/js/hourly.js");
 const { route } = await import("../site/js/episodes.js"), { centres } = await import("../site/js/forecast.js");
 const json = (path) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), "utf8"));
 
@@ -99,4 +99,25 @@ test("the message about too many requests says when to try again", () => {
   assert.match(pc.limitText('{"reason":"Hourly API request limit exceeded. Please try again in the next hour."}'), /na próxima hora/);
   assert.match(pc.limitText('{"reason":"Daily API request limit exceeded. Please try again tomorrow."}'), /amanhã/);
   assert.match(pc.limitText('{"reason":"Minutely API request limit exceeded. Please try again in one minute."}'), /um minuto/);
+});
+
+test("hourly estimates: same hours as the measured value, source by date and drawing", () => {
+  const t0 = Date.parse("2026-01-26") / 1000, time = Array.from({ length: 96 }, (_, i) => t0 + i * 3600);
+  const rain = time.map((_, i) => (i >= 34 && i <= 57 ? 1 : 0)); // from 27/1 10:00 to 28/1 09:00
+  const hours = es.parseEstimate({ hourly: { time, precipitation: rain, temperature_2m: time.map((_, i) => i % 24), wind_speed_10m: time.map(() => 20), wind_gusts_10m: time.map((_, i) => (i === 50 ? 99 : 30)) } });
+  assert.equal(es.sameAs(hours, "rain", "S", "2026-01-28"), 24);
+  assert.equal(es.sameAs(hours, "rain", "I", "2026-01-28"), 10);
+  assert.deepEqual([es.sameAs(hours, "tmax", "S", "2026-01-28"), es.sameAs(hours, "tmin", "S", "2026-01-28"), es.sameAs(hours, "wind_max", "S", "2026-01-28")], [23, 0, 20]);
+  assert.equal(es.sameAs(hours, "rain", "S", "2026-01-26"), null); // part of its hours are before the list
+  const days = ["2026-01-27", "2026-01-28"], shown = es.drawn(hours, days), html = es.hoursHtml(shown, days);
+  assert.equal(shown.length, 48);
+  assert.doesNotMatch(html, /NaN|undefined|Infinity/);
+  assert.match(html, /99 km\/h/);
+  assert.deepEqual([es.hourAt(0, 48), es.hourAt(1, 48), es.hourAt(es.xOf(20, 48) / 700, 48)], [0, 47, 20]);
+  assert.match(es.readout(hours[50], hours[49].t), /28\/1, 02:00 UTC.*previsto.*99/);
+  const place = { lat: 40, lon: -8 };
+  assert.match(es.estimateUrl(place, days, "2026-12-30"), /archive-api.*start_date=2026-01-26&end_date=2026-01-28.*era5_seamless/);
+  assert.match(es.estimateUrl(place, ["2026-12-26", "2026-12-30"], "2026-12-30"), /\/\/api\..*icon_seamless/);
+  assert.match(pc.pressureUrl({ from: "2026-12-25", to: "2026-12-30" }, true), /\/\/api\..*icon_seamless/);
+  assert.throws(() => es.parseEstimate({ error: true }));
 });

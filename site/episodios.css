@@ -204,6 +204,15 @@
 .placeline .year{stroke:#8FB4C6;stroke-width:2;opacity:.8}
 .placeline .here{stroke:#fff;stroke-width:3.5}
 .placeline .hereval,.gustline .hereval{fill:#fff;font-weight:600}
+.hourline{display:block;width:100%;height:auto;max-width:64rem;touch-action:pan-x pan-y}
+.hourline text{fill:var(--muted);font-size:11px}
+.hourline .name{fill:var(--text);font-size:12px;font-weight:600}
+.hourline .grid{fill:none;stroke:#33444C}
+.hourline .bars{fill:#4F97F5}
+.hourline .line{fill:none;stroke:#8FD3E8;stroke-width:1.8;stroke-linejoin:round}
+.hourline .cursor{fill:none;stroke:#fff}
+#dayhours .hour input{flex:1;max-width:30rem}
+#hourtext{margin:0 0 .5rem;min-height:1.5em}
 .gustline .line{fill:none;stroke:#8FD3E8;stroke-width:2;stroke-linejoin:round}
 .gustline circle{fill:#fff}
 #daylist td button{min-height:2.75rem;color:var(--link);text-align:left}
@@ -233,7 +242,7 @@ svg.synoptic{display:block;width:100%;height:auto;border-radius:.5rem;background
   .archive .kinds{width:auto}
   .archive .kinds button{padding:0 .75rem}
   .daystep{width:100%}.daystep input{flex:1}
-  .compare,svg.synoptic,.gustline{min-width:36rem}
+  .compare,svg.synoptic,.gustline,.hourline{min-width:36rem}
   .archive nav:not(#sub){grid-template-columns:repeat(3,1fr)}
   .siderow{grid-template-columns:1.25rem minmax(0,1fr) 5.75rem 2.75rem}
 }
