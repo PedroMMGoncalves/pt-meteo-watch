@@ -379,8 +379,8 @@ function drawImageTime() {
   el.textContent = cursor() > now() + 60e3 ? `Última imagem: ${m.clock(t)}, há ${ago}` : `Imagem ${m.clock(t)}, há ${ago}`;
 }
 
-const RADAR_INFO = `<p><strong>Radar</strong></p><p>Intensidade da chuva neste momento, em mm por hora. Mosaico dos radares europeus, que inclui os do continente e os de Espanha, com uma imagem a cada 15 min e cerca de 13 min de atraso. Na Madeira e nos Açores, imagens do IPMA dos radares de Porto Santo, Flores, Terceira e São Miguel, a cada 5 min e com cerca de 5 min de atraso.</p>
-    <p class="muted">Longe dos radares e atrás das serras, a chuva fraca pode não ser detetada. Também podem surgir ecos falsos. Os radares que contribuem variam ao longo do dia, e a imagem das ilhas não indica se falta algum.</p>
+const RADAR_INFO = `<p><strong>Radar</strong></p><p>Intensidade da chuva neste momento, em mm por hora. Em Portugal, imagens do IPMA a cada 5 min, com 5 a 10 min de atraso: radares de Arouca, Coruche e Loulé no continente, e de Porto Santo, Flores, Terceira e São Miguel nas ilhas. Fora do alcance destes radares, mosaico dos radares europeus, a cada 15 min e com cerca de 13 min de atraso. Se faltar a imagem do IPMA do continente, o mosaico europeu ocupa o lugar dela.</p>
+    <p class="muted">Longe dos radares e atrás das serras, a chuva fraca pode não ser detetada. Também podem surgir ecos falsos. As imagens do IPMA não indicam se falta algum radar.</p>
     <p class="muted">O mosaico europeu e as imagens das ilhas são produtos diferentes: os valores podem não ser comparáveis. As cores do IPMA foram convertidas para a escala desta página, e o limite dos 5 mm/h é interpolado entre os 4 e os 6 da escala original.</p>`;
 function drawInfo() {
   const p = sat.PRODUCTS[state.product];
@@ -981,8 +981,8 @@ function putMap(slot, key, url, className) {
 }
 /** Up to now the radar takes the place of the rain forecast: the two on top of each other
  *  cannot be told apart. */
-const radarInstead = (slot) => state.radar && cursor() <= now() + 60e3 && (radarOn(slot) ? !state.radarError
-  : isl.radarsIn(slot.region).some((kind) => islandFrame(kind) || islandLoading(kind)));
+const radarInstead = (slot) => state.radar && cursor() <= now() + 60e3 && ((radarOn(slot) && !state.radarError)
+  || isl.radarsIn(slot.region).some((kind) => islandFrame(kind) || islandLoading(kind)));
 
 const waiting = {};
 /** Values of DWD for time t: at once if they are here, otherwise asked for when the cursor
@@ -1117,12 +1117,12 @@ const radarAge = () => (state.t === null ? 90 : 30) * 60e3;
 const radarFrame = () => (cursor() > now() + 60e3 ? null : rd.frameAt(state.radarFrames, cursor(), radarAge()));
 const islandFrame = (kind) => (state.islandsShown === false || cursor() > now() + 60e3 ? null : isl.images.at(kind, cursor(), radarAge(), now()));
 const islandLoading = (kind) => state.islandsShown !== false && isl.images.pending(kind, cursor(), radarAge(), now());
-/** Radars of the islands on the visible maps, those of the main map first. */
+/** Radars of IPMA on the visible maps, those of the main map first. */
 const islandsOnScreen = () => [...new Set(slots.filter((s) => s.el.clientWidth).flatMap((s) => isl.radarsIn(s.region)))];
 /** The rain forecast comes back when the radar fails, in the wide views for the whole map, and
  *  the islands do not get rain on top of rain. */
 const underForecast = (slot) => state.forecast === "rain" && !radarInstead(slot);
-/** Images of IPMA with the rain seen by the radars of the islands. */
+/** Images of IPMA with the rain seen by its radars. */
 function drawIslands() {
   for (const slot of slots) for (const kind of Object.keys(isl.RADARS)) {
     const wanted = state.radar && state.islandsShown && slot.el.clientWidth && isl.radarsIn(slot.region).includes(kind) && !underForecast(slot);
@@ -1135,7 +1135,7 @@ function drawIslands() {
       slot.layers[kind] = { canvas, overlay: L.layerGroup([L.svgOverlay(canvas, isl.RADARS[kind].box, { className: "islands", pane: "field" }), limit]).addTo(slot.map) };
     }
     const { canvas } = slot.layers[kind] ?? {};
-    if (frame && canvas.wanted !== frame.image) { canvas.wanted = frame.image; isl.paint(canvas, frame.image).catch(console.error); }
+    if (frame && canvas.wanted !== frame.image) { canvas.wanted = frame.image; isl.paint(canvas, frame.image, isl.RADARS[kind].scale).catch(console.error); }
   }
   if (!state.radar || state.playing || cursor() > now() + 60e3) return;
   if (state.islandsShown === null) {
@@ -1148,7 +1148,7 @@ function drawIslands() {
   }
   const missing = state.islandsShown ? islandsOnScreen().filter((kind) => isl.images.due(kind, cursor(), radarAge(), now())) : [];
   clearTimeout(waiting.islands);
-  if (missing.length) waiting.islands = setTimeout(() => missing.forEach((kind) => isl.images.find(kind, cursor(), radarAge(), now()).then(() => { drawIslands(); drawRadarScale(); drawForecast(); })), 120);
+  if (missing.length) waiting.islands = setTimeout(() => missing.forEach((kind) => isl.images.find(kind, cursor(), radarAge(), now()).then(() => { drawRadar(); drawForecast(); })), 120);
 }
 const ago = (t) => { const min = Math.round((now() - t) / 60e3); return min < 120 ? `${min} min` : `${Math.round(min / 60)} h`; };
 /** State of the radar of an archipelago, in words. */
@@ -1157,12 +1157,18 @@ function islandText(kind) {
   return state.islandsShown === false ? "este navegador não mostra as cores certas" : frame && radarOn(slots[0]) && isl.radarsIn(slots[0].region).includes(kind) && underForecast(slots[0]) ? "escondido, o mapa mostra a previsão" : frame ? `imagem das ${m.clock(frame.t)}, há ${ago(frame.t)}` : islandLoading(kind) ? "a carregar o radar…"
     : state.t === null ? "sem imagem nos últimos 90 min" : "sem imagem para esta hora";
 }
-/** Rain seen by the radars, up to now. */
+/** Part of the European image that the one of IPMA replaces. */
+const replaced = new Map();
+function underIpma(region, box, width, height) {
+  if (!replaced.has(region)) replaced.set(region, isl.reached("por", box, width, height));
+  return replaced.get(region);
+}
+/** Rain seen by the radars, up to now: the European image, and over it the ones of IPMA. */
 function drawRadar() {
   const frame = state.radar ? radarFrame() : null;
   for (const slot of slots) {
     if (!frame || !slot.el.clientWidth || !radarOn(slot)) { dropLayer(slot, "radar"); continue; }
-    const { width, height } = sat.mapBox(slot.region), box = sat.bounds(slot.region), key = `${slot.region} ${frame.t}`;
+    const { width, height } = sat.mapBox(slot.region), box = sat.bounds(slot.region), own = Boolean(islandFrame("por")), key = `${slot.region} ${frame.t} ${own}`;
     if (slot.layers.radar?.key === key) continue;
     const classes = rd.loaded(frame, slot.region);
     if (!classes) {
@@ -1172,7 +1178,7 @@ function drawRadar() {
     }
     const canvas = document.createElement("canvas");
     canvas.setAttribute("aria-hidden", "true");
-    rd.paint(canvas, classes, width, height);
+    rd.paint(canvas, classes, width, height, own ? underIpma(slot.region, box, width, height) : null);
     dropLayer(slot, "radar");
     slot.layers.radar = { key, rain: rainText(classes, slot.region, box, width, height), overlay: L.svgOverlay(canvas, box, { className: "radar", pane: "field" }).addTo(slot.map) };
   }
@@ -1207,7 +1213,7 @@ function districtPixels(region, [[south, west], [north, east]], width, height) {
   districts.set(region, list);
   return list;
 }
-/** Answer to "is it raining, and where" for the mainland, which is what the radars cover. */
+/** Answer to "is it raining, and where" for the mainland, when only the European image is here. */
 function rainText(classes, ...image) {
   const { wet, hidden } = rd.rainIn(classes, districtPixels(...image)), names = wet.map((x) => m.areaName(x.code));
   if (hidden > 0.9) return "sem cobertura no continente";
@@ -1219,17 +1225,17 @@ function drawRadarScale() {
   const frame = radarFrame(), future = cursor() > now() + 60e3, shownNow = slots[0].layers.radar, main = radarOn(slots[0]);
   const islands = islandsOnScreen(), drawn = slots.some((s) => s.layers.radar);
   const text = future ? "O radar não tem imagens para horas futuras" : state.radarError ? "Radar indisponível. Nova tentativa em breve" : !state.radarFrames ? "A carregar o radar…" : !frame ? "Sem radar para esta hora"
-    : !drawn ? "A carregar o radar…" : `Radar das ${m.clock(frame.t)}, há ${ago(frame.t)}`;
-  const [first] = isl.radarsIn(slots[0].region), own = first && islandText(first), gone = main && !future ? isl.radarsIn(slots[0].region).filter((kind) => !islandFrame(kind) && !islandLoading(kind)) : [];
+    : !drawn ? "A carregar o radar…" : `Imagem das ${m.clock(frame.t)}, há ${ago(frame.t)}`;
+  const por = !future && islandFrame("por"), europe = `${text}${!future && frame && !por && !state.radarError && frame.mainland < 3 ? `, com ${frame.mainland} dos 3 radares do continente: pode faltar chuva` : ""}`, wait = !por && !future && islandLoading("por");
+  const [first] = isl.radarsIn(slots[0].region), own = first && islandText(first), gone = main && !future ? isl.radarsIn(slots[0].region).filter((kind) => kind !== "por" && !islandFrame(kind) && !islandLoading(kind)) : [];
   const note = future ? (state.forecast ? "" : text) : !main ? `Radar ${isl.RADARS[first].of}: ${own}`
-    : `${shownNow && frame && !state.radarError ? `Radar das ${m.clock(frame.t)}: ${shownNow.rain}` : text}${gone.length ? `. Sem imagem recente do radar ${gone.map((kind) => isl.RADARS[kind].of).join(" e ")}` : ""}`;
+    : `${por ? `Radar do continente: ${islandText("por")}` : wait ? "A carregar o radar…" : shownNow && frame && !state.radarError ? `Radar europeu das ${m.clock(frame.t)}: ${shownNow.rain}${frame.mainland < 3 ? `. Só com ${frame.mainland} dos 3 radares do continente, pode faltar chuva` : ""}` : text}${gone.length ? `. Sem imagem recente do radar ${gone.map((kind) => isl.RADARS[kind].of).join(" e ")}` : ""}`;
   setNote("radar", note, note.endsWith("…"));
-  const lines = future ? [text] : [`Continente: ${text[0].toLowerCase()}${text.slice(1)}`, ...islands.map((kind) => `${isl.RADARS[kind].name}: ${islandText(kind)}`)];
-  if (!main && !future) lines.push(lines.shift()); // the main map comes first
+  const lines = future ? [text] : [...islands.map((kind) => `${isl.RADARS[kind].name}: ${islandText(kind)}`), ...(slots.some((s) => s.el.clientWidth && radarOn(s)) ? [`${por ? "Fora do alcance desses radares" : "Radar europeu"}: ${europe[0].toLowerCase()}${europe.slice(1)}`] : [])];
   setLegend("radarscale", "Radar: chuva, mm/h", `${ramp(rd.SCALE.colors.slice(1).map((c, i) => [c, fmt(rd.SCALE.from[i])]))}
-    ${lines.map((x) => `<small>${x}</small>`).join("")}<small>Tracejado: limite da cobertura (ilhas, ${isl.REACH} km)</small>
-    <small>Ilhas: radares das Flores, Terceira, São Miguel e Porto Santo. <a href="https://www.ipma.pt/pt/otempo/obs.remote/">Fonte: IPMA</a></small>
-    <small>Continente: radares de Portugal, Espanha e vizinhos. <a href="https://www.eumetnet.eu/">Fonte: EUMETNET OPERA</a></small>
+    ${lines.map((x) => `<small>${x}</small>`).join("")}<small>Tracejado: limite da cobertura (${isl.REACH} km nos radares do IPMA)</small>
+    <small>Continente: Arouca, Coruche e Loulé. Ilhas: Flores, Terceira, São Miguel e Porto Santo. <a href="https://www.ipma.pt/pt/otempo/obs.remote/">Fonte: IPMA</a></small>
+    <small>Espanha e vizinhos: mosaico europeu. <a href="https://www.eumetnet.eu/">Fonte: EUMETNET OPERA</a></small>
     <small>São produtos diferentes: os valores podem não ser comparáveis</small>`);
 }
 async function loadRadar() {

@@ -96,7 +96,8 @@ export function load(frame, region, box, width, height) {
 export const loaded = (frame, region) => ready.get(`${region} ${frame.t}`) ?? null;
 
 async function read(frame, region, box, width, height) {
-  const all = levels(await part(frame.url, 0, 32768));
+  const head = await part(frame.url, 0, 32768), all = levels(head);
+  frame.mainland = mainland(head);
   const { w, h, tile, bands, offsets, sizes } = all[box[1][1] - box[0][1] > 20 ? 1 : 0]; // 4 km in wide views, 2 km in the others
   const at = place(region, box, width, height), across = Math.ceil(w / tile), wanted = new Map(), index = new Int32Array(width * height).fill(-1);
   for (let k = 0; k < index.length; k++) {
@@ -131,12 +132,17 @@ export function rainIn(classes, areas) {
   return { wet: wet.sort((a, b) => b.share - a.share), hidden: all ? none / all : 1 };
 }
 
-/** Draw the rain, and a thin line where the coverage of the radars ends. */
-export function paint(canvas, classes, width, height) {
+/** Radars of the mainland named in the header of a composite, out of 3. */
+export const mainland = (head) => new Set(new TextDecoder("latin1").decode(head).match(/(?<![a-z])pt(?!flr|smg|ter|pst)[a-z]{3}(?![a-z])/g)).size;
+
+/** Draw the rain, and a thin line where the coverage of the radars ends. The pixels in `hide`
+ *  are left empty: another image has them. */
+export function paint(canvas, classes, width, height, hide = null) {
   canvas.width = width; canvas.height = height;
   const ctx = canvas.getContext("2d"), image = ctx.createImageData(width, height), px = new Uint32Array(image.data.buffer);
   const colors = SCALE.colors.map((c) => (c ? (0xff000000 | (parseInt(c.slice(5, 7), 16) << 16) | (parseInt(c.slice(3, 5), 16) << 8) | parseInt(c.slice(1, 3), 16)) >>> 0 : 0));
   for (let k = 0; k < px.length; k++) {
+    if (hide?.[k]) continue;
     if (classes[k] > 0) px[k] = colors[classes[k]];
     else if (classes[k] === 0 && ((k % width && classes[k - 1] === NONE) || (k % width < width - 1 && classes[k + 1] === NONE) || classes[k - width] === NONE || classes[k + width] === NONE)
       && (k + Math.floor(k / width)) % 10 < 6) px[k] = 0xd9e6dccd;

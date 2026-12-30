@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 globalThis.window = { innerWidth: 1440 };
 globalThis.devicePixelRatio = 1;
-const { candidates, classOf, coverage, radarsIn, SAMPLES, store, url } = await import("../site/js/islands.js");
+const { candidates, classOf, coverage, radarsIn, reached, SAMPLES, store, url } = await import("../site/js/islands.js");
 const MIN = 60e3, at = (s) => Date.parse(`2026-12-29T${s}Z`), clock = (t) => new Date(t).toISOString().slice(11, 16);
 
 test("names are in UTC, every 5 min, from the newest that can be published", () => {
@@ -11,7 +11,8 @@ test("names are in UTC, every 5 min, from the newest that can be published", () 
   assert.match(url("pst", at("00:05")), /\/mad\/pcr_pst-2026-12-29T0005\.png$/);
   assert.deepEqual(candidates(at("12:47"), 15 * MIN, at("12:47")).map(clock), ["12:40", "12:35"]);
   assert.deepEqual(candidates(at("12:47"), 15 * MIN, at("14:00")).map(clock), ["12:45", "12:40", "12:35"]);
-  assert.deepEqual([radarsIn("a"), radarsIn("m"), radarsIn("p"), radarsIn("c")], [["azo"], ["pst"], ["azo", "pst"], []]);
+  assert.deepEqual([radarsIn("a"), radarsIn("m"), radarsIn("p"), radarsIn("c")], [["azo"], ["pst"], ["por", "azo", "pst"], ["por"]]);
+  assert.match(url("por", at("18:45")), /\/por\/pcr-2026-12-29T1845\.png$/);
 });
 
 test("the search stops at the first image, is bounded and remembers what failed", async () => {
@@ -59,4 +60,11 @@ test("the limit of the coverage leaves out what another radar covers", () => {
   assert.deepEqual(circle[0].map((v) => Math.round(v * 10) / 10), [35.8, -16.3]);
   const points = coverage("azo").flat();
   assert.ok(points.length < 3 * 181 && !points.some(([lat, lon]) => Math.abs(lat - 38.7) < 0.5 && lon > -30 && lon < -25));
+});
+
+test("the image of IPMA replaces the European one where its radars reach", () => {
+  const box = [[34, -14], [44, -4]], mask = reached("por", box, 100, 100), merc = (l) => Math.log(Math.tan(Math.PI / 4 + (l * Math.PI) / 360));
+  const inside = (lat, lon) => mask[Math.floor(((merc(44) - merc(lat)) / (merc(44) - merc(34))) * 100) * 100 + Math.floor(((lon + 14) / 10) * 100)];
+  assert.deepEqual([[41.15, -8.6], [38.7, -9.1], [37, -7.9], [41.8, -6.7]].map((p) => inside(...p)), [1, 1, 1, 1]); // Porto, Lisboa, Faro, Bragança
+  assert.deepEqual([inside(43.5, -4.5), inside(40, -13.5)], [0, 0]);
 });

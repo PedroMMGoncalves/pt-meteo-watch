@@ -116,7 +116,8 @@ at the ground.
   had no radar there. A short shower between two images is missed.
 - `pt_radars` names the Portuguese radars in the composite and `es_radars` counts the Spanish
   ones. When a radar is out of service the area can still count as covered, from further away
-  and higher above the ground: `ptlis` was absent at 12 and 13 h on 29 December 2026.
+  and higher above the ground: `ptlis` (Coruche) is absent since 12 h on
+  29 December 2026 and Arouca was never there. Rain in the north and centre is underestimated or missed in those hours.
 - Not adjusted to rain gauges, false echoes included, and not yet compared with real rain here
   (the first two days were dry). Madeira and the Azores are not included.
 - The store keeps between one and two days. Each reading looks for every hour still there.
@@ -244,22 +245,25 @@ comes from `data/warnings`.
   the geostrophic wind across them, from the pressure of ICON, times 0.8.
   This is an estimate: the shape does not change, and the error
   grows with the time difference, so the move stops at 9 h.
-- Radar: rain rate composite of EUMETNET OPERA (CC BY 4.0), every 15 min, about 13 min late,
-  2 km (4 km in the wide views). The browser reads only the tiles over the region. It
-  includes the radars of mainland Portugal and Spain, but not all contribute at all times,
-  and it does not reach Madeira or the Azores (next point). The page names the mainland districts where
-  any pixel has 0.1 mm/h or more; false echoes count too. Up to now the radar takes the place
-  of the rain forecast on the map, when both are chosen.
-- Radar of the islands: images of rain rate that IPMA publishes for the Azores (radars of
-  Flores, Terceira and São Miguel) and Madeira (Porto Santo), every 5 min and about 5 min late,
-  with a reach of 300 km. The page may show them but not read their pixels, so it does not say
-  where it rains, and it finds the newest one by asking for the possible names (at most 12 for
-  each archipelago; an image is used up to 90 min old, or 30 min in the past). An SVG filter in
+- Radar of Portugal: images of rain rate that IPMA publishes for the mainland (Arouca, Coruche
+  and Loulé), the Azores (Flores, Terceira and São Miguel) and Madeira (Porto Santo), every
+  5 min and 5 to 10 min late, with a reach of 300 km. The page may show them but not read their
+  pixels, so it does not say where it rains, and it finds the newest one by asking for the
+  possible names (at most 12 for each area; an image is used up to 90 min old, or 30 min in
+  the past). An SVG filter in
   `site/js/islands.js` changes IPMA's colours to the classes of the other radar. The limits at 0.1,
   0.5, 2, 10 and 30 mm/h are limits of IPMA's scale; the one at 5 is halfway between its 4 and
   6. The page checks the filter on sample colours and draws nothing if the browser gets one wrong.
   An image does not tell if one of the radars is missing, and its rain rate is not
   computed like that of OPERA, so the two may differ.
+- Radar outside the reach of those of the mainland: rain rate composite of EUMETNET OPERA
+  (CC BY 4.0), every 15 min, about 13 min late, 2 km (4 km in the wide views). The browser reads
+  only the tiles over the region. It also covers the mainland when the image of IPMA is missing;
+  then the page names the districts where any pixel has 0.1 mm/h or more and says how many of
+  the three radars of the mainland the composite has. It had none of Arouca from 28 December
+  2026, when the archive starts, and lost Coruche at 12 h on 29 December: on 30 December it
+  missed rain in the northwest that the gauges and the images of IPMA show. Up to now the
+  radar takes the place of the rain forecast on the map, when both are chosen.
 - Wind particles follow the mean wind at 10 m. They stop on request, and start still when
   the system asks for reduced motion.
 - Municipal forecast: rain and gusts (ICON) at the point that IPMA uses for its own
@@ -758,7 +762,7 @@ python -m http.server -d site   # dashboard at http://localhost:8000
 
 Warnings, observations, criteria and fire risk: Instituto Português do Mar e da Atmosfera (IPMA),
 <https://api.ipma.pt> and <https://www.ipma.pt>, under IPMA's terms of use. Residents: INE.
-Notices to the population: ANEPC, SRPCBA (Azores) and SRPC, IP-RAM (Madeira): title, date and link. Radar: EUMETNET OPERA, CC BY 4.0;
+Notices to the population: ANEPC, SRPCBA (Azores) and SRPC, IP-RAM (Madeira): title, date and link. Radar: IPMA (images), and EUMETNET OPERA, CC BY 4.0;
 `data/radar` holds values extracted from its composites. Fronts: Deutscher Wetterdienst, CC BY 4.0 (analyses, lines
 extracted from the images), and NOAA Ocean Prediction Center, public domain (forecasts). Satellite: contains modified
 EUMETSAT Meteosat data and Copernicus Sentinel data. Flood zones: Agência Portuguesa

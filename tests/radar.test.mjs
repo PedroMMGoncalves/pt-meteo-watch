@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 globalThis.window = { innerWidth: 1440 };
 globalThis.devicePixelRatio = 1;
-const { classOf, frameAt, HEIGHT, levels, NONE, parseList, project, rainIn } = await import("../site/js/radar.js");
+const { classOf, frameAt, HEIGHT, levels, mainland, NONE, parseList, project, rainIn } = await import("../site/js/radar.js");
 
 test("projection matches PROJ and the corner of the composite", () => {
   for (const [lon, lat, x, y] of [[-9.14, 38.72, 289558.9, 3686741.96], [20, 60, 2506362.87, 1502963.13], [-10.4345768386404, 31.7462153182675, 0, HEIGHT]]) {
@@ -39,6 +39,13 @@ test("the header gives the tiles of each level, and another format is refused", 
   };
   assert.deepEqual(levels(make()), [{ w: 1024, h: 512, tile: 512, bands: 2, offsets: [900, 950], sizes: [50, 60] }]);
   assert.throws(() => levels(make({ 259: 5 })));
+});
+
+test("the radars of the mainland in the composite are counted", () => {
+  const count = (text) => mainland(new TextEncoder().encode(text));
+  assert.equal(count("nodes: 'esahr','ptfar','ptflr','ptsmg'"), 1);
+  assert.equal(count("'ptfar','ptlis','ptlis','ptxxx'"), 3);
+  assert.equal(count("'esahr'"), 0);
 });
 
 test("rain is told by area, and places without radar are not dry", () => {

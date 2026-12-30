@@ -1,5 +1,6 @@
-// Rain rate from the radars of Madeira and the Azores, which are not in the European composite.
-// IPMA publishes one transparent image for each archipelago every 5 min, about 5 min late. The
+// Rain rate from the radars of IPMA: mainland, Madeira and the Azores. The European composite has
+// no islands and often lacks radars of the mainland. IPMA publishes one transparent image for each
+// of the three areas every 5 min, about 5 min late on the islands and 7 on the mainland. The
 // page may show these images but not read them (no CORS), so their colours are changed by an SVG
 // filter, and the newest one is found by asking for the possible names.
 import { SCALE } from "./radar.js";
@@ -9,12 +10,13 @@ const STORE = "https://www.ipma.pt/resources.www/transf/radar/";
 /** Limits of the images as in the page of IPMA, and places of the radars. Those of the Azores
  *  were measured on the mosaic of IPMA; no echo in the images is farther than 302 km. */
 export const RADARS = {
+  por: { name: "Continente", of: "do continente", file: "por/pcr-", box: [[34.011513, -12.454795], [43.792862, -4.345465]], sites: [[40.845, -8.28], [39.071, -8.4], [37.305, -7.952]], scale: 0.5 },
   azo: { name: "Açores", of: "dos Açores", file: "azo/pcr_azo-", box: [[32.83497, -35.01827], [44.06629, -21.19264]], sites: [[39.476, -31.271], [38.73, -27.325], [37.823, -25.745]] },
   pst: { name: "Madeira", of: "da Madeira", file: "mad/pcr_pst-", box: [[30.01467, -19.87034], [35.96053, -12.89697]], sites: [[33.07, -16.33]] },
 };
 export const REACH = 300; // km
-/** Radars of the islands in each region of the page. */
-export const radarsIn = (region) => ({ a: ["azo"], m: ["pst"], p: ["azo", "pst"], n: ["azo", "pst"] })[region] ?? [];
+/** Radars of IPMA in each region of the page. */
+export const radarsIn = (region) => ({ c: ["por"], a: ["azo"], m: ["pst"], p: ["por", "azo", "pst"], n: ["por", "azo", "pst"] })[region] ?? [];
 
 export const url = (kind, t) => `${STORE}${RADARS[kind].file}${new Date(t).toISOString().slice(0, 16).replace(/:/g, "")}.png`;
 /** Times that an image for time t can have, newest first: all of the last 30 min and, before
@@ -99,13 +101,14 @@ const FILTER = "islandrain", onCanvas = () => "filter" in CanvasRenderingContext
 /** Draw an image with the colours of this page. The canvas works with standard colours whatever
  *  the screen is, unlike a CSS filter in Edge and Chrome, which gives wrong classes on screens
  *  with a wide gamut. Safari has no filter in the canvas, and there CSS changes the colours. */
-export async function paint(canvas, image) {
+export async function paint(canvas, image, scale = 1) {
   const raw = onCanvas() ? await createImageBitmap(image, { colorSpaceConversion: "none" }) : image;
   if (canvas.wanted && canvas.wanted !== image) return; // another image was asked for meanwhile
-  canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
+  canvas.width = Math.round(image.naturalWidth * scale); canvas.height = Math.round(image.naturalHeight * scale);
   const ctx = canvas.getContext("2d");
   if (onCanvas()) ctx.filter = `url(#${FILTER})`; else canvas.style.filter = `url(#${FILTER})`;
-  ctx.drawImage(raw, 0, 0);
+  ctx.imageSmoothingEnabled = false; // a mean of two colours would be another class of rain
+  ctx.drawImage(raw, 0, 0, canvas.width, canvas.height);
   raw.close?.();
 }
 
@@ -129,6 +132,16 @@ export async function check() {
 // ------------------------------------------------------------------ coverage
 
 const km = ([a, b], [c, d]) => 12742 * Math.asin(Math.sqrt(Math.sin(((a - c) * RAD) / 2) ** 2 + Math.cos(a * RAD) * Math.cos(c * RAD) * Math.sin(((b - d) * RAD) / 2) ** 2));
+/** Pixels of a Mercator image that the radars reach: 1 inside, 0 outside. */
+export function reached(kind, [[s, w], [n, e]], width, height) {
+  const merc = (lat) => Math.log(Math.tan(Math.PI / 4 + (lat * RAD) / 2)), top = merc(n), low = merc(s), out = new Uint8Array(width * height);
+  for (let j = 0, k = 0; j < height; j++) {
+    const lat = (2 * Math.atan(Math.exp(top - ((j + 0.5) / height) * (top - low))) - Math.PI / 2) / RAD;
+    const near = RADARS[kind].sites.filter((x) => Math.abs(x[0] - lat) < 3);
+    for (let i = 0; i < width; i++, k++) if (near.some((x) => km(x, [lat, w + ((i + 0.5) / width) * (e - w)]) < REACH)) out[k] = 1;
+  }
+  return out;
+}
 /** Lines around the area that the radars reach: the circles, without the parts inside another. */
 export function coverage(kind) {
   const { sites } = RADARS[kind], lines = [];
