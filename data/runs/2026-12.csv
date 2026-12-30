@@ -197,3 +197,7 @@ fetched_at,dataset,status,source_last_modified,n_records,n_kept,changed,message
 2026-12-30T23:05:52Z,metar,ok,,85,27,1,
 2026-12-30T23:05:58Z,occurrences,ok,,5,2,1,
 2026-12-30T23:05:58Z,content,ok,,1,,,
+2026-12-30T23:15:40Z,stations,ok,"Wed, 30 Dec 2026 22:35:03 GMT",4698,986,1,
+2026-12-30T23:15:48Z,metar,ok,,88,3,1,
+2026-12-30T23:15:54Z,occurrences,ok,,5,0,0,
+2026-12-30T23:15:55Z,content,ok,,10,,,
