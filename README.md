@@ -593,7 +593,10 @@ station extremes and completeness of the archive. It is made once, when the last
 reads the files of the archive and makes the report at that moment, so nothing runs on a server and
 the address can be shared. It has the warnings, the rain, wind and temperature of each station, the
 gusts of the aerodromes and the occurrences, and can be printed or downloaded as CSV. The archive has no gusts
-before 28 December 2026: the report then says that the real wind may have been much stronger.
+before 28 December 2026, except for the days of some storms (`data/metar/past.json`): without them the report
+says that the real wind may have been much stronger. It also says when an aerodrome stopped measuring. The place
+can be a municipality: then it uses the stations up to 25 km from its seat, the aerodromes up to 50 km, and IPMA's
+estimate for the municipality.
 
 - Before 28 December 2026 only SNIRH stations have values, and only in mainland Portugal. The report
   says which sources did not exist yet, because no data does not mean that nothing happened.

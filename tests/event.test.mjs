@@ -84,3 +84,23 @@ test("days before the archive keep their column, and the values stay under their
   assert.equal(got.rain[0].whole, false);
   assert.equal(ev.spanName("2026-12-28", "2026-12-29"), "28 e 29 de dezembro de 2026");
 });
+
+test("a municipality has the stations and aerodromes near it, and says when one stopped", () => {
+   assert.equal(route("#evento&area=1010&de=2026-01-27&a=2026-01-29").area, "1010");
+  assert.ok(ev.isTown("1010") && !ev.isTown("LRA"));
+  assert.ok(Math.abs(ev.kmTo([39.75, -8.93], 39.831, -8.887) - 9.7) < 0.3);
+  const head = "time,station,type,wind_dir,wind_kt,gust_kt,raw,source\n", line = (h, wind, gust) => `2026-01-28T${h}:00,LPMR,,,${wind},${gust},x,iem\n`;
+  const text = head + line("04", 21, 36) + line("05", 68, 95) + line("06", "", "") + line("12", "", "");
+  const [g] = ev.gustsOf([text], [{ id: "LPMR", name: "Monte Real", km: 9.7 }, { id: "LPPT", name: "Lisboa", km: 120 }], "2026-01-28", "2026-01-28");
+  assert.deepEqual([Math.round(g.gust), g.stopped, g.reports], [176, t("2026-01-28T05:00Z"), 4]);
+  assert.match(ev.variableHtml("wind_max", { snirh: {}, ipma: {}, gusts: [g], names: new Map(), from: "2026-01-28", to: "2026-01-28" }), /176 km\/h.*a 10 km\. Deixou de medir o vento depois de/);
+});
+
+test("the values of IPMA for a municipality are marked when the rate cannot happen", () => {
+  const rows = ev.parseMunicipal("date,code,rain,rain_max,rate_max,tmin,tmean,tmax\n2026-12-17,0101,251.45,255.60,816.00,9,11,13\n2026-12-18,0101,2,3,5,,,\n");
+  assert.equal(rows[0].code, "0101");
+  const html = ev.municipalHtml(rows, "Matosinhos");
+  assert.ok(html.includes("251,5 ?") && html.includes("duvidosa") && !html.includes("2,0 ?"));
+  assert.ok(!ev.municipalHtml([rows[1]], "x").includes("duvidosa"));
+  assert.equal(ev.municipalHtml([], "x"), "");
+});

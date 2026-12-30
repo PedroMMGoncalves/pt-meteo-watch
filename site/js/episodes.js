@@ -119,7 +119,7 @@ const isDay = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v ?? "") && !Number.isNaN(Date.p
 /** Place and days of the report of an event; from and to are empty when they are not valid. */
 function eventOf(q) {
   const area = q.get("area") ?? "", from = q.get("de"), to = q.get("a") ?? from, ok = isDay(from) && isDay(to) && from <= to;
-  return { area: area in AREAS || /^[cma]$/.test(area) ? area : "", from: ok ? from : "", to: ok ? to : "" };
+  return { area: area in AREAS || /^([cma]|\d{4})$/.test(area) ? area : "", from: ok ? from : "", to: ok ? to : "" };
 }
 
 /** Address after "#": the list, one episode, a monthly report or the comparisons. */

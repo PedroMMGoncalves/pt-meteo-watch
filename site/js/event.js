@@ -24,6 +24,10 @@ export function spanName(from, to) {
   if (from.slice(0, 7) === to.slice(0, 7)) return `${+from.slice(8)} ${plus(from, 1) === to ? "e" : "a"} ${periodName(to)}`;
   return `${from.slice(0, 4) === to.slice(0, 4) ? periodName(from).replace(/ de \d{4}$/, "") : periodName(from)} a ${periodName(to)}`;
 }
+/** Stations of a municipality: those up to this distance from its seat, and aerodromes a little further. */
+export const NEAR = 25, NEAR_AERODROME = 50;
+export const isTown = (area) => /^\d{4}$/.test(area);
+export const kmTo = (at, lat, lon) => 111.2 * Math.hypot(at[0] - lat, (at[1] - lon) * Math.cos((at[0] * Math.PI) / 180));
 export const areasOf = (area) => (area in REGIONS ? Object.keys(AREAS).filter((a) => regionOf(a) === area) : [area]);
 
 /** What is wrong with the choice, or "". */
@@ -102,12 +106,20 @@ export function occurrencesOf(rows, towns, areas, from, to) {
   return [...by.values()].map((r) => ({ kind: kind(r.code), type: r.type, town: r.municipality, start: Date.parse(r.started_at), closed: r.closed && Date.parse(r.closed) }))
     .filter((o) => { const d = local(o.start).date; return d >= from && d <= to && place.get(o.town)?.some((x) => areas.includes(x)); }).sort((a, b) => a.start - b.start);
 }
-/** Highest gust reported by each aerodrome of the place. */
-export function gustsOf(texts, features, areas, from, to) {
+/** Aerodromes of the areas, or those near a municipality: the closest one when none is near. */
+export function aerodromesOf(areas, features, at = null) {
+  const all = Object.entries(AERODROMES).map(([id, [name, lat, lon]]) => ({ id, name, area: areaAt([lon, lat], features), km: at && kmTo(at, lat, lon) }));
+  if (!at) return all.filter((a) => areas.includes(a.area));
+  const same = all.filter((a) => regionOf(a.area) === regionOf(areas[0])).sort((a, b) => a.km - b.km);
+  return same.filter((a, i) => i === 0 || a.km <= NEAR_AERODROME);
+}
+/** Highest gust reported by each aerodrome, and when it stopped to measure the wind. */
+export function gustsOf(texts, aerodromes, from, to) {
   const a = midnight(from), b = midnight(plus(to, 1)), reports = parseReports(...texts);
-  return Object.entries(AERODROMES).filter(([, [, lat, lon]]) => areas.includes(areaAt([lon, lat], features))).map(([id, [name]]) => {
+  return aerodromes.map(({ id, name, km }) => {
     const list = (reports.get(id) ?? []).filter((r) => r.t >= a && r.t < b), top = list.filter((r) => r.gust !== null).reduce((x, r) => (!x || r.gust > x.gust ? r : x), null);
-    return { name, reports: list.length, gust: top?.gust ?? null, t: top?.t ?? null };
+    const last = list.filter((r) => r.wind !== null).at(-1), stopped = last && list.at(-1).t - last.t >= 3 * HOUR ? last.t : null;
+    return { name, km, reports: list.length, gust: top?.gust ?? null, t: top?.t ?? null, stopped };
   }).filter((r) => r.reports).sort((x, y) => (y.gust ?? 0) - (x.gust ?? 0));
 }
 
@@ -117,22 +129,27 @@ const short = (d) => `${+d.slice(8)}/${+d.slice(5, 7)}`;
 const UNIT = { rain: "mm", wind_max: "km/h", tmin: "°C", tmax: "°C" };
 const digits = (v) => (v === "wind_max" ? 0 : 1);
 
-export function formHtml({ area, from, to }, today, message) {
+/** Municipalities of a district or region, to choose one. */
+export const townOptions = (area, chosen, towns) => `<option value="">Todos</option>${towns.filter((t) => area && t.areas.some((a) => areasOf(area).includes(a))).sort((a, b) => a.name.localeCompare(b.name, "pt")).map((t) => `<option value="${t.code}"${t.code === chosen ? " selected" : ""}>${esc(t.name)}</option>`).join("")}`;
+export function formHtml({ area, from, to }, today, message, towns) {
+  const town = towns.find((t) => t.code === area), wide = town ? town.areas[0] : area;
   const date = (id, name, value) => `<label>${name}<input type="date" id="${id}" value="${value}" min="1900-01-01" max="${today}" required></label>`;
-  return `<form id="eventform" class="statbar"><label>Local<select id="evarea" required><option value="">Escolher</option>${areaOptions(area)}</select></label>
+  return `<form id="eventform" class="statbar"><label>Local<select id="evarea" required><option value="">Escolher</option>${areaOptions(wide)}</select></label>
+    <label>Município<select id="evtown">${townOptions(wide, area, towns)}</select></label>
     ${date("evfrom", "Primeiro dia", from)}${date("evto", "Último dia", to)}<button type="submit" class="create">Criar relatório</button><p id="everror" role="alert">${message}</p></form>`;
 }
-export const introHtml = () => `<section><h3>O que tem o relatório</h3><p>Escolha um local e até ${MOST_DAYS} dias. O relatório é feito no momento, no seu navegador, com os dados do arquivo.</p>
+export const introHtml = () => `<section><h3>O que tem o relatório</h3><p>Escolha um local e até ${MOST_DAYS} dias. Num município entram as estações a menos de ${NEAR} km da sede. O relatório é feito no momento, no seu navegador, com os dados do arquivo.</p>
     <ul><li><strong>Dados antigos, só do continente:</strong> chuva, vento máximo e temperatura por dia, das estações do SNIRH. As séries de chuva mais antigas começam no início do século XX, mas a maioria começa depois de 1930. O vento máximo e a maior parte da temperatura só existem em anos recentes.</li>
-    <li><strong>Desde 28 de dezembro de 2026:</strong> avisos e estações do IPMA, rajadas dos aeródromos e, no continente, ocorrências da ANEPC.</li></ul>
-    <p>Exemplos: <a href="${link("LRA", "2026-01-27", "2026-01-29")}">Leiria, 27 a 29 de janeiro de 2026</a>, <a href="${link("LSB", "1967-11-25", "1967-11-26")}">Lisboa, 25 e 26 de novembro de 1967</a>.</p></section>`;
+    <li><strong>Desde 28 de dezembro de 2026:</strong> avisos e estações do IPMA, rajadas dos aeródromos e, no continente, ocorrências da ANEPC. As rajadas também existem para os dias das tempestades Gong, Leslie, Elsa, Fabien e Kristin.</li>
+    <li><strong>Desde 9 de dezembro de 2026, por município do continente:</strong> chuva e temperatura estimadas pelo IPMA.</li></ul>
+    <p>Exemplos: <a href="${link("LRA", "2026-01-27", "2026-01-29")}">Leiria, 27 a 29 de janeiro de 2026</a>, <a href="${link("1010", "2026-01-27", "2026-01-29")}">Marinha Grande, nos mesmos dias</a>, <a href="${link("LSB", "1967-11-25", "1967-11-26")}">Lisboa, 25 e 26 de novembro de 1967</a>.</p></section>`;
 
 /** One table of stations: the first ones, and the others behind a button. */
 function tableHtml(list, variable, days, names, records) {
   const rain = variable === "rain", many = days.length > 7, unit = UNIT[variable], f = (v) => (v === null ? "–" : fmtColumn(v, digits(variable)));
   const line = (r) => {
     const s = names.get(r.id), old = records?.get(r.id), record = old && old.day === r.day && old.years >= 10;
-    return `<tr><td>${s?.href ? `<a href="${s.href}">${esc(s.name)}</a>` : esc(s?.name ?? r.id)}${s?.area ? `<small>${esc(areaName(s.area))}</small>` : ""}${r.doubt ? "<small>Valor duvidoso: não bate certo com as estações vizinhas</small>" : ""}${record ? `<small>${variable === "tmin" ? "o mais baixo" : "o mais alto"} da série, desde ${old.since}</small>` : ""}</td>
+    return `<tr><td>${s?.href ? `<a href="${s.href}">${esc(s.name)}</a>` : esc(s?.name ?? r.id)}${s?.area ? `<small>${esc(areaName(s.area))}</small>` : ""}${r.doubt ? "<small>Valor duvidoso: não bate certo com as estações vizinhas</small>" : ""}${record ? `<small>${variable === "tmin" ? "o mais baixo" : "o mais alto"} da série, desde ${old.since}</small>` : ""}${s?.km === undefined ? "" : `<small>a ${fmt(s.km, 0)} km</small>`}</td>
       ${rain ? `<td class="n"><strong>${r.whole ? "" : "≥ "}${f(r.sum)}${r.doubt ? " ?" : ""}</strong></td>` : ""}${many ? `<td class="n">${rain ? f(r.best) : `<strong>${f(r.best)}</strong>`}</td><td>${short(r.day)}</td>` : r.values.map((v) => `<td class="n">${!rain && v === r.best ? `<strong>${f(v)}</strong>` : f(v)}</td>`).join("")}</tr>`;
   };
   const head = `<thead><tr><th>Estação</th>${rain ? `<th class="n">Total, ${unit}</th>` : ""}${many ? `<th class="n">${rain ? "Dia com mais" : { tmin: "Mais baixa", tmax: "Mais alta" }[variable] ?? "Mais alto"}, ${unit}</th><th>Dia</th>` : days.map((d) => `<th class="n">${short(d)}</th>`).join("")}</tr></thead>`;
@@ -151,7 +168,7 @@ export function variableHtml(variable, d) {
   };
   const html = part("ipma", { rain: "Dias das 0 às 23 h UTC.", wind_max: "Hora com o vento médio mais forte. O IPMA não publica as rajadas das estações.", tmax: "Médias horárias: o extremo real é mais acentuado.", tmin: "Médias horárias: o extremo real é mais acentuado." }[variable])
     + part("snirh", { rain: `Cada data é a das 24 h até às 09:00 desse dia, por isso os valores vão do dia seguinte ao primeiro até ao dia seguinte ao último. As estações com valores duvidosos ficam no fim da lista.${d.to >= "2001" ? " Desde 2001, muitos udómetros do SNIRH medem menos chuva do que antes: o total real pode ter sido maior." : ""}`, wind_max: "Vento máximo registado pela estação numa hora do dia. Numa tempestade uma estação pode falhar antes do pior: um traço quer dizer que não há valor.", tmax: "Valores do dia.", tmin: "Valores do dia." }[variable]);
-  const gusts = variable === "wind_max" && d.gusts?.length ? `<h4>Rajadas comunicadas pelos aeródromos</h4><ul>${d.gusts.map((g) => `<li>${g.name}: ${g.gust === null ? "nenhuma comunicada" : `<strong>${fmt(g.gust, 0)} km/h</strong>, ${when(g.t)}`}</li>`).join("")}</ul>` : "";
+  const gusts = variable === "wind_max" && d.gusts?.length ? `<h4>Rajadas comunicadas pelos aeródromos</h4><ul>${d.gusts.map((g) => `<li>${g.name}: ${g.gust === null ? "nenhuma comunicada" : `<strong>${fmt(g.gust, 0)} km/h</strong>, ${when(g.t)}`}${g.km ? `, a ${fmt(g.km, 0)} km` : ""}${g.stopped ? `. Deixou de medir o vento depois de ${when(g.stopped)}: pode ter havido rajadas mais fortes` : ""}</li>`).join("")}</ul>` : "";
   return `<section><h3>${say[0]}</h3>${variable === "rain" ? d.map ?? "" : ""}${html + gusts || `<p>Sem medições de ${say[1]} neste local e período.</p>`}</section>`;
 }
 
@@ -164,7 +181,7 @@ export function summaryHtml(d) {
   const gust = (d.gusts ?? []).reduce((a, g) => (g.gust !== null && (!a || g.gust > a.gust) ? g : a), null);
   const top = d.warnings?.find((e) => !(e.outcome === "withdrawn" && e.outcome_seen <= e.start_last)), n = d.occurrences?.length;
   return `<div class="cards">${d.warnings === null ? "" : card("Aviso mais alto", top ? upper(LEVEL_NAME[top.level_max]) : "Nenhum", top ? `${esc(typeName(top.type))}, ${esc(areaName(top.area))}` : "no arquivo")}
-    ${extreme("rain", "Dia com mais chuva")}${gust ? card("Rajada mais forte nos aeródromos", `${fmt(gust.gust, 0)}\u00a0km/h`, `${esc(gust.name)}, ${when(gust.t)}`) : ""}${extreme("wind_max", "Vento mais forte nas estações")}${extreme("tmax", "Temperatura mais alta")}${extreme("tmin", "Temperatura mais baixa")}${d.occurrences === null ? "" : card("Ocorrências", fmt(n, 0), "começadas nestes dias")}</div>${noGusts(d) && best(d, "wind_max") ? "<p><strong>O vento real pode ter sido muito mais forte.</strong> Faltam aqui as rajadas dos aeródromos, e numa tempestade uma estação pode falhar antes do pior.</p>" : ""}`;
+    ${extreme("rain", "Dia com mais chuva")}${gust ? card("Rajada mais forte nos aeródromos", `${fmt(gust.gust, 0)}\u00a0km/h`, `${esc(gust.name)}, ${when(gust.t)}${gust.km ? `, a ${fmt(gust.km, 0)} km` : ""}`) : ""}${extreme("wind_max", "Vento mais forte nas estações")}${extreme("tmax", "Temperatura mais alta")}${extreme("tmin", "Temperatura mais baixa")}${d.occurrences === null ? "" : card("Ocorrências", fmt(n, 0), "começadas nestes dias")}</div>${noGusts(d) && best(d, "wind_max") ? "<p><strong>O vento real pode ter sido muito mais forte.</strong> Faltam aqui as rajadas dos aeródromos, e numa tempestade uma estação pode falhar antes do pior.</p>" : ""}`;
 }
 
 export function warningsHtml(d, stateOf) {
@@ -182,6 +199,17 @@ export function occurrencesHtml(d) {
   return `<section><h3>Ocorrências da proteção civil</h3>${kinds.size ? `<ul>${[...kinds].sort((a, b) => b[1].length - a[1].length).map(([k, l]) => `<li><strong>${k}: ${l.length}</strong>, em ${[...new Set(l.map((o) => o.town))].sort((a, b) => a.localeCompare(b, "pt")).map(esc).join(", ")}</li>`).join("")}</ul>
     <details><summary>Lista das ${d.occurrences.length} ocorrências</summary><div class="scroll" tabindex="0" role="group" aria-label="Tabela"><table><thead><tr><th>Início</th><th>Tipo</th><th>Município</th></tr></thead><tbody>${d.occurrences.map((o) => `<tr><td>${when(o.start)}</td><td>${esc(o.type)}</td><td>${esc(o.town)}</td></tr>`).join("")}</tbody></table></div></details>`
     : "<p>Nenhuma no arquivo para este local e período.</p>"}<p class="muted">Só perigos naturais, lidas cerca de uma vez por hora: as curtas podem faltar. Uma ocorrência é um pedido de socorro e a causa nem sempre é o tempo. Fonte: ANEPC.${d.partialOccurrences ? " O arquivo começou às 14:53 de 29 de dezembro de 2026: antes disso só tem as que ainda estavam abertas." : ""}</p></section>`;
+}
+
+/** IPMA's values for the municipality. A rate that cannot happen gives away a broken gauge nearby. */
+export const RATE_LIMIT = 300, FIRST_MUNICIPAL = "2026-12-09";
+export const parseMunicipal = (text) => parseCsv(text).map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, k === "date" || k === "code" ? v : v === "" ? null : +v])));
+export function municipalHtml(rows, name) {
+  if (!rows?.length) return "";
+  const f = (v) => fmtColumn(v), bad = rows.some((r) => r.rate_max > RATE_LIMIT);
+  return `<section><h3>Estimativa do IPMA para o município</h3><div class="scroll" tabindex="0" role="group" aria-label="Tabela"><table class="stats"><thead><tr><th>Dia</th><th class="n">Chuva média, mm</th><th class="n">Chuva no ponto com mais, mm</th><th class="n">Mínima, °C</th><th class="n">Média, °C</th><th class="n">Máxima, °C</th></tr></thead>
+    <tbody>${rows.map((r) => `<tr><td>${short(r.date)}</td>${[r.rain, r.rain_max].map((v) => `<td class="n">${f(v)}${r.rate_max > RATE_LIMIT ? " ?" : ""}</td>`).join("")}${[r.tmin, r.tmean, r.tmax].map((v) => `<td class="n">${f(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+    ${bad ? "<p><strong>A chuva marcada com ? é duvidosa.</strong> O IPMA indica uma intensidade que não é possível: deve haver uma estação avariada por perto.</p>" : ""}<p class="muted">Não é uma medição em ${esc(name)}: o IPMA calcula estes valores a partir das estações em redor. Uma chuva forte e localizada entre estações não aparece.</p></section>`;
 }
 
 /** The values of the tables, for a spreadsheet. */
