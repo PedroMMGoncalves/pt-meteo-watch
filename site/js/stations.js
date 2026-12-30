@@ -16,7 +16,7 @@ const plain = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerC
  *  of today is not repeated: the row of the station has the first year of the series. */
 export function join(today, old, silent = []) {
   const long = new Map(old.filter((s) => s.now).map((s) => [s.now, s])), here = new Set(today.map((s) => s.id)), off = new Set(silent.map((s) => s.id));
-  const years = (n) => (n >= 365 ? `${fmt(n / 365.25, 0)} anos` : `${fmt(n, 0)} dias`);
+  const years = (n) => (n >= 365 ? `${fmt(n / 365.25, 0)} ${n < 548 ? "ano" : "anos"}` : `${fmt(n, 0)} dias`);
   return [...today.map((s) => ({ net: "I", id: s.id, name: s.name, area: s.area, lat: s.lat, lon: s.lon, href: link(s.id), from: long.get(s.id)?.from.slice(0, 4) ?? FIRST, to: "hoje",
       has: off.has(s.id) ? (s.last === null ? "Nunca enviou dados" : "Deixou de enviar dados") : [["temp", "temperatura"], ["rain", "chuva"], ["wind", "vento"], ["pressure", "pressão"]].filter(([k]) => s[k] !== null).map(([, n]) => n).join(", ") })),
     ...Object.entries(AERODROMES).map(([id, [name, lat, lon]]) => ({ net: "A", id, name, area: null, lat, lon, href: link(id), from: FIRST, to: "hoje", has: "vento e rajadas" })),

@@ -621,6 +621,7 @@ python scripts/metar.py --past LPPT 2025-03-19T22:00 2025-03-20T06:00  # old rep
 python scripts/spain.py          # warnings of Spain
 python scripts/burnt.py          # burnt areas
 python scripts/occurrences.py    # occurrences opened and closed
+python scripts/check.py          # parts of the archive that stopped; nothing when all is well
 python -m unittest discover -s tests
 node --test tests/*.test.mjs
 python -m http.server -d site   # dashboard at http://localhost:8000

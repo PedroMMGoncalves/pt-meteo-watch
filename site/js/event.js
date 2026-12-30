@@ -21,7 +21,7 @@ const upper = (s) => s[0].toUpperCase() + s.slice(1);
 /** "27 a 29 de janeiro de 2026" */
 export function spanName(from, to) {
   if (from === to) return periodName(from);
-  if (from.slice(0, 7) === to.slice(0, 7)) return `${+from.slice(8)} a ${periodName(to)}`;
+  if (from.slice(0, 7) === to.slice(0, 7)) return `${+from.slice(8)} ${plus(from, 1) === to ? "e" : "a"} ${periodName(to)}`;
   return `${from.slice(0, 4) === to.slice(0, 4) ? periodName(from).replace(/ de \d{4}$/, "") : periodName(from)} a ${periodName(to)}`;
 }
 export const areasOf = (area) => (area in REGIONS ? Object.keys(AREAS).filter((a) => regionOf(a) === area) : [area]);
@@ -172,11 +172,12 @@ export function warningsHtml(d, stateOf) {
 }
 
 export function occurrencesHtml(d) {
+  if (d.missed?.includes("ocorrências")) return "<section><h3>Ocorrências da proteção civil</h3><p>Não foi possível ler as ocorrências.</p></section>";
   if (d.occurrences === null) return `<section><h3>Ocorrências da proteção civil</h3><p>${d.mainland ? "O arquivo de ocorrências começou a 29 de dezembro de 2026, por isso não as tem para este período. Não quer dizer que não houve ocorrências." : "A fonte só tem ocorrências do continente."}</p></section>`;
   const kinds = new Map();
   for (const o of d.occurrences) kinds.set(o.kind, [...(kinds.get(o.kind) ?? []), o]);
   return `<section><h3>Ocorrências da proteção civil</h3>${kinds.size ? `<ul>${[...kinds].sort((a, b) => b[1].length - a[1].length).map(([k, l]) => `<li><strong>${k}: ${l.length}</strong>, em ${[...new Set(l.map((o) => o.town))].sort((a, b) => a.localeCompare(b, "pt")).map(esc).join(", ")}</li>`).join("")}</ul>
-    <details><summary>Lista das ${d.occurrences.length} ocorrências</summary><div class="scroll" tabindex="0" role="group" aria-label="Tabela"><table><thead><tr><th>Início</th><th>Tipo</th><th>Concelho</th></tr></thead><tbody>${d.occurrences.map((o) => `<tr><td>${when(o.start)}</td><td>${esc(o.type)}</td><td>${esc(o.town)}</td></tr>`).join("")}</tbody></table></div></details>`
+    <details><summary>Lista das ${d.occurrences.length} ocorrências</summary><div class="scroll" tabindex="0" role="group" aria-label="Tabela"><table><thead><tr><th>Início</th><th>Tipo</th><th>Município</th></tr></thead><tbody>${d.occurrences.map((o) => `<tr><td>${when(o.start)}</td><td>${esc(o.type)}</td><td>${esc(o.town)}</td></tr>`).join("")}</tbody></table></div></details>`
     : "<p>Nenhuma no arquivo para este local e período.</p>"}<p class="muted">Só perigos naturais, lidas cerca de uma vez por hora: as curtas podem faltar. Uma ocorrência é um pedido de socorro e a causa nem sempre é o tempo. Fonte: ANEPC.${d.partialOccurrences ? " O arquivo começou às 14:53 de 29 de dezembro de 2026: antes disso só tem as que ainda estavam abertas." : ""}</p></section>`;
 }
 

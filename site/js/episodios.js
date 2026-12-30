@@ -20,13 +20,13 @@ const view = document.getElementById("view"), nav = [...document.querySelectorAl
 const kept = new Map();
 let turn = 0; // a slow answer must not replace a newer view
 
-/** A file of the archive, read once; null when it does not exist yet. */
+/** A file of the archive, read again after 10 min; null when it does not exist yet. */
 function read(path, parse, from = ARCHIVE) {
-  if (!kept.has(path)) {
-    kept.set(path, get(from + path, { cache: "no-cache" }).then(async (r) => parse(await r.text()))
-      .catch((e) => { if (e.status === 404) return null; kept.delete(path); throw e; }));
+  if (!(Date.now() - kept.get(path)?.at < 600e3)) {
+    kept.set(path, { at: Date.now(), answer: get(from + path, { cache: "no-cache" }).then(async (r) => parse(await r.text()))
+      .catch((e) => { if (e.status === 404) return null; kept.delete(path); throw e; }) });
   }
-  return kept.get(path);
+  return kept.get(path).answer;
 }
 const table = (path) => read(`episodes/${path}.csv`, x.parseTable).then((r) => r ?? []);
 const json = (path) => read(path, JSON.parse);
@@ -355,29 +355,31 @@ async function stormView(index, { id }, now) {
 async function event(index, to, now, storm = null) {
   const { area, from, to: end } = to, today = local(now).date, wrong = ev.problem({ area, from, to: end }, now), blank = !area && !from;
   const form = ev.formHtml(to, today, blank ? "" : wrong);
+  const mine = turn, missed = [], soft = (name, promise) => Promise.resolve(promise).catch((e) => { console.error(e); missed.push(name); return null; });
   shown = null;
   if (wrong) return `${heading("Relatório de um evento")}${form}${ev.introHtml()}`;
   const areas = ev.areasOf(area), last = ev.plus(end, 1), years = [...new Set([from.slice(0, 4), last.slice(0, 4)])], days = ev.daysOf(from, end > today ? today : end), recent = days.filter((d) => d >= ev.FIRST);
   const months = [...new Set([ev.plus(`${from.slice(0, 7)}-01`, -1), ...days, last].map((d) => d.slice(0, 7)))], kept$ = months.filter((m) => m in index.months);
   const mainland = areas.some((a) => regionOf(a) === "c"), hasWarnings = recent.length > 0, hasOccurrences = mainland && end >= "2026-12-29";
-  const [features, old, ipma, daily, snirh, episodes, metar, towns, occurrences] = await Promise.all([local$("data/areas.json"), read("stations.csv", hs.parseRows, HISTORY), read("stats/stations.csv", st.parseStations),
+  const [features, old, ipma, daily, snirh, episodes, metar, towns, occurrences] = await Promise.all([local$("data/areas.json"), soft("lista das estações do SNIRH", read("stations.csv", hs.parseRows, HISTORY)), read("stats/stations.csv", st.parseStations),
     readAll(recent.map((d) => `stats/days/${d.slice(0, 4)}/${d}.csv`), st.parseRows),
-    Promise.all(areas.flatMap((a) => years.map((y) => read(`years/${a}/${y}.csv`, (text) => ev.parseYear(text, +y), HISTORY)))),
-    hasWarnings ? Promise.all(kept$.map(table)) : null, readAll(recent.length ? [...recent, last].map((d) => `metar/${d.slice(0, 4)}/${d}.csv`) : [], (text) => text),
-    hasOccurrences ? local$("data/towns.json") : null, hasOccurrences ? readAll(months.concat(today.slice(0, 7)).filter((m, i, l) => l.indexOf(m) === i && m >= "2026-12").map((m) => `occurrences/${m}.csv`), x.parseCsv) : null]);
+    soft("dados do SNIRH", Promise.all(areas.flatMap((a) => years.map((y) => read(`years/${a}/${y}.csv`, (text) => ev.parseYear(text, +y), HISTORY))))),
+    hasWarnings ? Promise.all(kept$.map(table)) : null, soft("rajadas dos aeródromos", readAll(recent.length ? [...recent, last].map((d) => `metar/${d.slice(0, 4)}/${d}.csv`) : [], (text) => text)),
+    hasOccurrences ? local$("data/towns.json") : null, hasOccurrences ? soft("ocorrências", readAll(months.concat(today.slice(0, 7)).filter((m, i, l) => l.indexOf(m) === i && m >= "2026-12").map((m) => `occurrences/${m}.csv`), x.parseCsv)) : null]);
   const here = (ipma ?? []).filter((s) => areas.includes(s.area)), names = new Map([...here.map((s) => [s.id, { name: s.name, area: areas.length > 1 ? s.area : null }]), ...(old ?? []).map((s) => [s.id, { name: s.name, area: areas.length > 1 ? s.area : null, href: hs.link(s.id, from.slice(0, 7)) }])]);
   const records = Object.fromEntries([["rain", "rain_max_day"], ["wind_max", "wind_max_day"], ["tmax", "tmax_day"], ["tmin", "tmin_day"]].map(([k, d]) => [k, new Map((old ?? []).filter((s) => s[`${k}_from`]).map((s) => [s.id, { day: s[d], since: s[`${k}_from`].slice(0, 4), years: s.to.slice(0, 4) - s[`${k}_from`].slice(0, 4) }]))]));
-  const texts = metar.filter(Boolean), d = { area, from, to: end, names, records, mainland, ipma: ev.fromDays(recent.map((day, i) => ({ day, rows: daily[i] })), new Set(here.map((s) => s.id))), snirh: ev.fromYears(snirh.flatMap((r) => r ?? []).filter(storm?.keep ?? (() => true)), from, end),
+  const texts = (metar ?? []).filter(Boolean), d = { area, from, to: end, names, records, mainland, ipma: ev.fromDays(ev.daysOf(from, end).map((day) => ({ day, rows: daily[recent.indexOf(day)] ?? null })), new Set(here.map((s) => s.id))), snirh: ev.fromYears((snirh ?? []).flatMap((r) => r ?? []).filter(storm?.keep ?? (() => true)), from, end),
     warnings: episodes && ev.warningsOf(episodes.flat(), areas, from, end), partialWarnings: from <= "2026-12-28", occurrences: occurrences && ev.occurrencesOf(occurrences.flatMap((r) => r ?? []), towns, areas, from, end), partialOccurrences: from <= "2026-12-29",
     gusts: texts.length ? ev.gustsOf(texts, features.features, areas, from, end) : [] };
-  shown = d;
+  d.missed = missed;
+  if (mine === turn) shown = d; // not when another view was opened in the meantime
   const net = d.ipma.rain.length > d.snirh.rain.length ? "ipma" : "snirh", at = new Map([...here, ...(old ?? [])].map((s) => [s.id, s]));
   const points = d[net].rain.filter((r) => at.has(r.id) && !r.doubt).map((r) => ({ ...at.get(r.id), rain: r.sum }));
   if (points.length) d.map = `${st.map(points, area, "rain", days.length > 1 ? "month" : "day", features.features)}<p class="caption">Total de chuva no período, em mm, nas estações ${net === "ipma" ? "do IPMA" : "do SNIRH"}.</p>`;
   const some = ["rain", "wind_max", "tmax", "tmin"].some((k) => d.ipma[k].length || d.snirh[k].length), open = end >= ev.plus(today, -2);
   return `${heading(storm?.title ?? `${st.placeName(area)}, ${ev.spanName(from, end)}`)}${storm ? storm.top : `<div class="noprint">${form}</div>`}
     <p class="caption noprint"><button type="button" class="print">Imprimir ou guardar em PDF</button> <button type="button" class="print" id="evcopy">Copiar ligação</button> ${some ? '<button type="button" class="print" id="evcsv">Descarregar valores (CSV)</button>' : ""} <span id="evdone" role="status"></span></p>
-    ${storm?.photos ?? ""}<section><h3>${storm ? "Medido nas estações do continente" : "Resumo"}</h3>${ev.summaryHtml(d)}${open ? "<p><strong>Provisório.</strong> Ainda podem chegar valores destes dias.</p>" : ""}
+    ${storm?.photos ?? ""}<section><h3>${storm ? "Medido nas estações do continente" : "Resumo"}</h3>${missed.length ? `<p role="alert"><strong>Não foi possível ler: ${missed.join("; ")}.</strong> Faltam neste relatório. Tente de novo mais tarde.</p>` : ""}${ev.summaryHtml(d)}${open ? "<p><strong>Provisório.</strong> Ainda podem chegar valores destes dias.</p>" : ""}
       <p class="muted">São valores de estações, que são pontos: entre elas pode ter chovido ou ventado mais. Só entram valores medidos, depois do controlo de qualidade desta página.</p>${storm?.doubt ?? ""}</section>
     ${ev.warningsHtml(d, (e) => x.stateOf(e, null, now, Date.parse(index.last_check)))}${["rain", "wind_max", "tmax", "tmin"].map((k) => ev.variableHtml(k, d)).join("")}${ev.occurrencesHtml(d)}
     <p class="caption">Relatório de uma página independente e não oficial, feito a ${st.periodName(today)}, às ${local(now).time}. Fontes: IPMA; SNIRH, Agência Portuguesa do Ambiente; ANEPC; NOAA (aeródromos). ${esc(location.origin + location.pathname)}${ev.link(area, from, end)}</p>`;
@@ -403,7 +405,7 @@ view.addEventListener("click", async (e) => {
 
 // ----------------------------------------------------------------------- start
 
-const VIEWS = { list, episode: sheet, report, compare, stats, stations: stationsView, station: stationView, state: stateView, history, event, storm: stormView, storms: stormsView };
+const VIEWS = { list, episode: sheet, report, compare, stats, stations: stationsView, station: stationView, state: stateView, history, event: (index, to, now) => event(index, to, now), storm: stormView, storms: stormsView };
 /** The four subjects of the menu, with the pages of each. */
 const GROUPS = { warnings: [["list", "#", "Episódios"], ["compare", "#comparacao", "Comparação"]], stations: [["stations", "#estacoes", "Lista"], ["state", "#estado", "Estado das estações"]],
   stats: [["stats", "#estatisticas", ""]], reports: [["event", "#evento", "De um evento"], ["storms", "#tempestades", "Tempestades"], ["report", "#relatorio", "Mensal"]] };

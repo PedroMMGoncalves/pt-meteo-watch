@@ -54,7 +54,7 @@ IEM = "https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py"
 USER_AGENT = "weather-observations-archive/1.0"
 TIMEOUT = 15             # seconds for each request
 PATIENCE = 35            # seconds after which no new request starts: the workflow step has 1 min
-FIRST, LONGEST = 24, 48  # hours asked for in the first run, and at most after a pause
+FIRST, LONGEST = 24, 96  # hours asked for in the first run, and at most after a pause
 ROWS_MAX = 400           # an answer of the source stops here without saying so
 ROWS_ASKED = 300
 
@@ -119,13 +119,14 @@ def summarise(data: Path) -> None:
     path = data / "metar" / "days.csv"
     rows = {(r["date"], r["station"]): tuple(r[k] for k in DAYS) for r in read_csv(path)}
     counted = {}
+    latest = sorted({day for day, _ in rows})[-3:]
     for (day, _), r in rows.items():
         counted[day] = counted.get(day, 0) + int(r[5])
     for file in sorted((data / "metar").glob("[0-9]*/*.csv")):
         day, reports = file.stem, {}
         for r in read_csv(file):
             reports[r["station"], r["time"]] = r  # the last row for a time is a correction
-        if len(reports) == counted.get(day) and day < max(counted):
+        if len(reports) == counted.get(day) and day not in latest:  # a late correction does not change the number
             continue
         by_station: dict[str, list[dict]] = {}
         for (station, _), r in sorted(reports.items()):

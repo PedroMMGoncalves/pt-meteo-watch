@@ -192,7 +192,7 @@ export function areaAnswer(warnings, areas, t, now = t, live = true) {
     .sort((a, b) => a.start - b.start || LEVELS[b.level] - LEVELS[a.level]);
   const s = summary(list, t), none = live ? "Sem avisos agora" : "Sem avisos nessa hora";
   const title = s.state === "on" ? `Aviso ${LEVEL_NAME[s.level]} em vigor`
-    : s.state === "future" ? `${none}, ${LEVEL_NAME[s.level]} mais tarde` : live ? "Sem avisos nos próximos 3 dias" : `${none} nem depois`;
+    : s.state === "future" ? `${none}, ${LEVEL_NAME[s.level]} a partir de ${plainClock(list.find((w) => w.level === s.level).start, now)}` : live ? "Sem avisos nos próximos 3 dias" : `${none} nem depois`;
   const lines = list.map((w) => `${typeName(w.type)}, ${LEVEL_NAME[w.level]}: ${
     w.start > t ? `de ${plainClock(w.start, now)} a` : "até"} ${plainClock(w.end, now)}`);
   return { ...s, title, lines: [...new Set(lines)] };

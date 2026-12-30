@@ -149,7 +149,7 @@ export function html(town) {
   const near = gaugeFor(town);
   if (!near) return "";
   const gauge = { id: near.id, ...GAUGES[near.id] }, now = loaded.get(near.id), button = (text) => `<button type="button" class="link" data-gauge="${near.id}">${text}</button>`;
-  const place = `marégrafo de ${gauge.name}, a ${fmt(near.km, 0)} km do mar em frente ao concelho`;
+  const place = `marégrafo de ${gauge.name}, a ${fmt(near.km, 0)} km do mar em frente ao município`;
   if (!now) return `<p><strong>Nível do mar medido</strong><br>${button("Comparar a maré com o medido")} (cerca de ${near.id === "pdas" ? "200 kB" : "1 MB"}), ${place}</p>`;
   if (now === "loading") return `<p><strong>Nível do mar medido</strong>, ${place}</p><p class="muted" role="status"><button type="button" class="link" data-gauge="${near.id}">A ler o marégrafo…</button></p>`;
   if (now === "error") return `<p><strong>Nível do mar medido</strong>, ${place}<br>Não foi possível ler o marégrafo. ${button("Tentar de novo")}</p>`;

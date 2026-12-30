@@ -139,7 +139,7 @@ const LAYERS = {
       return `<small>${list.length ? `${list.length} em aberto agora no continente` : "Nenhuma em aberto agora no continente"}, de perigos naturais</small>
         <ul class="plain">${Object.entries(KINDS).map(([k, [name, letter]]) => `<li><span class="letter">${letter}</span> ${name}: <strong>${list.filter((o) => o.kind === k).length}</strong></li>`).join("")}</ul>
         ${unknown.length || skipped ? `<small>${unknown.length + skipped} não colocadas no mapa ou com classificação desconhecida</small>` : ""}
-        <small>A marca está no concelho, não no local. A causa nem sempre é o tempo. Só continente</small>
+        <small>A marca está no município, não no local. A causa nem sempre é o tempo. Só continente</small>
         <small>${dataAt ? `Dados de ${dayClock(dataAt)}` : `Lido ${dayClock(readAt)}`}. Fonte: ${link("https://prociv.gov.pt/", "ANEPC")}</small>`;
     },
   },

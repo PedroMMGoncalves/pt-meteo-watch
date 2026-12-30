@@ -16,7 +16,8 @@ Rules (README, "Time series", explains the choice)
   of another station or of a model.
 - Values that fail the tests of scripts/quality.py count as missing.
 - Everything else stays empty. Rain is never filled.
-- A daily mean needs 24 hours after filling, at least 18 of them measured.
+- A daily mean needs 24 hours after filling, at least 18 of them measured. A daily minimum or
+  maximum needs 18 measured hours, and is never a filled value.
 - A monthly mean needs at most 10 missing days and fewer than 5 in a row (WMO-No. 1203).
   An annual mean needs its 12 months.
 - Rain is the sum of the measured hours, with their number: it is a total only if no
@@ -218,7 +219,7 @@ def daily(raw: Raw, day: str) -> tuple[dict[str, tuple], list[tuple]]:
             whole = len(got[f]) >= MEASURED_MIN and len(got[f]) + len(added[f]) == 24
             mean[f] = round(statistics.fmean([*got[f].values(), *(v[0] for v in added[f].values())]), 1) if whole else ""
         t, w, r = got["temp"].values(), got["wind"].values(), got["rain"].values()
-        ok_t, ok_w = mean["temp"] != "", mean["wind"] != ""
+        ok_t, ok_w = len(t) >= MEASURED_MIN, len(w) >= MEASURED_MIN
         rows[sid] = (day, mean["temp"], min(t) if ok_t else "", max(t) if ok_t else "", len(t), len(added["temp"]),
                      round(sum(r), 1) if r else "", len(r), mean["wind"], max(w) if ok_w else "", len(w), len(added["wind"]))
     return rows, filled

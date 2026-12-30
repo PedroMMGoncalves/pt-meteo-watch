@@ -70,7 +70,7 @@ grid-template-areas:"map head" "map side" "time time"}
 #title{font-size:1.4375rem;line-height:1.15}
 #when{margin-top:.25rem;min-height:1.25rem}
 /* The place in three steps. */
-#place{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;margin-top:.5rem}
+#place{display:grid;grid-template-columns:repeat(auto-fit,minmax(5.6rem,1fr));gap:.5rem;margin-top:.5rem}
 #place label{color:var(--muted);font-size:.8125rem}
 #place select{display:block;width:100%;height:2.75rem;margin-top:.125rem;padding:0 .375rem;border:1px solid #6E8088;border-radius:.5rem;background-color:var(--bg);color:var(--text);font-size:.9375rem;text-overflow:ellipsis}
 #place select:hover:enabled{border-color:var(--accent)}
@@ -240,6 +240,7 @@ optgroup{color:var(--accent);font-weight:600}
 .go{display:grid;grid-template-columns:8.25rem minmax(0,1fr) .75rem;align-items:center;gap:.625rem;width:100%;min-height:2.75rem;padding:.375rem 0}
 .go+.go{border-top:1px solid var(--line)}
 .go:hover{background:var(--raised)}
+.go small{display:block;margin-top:.125rem;color:var(--muted);font-size:.8125rem;font-weight:400}
 .go span{color:var(--muted);font-size:.875rem}
 .go::after{content:"";width:.5rem;height:.5rem;border:solid var(--accent);border-width:0 2px 2px 0;transform:rotate(-45deg)}
 .facts,.links{margin:0;padding:0;list-style:none;font-size:.9375rem}
@@ -446,6 +447,7 @@ footer>div{max-width:95rem}
   header>.mark,.name,#share{order:1}
   .name{flex:1 0 auto}
   #read,header>a{font-size:.8125rem}
+  header>a,#share{display:inline-flex;align-items:center;gap:.25em;min-height:2.75rem}
   header a span{display:none}
   header a b{display:inline}
   h1{font-size:1.0625rem}
@@ -488,4 +490,11 @@ footer>div{max-width:95rem}
   .scalebox{flex:1 1 17rem}
 }
 @media (max-width:62.5em) and (max-height:31.25em){main{--maph:max(17rem,82svh)}}
+/* High contrast of the system: the states, symbols and scales keep a visible form. */
+@media (forced-colors:active){
+  [aria-pressed=true],[aria-selected=true],.archive nav a[aria-current]{forced-color-adjust:none;background:Highlight!important;color:HighlightText!important}
+  .pick>span::before,.tool::before,#plays button::before,#legendtoggle::before,.enlarge::before,.glyph::before{forced-color-adjust:none;background:CanvasText}
+  [aria-pressed=true]::before{background:HighlightText!important}
+  .ramp span::before,.ramp i,.dot,.lanes i,.chip,.scalebox .plate::before{forced-color-adjust:none}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}

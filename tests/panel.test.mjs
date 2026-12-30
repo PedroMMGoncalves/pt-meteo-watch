@@ -15,7 +15,7 @@ const w = (area, level, from, to, type = "Agitação Marítima") => ({ area, typ
 test("the three steps of a place agree with each other", () => {
   const leiria = pl.ofTown("1009", towns);
   assert.deepEqual(leiria, { region: "c", group: "Leiria", town: "1009" });
-  assert.equal(pl.nameOf(leiria, towns), "Leiria, concelho");
+  assert.equal(pl.nameOf(leiria, towns), "Leiria, município");
   assert.deepEqual(pl.areasOf(leiria, towns), ["LRA"]);
   assert.deepEqual(pl.clean({ region: "a", group: "Leiria", town: "1009" }, towns), { region: "a", group: "", town: "" });
   assert.deepEqual(pl.clean(null, towns), pl.NONE);
@@ -48,14 +48,15 @@ test("areas with the same levels and times share a row, by phenomenon", () => {
 });
 
 test("the summary never takes unknown warnings for none", () => {
-  assert.match(pn.summaryHtml({ warnings: null, now: T }), /Indisponíveis/);
+  assert.match(pn.summaryHtml({ warnings: null, now: T, failed: true }), /Indisponíveis/);
+  assert.match(pn.summaryHtml({ warnings: null, now: T }), /A ler…/);
   assert.match(pn.summaryHtml({ warnings: [], now: T }), /Nenhum/);
   assert.equal(pn.warningText([w("LRA", "yellow", 34, 37), w("LRA", "orange", 37, 58)], T), "Mar, laranja mais tarde");
 });
 
 test("fire risk of several municipalities is the highest class", () => {
   const days = [{ date: "2026-12-29", values: new Map([["1009", 1], ["1010", 3]]) }];
-  assert.equal(pn.fireText(days, T, [{ code: "1009" }, { code: "1010" }]), "Elevado, em 1 de 2 concelhos");
+  assert.equal(pn.fireText(days, T, [{ code: "1009" }, { code: "1010" }]), "Elevado, em 1 de 2 municípios");
   assert.equal(pn.fireText(days, T, [{ code: "1009" }]), "Reduzido");
   assert.equal(pn.fireText(null, T, [{ code: "1009" }]), "");
 });

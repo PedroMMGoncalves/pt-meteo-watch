@@ -23,7 +23,7 @@ export const trusted = (storm) => (row) => !storm.doubtful?.some((d) => d.id ===
 /** Photos by municipality. Only addresses of Arquivo.pt are shown. */
 export function photosHtml(photos, towns, accessed) {
   const names = new Map(towns.map((t) => [t.code, t])), list = photos.filter((p) => names.has(p.town)).sort((a, b) => names.get(a.town).name.localeCompare(names.get(b.town).name, "pt"));
-  const one = (p) => { const page = safe(p.page, "arquivo.pt"), image = safe(p.image, "arquivo.pt"); return !page || !image ? "" : `<li><h4>${esc(names.get(p.town).name)}, ${esc(names.get(p.town).group)}</h4><strong>${esc(p.title)}</strong>
+  const one = (p) => { const page = safe(p.page, "arquivo.pt"), image = safe(p.image, "arquivo.pt"); return !page || !image ? "" : `<li><h4>${esc([...new Set([names.get(p.town).name, names.get(p.town).group])].join(", "))}</h4><strong>${esc(p.title)}</strong>
       <small>${p.parish ? `Freguesia: ${esc(p.parish)}. ` : ""}${p.credit ? `Fotografia: ${esc(p.credit)}. ` : "Autor não indicado. "}Em ${esc(p.publisher)}, página guardada a ${periodName(p.archived)}. ${FROM[p.place_from] ?? ""}</small>
       <a href="${image}" aria-label="Ver fotografia no Arquivo.pt: ${esc(p.title)}">Ver fotografia</a><a href="${page}" aria-label="Ver página no Arquivo.pt: ${esc(p.title)}">Ver página</a></li>`; };
   return `<section><h3>Fotografias dos estragos</h3><ul class="photos">${list.map(one).join("")}</ul>

@@ -57,7 +57,7 @@ class Filling(Files):
         s.update(self.d)
         self.assertEqual(self.table("filled/2027-01.csv"), [])
         row = self.table("daily/2027/1.csv")[0]
-        self.assertEqual((row["temp"], row["tmin"], row["wind"], row["n_temp"]), ("", "", "", "20"))
+        self.assertEqual((row["temp"], row["tmin"], row["wind"], row["n_temp"]), ("", "0.0", "", "20"))  # the extremes need 18 hours
 
     def test_a_gap_at_the_edge_of_the_archive_is_not_extended(self):
         self.write(1, lambda i, h: None if h >= 22 else (h, 0, 2))

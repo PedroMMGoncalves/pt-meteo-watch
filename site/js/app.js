@@ -107,7 +107,7 @@ function createMaps() {
       onEachFeature: (f, layer) => layer.on("click", (e) => pickArea(i, f.properties.code, e)),
     });
     slots.push({ map, areas, dots: L.layerGroup().addTo(map), image: null, layers: {}, region: null, el });
-    new ResizeObserver(() => { if (!el.clientWidth) return; map.invalidateSize({ animate: false }); fit(slots[i]); }).observe(el);
+    new ResizeObserver(() => { if (!el.clientWidth) return; const closer = !i && map.getZoom() > map.getMinZoom() + 0.05; map.invalidateSize({ animate: false }); if (!closer) fit(slots[i]); }).observe(el);
   });
   particles = createParticles(slots[0].map);
   slots[0].map.on("moveend", () => { clearTimeout(floodTimer); floodTimer = setTimeout(drawFloods, 250); });
@@ -353,6 +353,7 @@ function drawInfo() {
 // ------------------------------------------------------------------- warnings
 
 function drawHeadline() {
+  $("year").textContent = new Date().getFullYear();
   const t = cursor(), warnings = shown();
   if (!warnings) {
     $("title").textContent = state.warningsError ? "Não foi possível ler os avisos" : "A ler os avisos…";
@@ -371,7 +372,7 @@ function drawHeadline() {
       mine?.some((a) => m.regionOf(a) === "a") && "Horas do continente, nos Açores é 1 h mais cedo", note].filter(Boolean).join(". ");
   }
   const worst = warnings && m.summary(inPlace(warnings), t);
-  $("status").className = !warnings ? "" : worst.state === "on" ? worst.level : "green";
+  $("status").className = !warnings ? "" : worst.state === "on" ? worst.level : worst.state === "future" ? "" : "green";
   $("read").textContent = state.readAt ? `Avisos lidos às ${m.clock(state.readAt)}` : "";
   const problems = [];
   if (state.warningsError && state.warnings) problems.push(`Não foi possível atualizar os avisos. Os mostrados foram lidos às ${m.clock(state.readAt)} e podem estar desatualizados.`);
@@ -430,11 +431,13 @@ function setPlace(next, { save = true, move = true } = {}) {
   state.place = pl.clean(next, state.towns);
   state.town = state.place.town;
   fillPlace();
+  // A link gives the first view only: with another choice, the address must not bring it back
+  if (save && location.hash) history.replaceState(null, "", location.pathname + location.search);
   if (save) try { localStorage.setItem("place", JSON.stringify(state.place)); } catch { /* private browsing: kept for this visit only */ }
   state.townData = null;
   if (move) {
     state.selected = state.place.group ? { areas: myAreas() } : null;
-    if (state.place.region && state.place.region !== before.region && !wide(state.main)) showRegion(state.place.region); else render();
+    if (state.place.region && state.place.region !== before.region && state.place.region !== state.main && !wide(state.main)) showRegion(state.place.region); else render();
     $("said").textContent = $("title").textContent; // for screen readers, only when the person chooses
   }
   state.listAll = false;
@@ -491,8 +494,8 @@ function drawTimeline() {
     }).join("") + Array.from({ length: count }, (_, i) => {
       // On a phone the bars are too short for text: one name for each lane, beside its bars.
       const own = r.warnings.filter((w, j) => at[j] === i), a = m.toPos(own[0].start, t0), b = m.toPos(own.at(-1).end, t0);
-      const side = b <= 82 ? `left:${b}%;padding-left:5px` : a >= 18 ? `right:${100 - a}%;padding-right:5px` : `left:${a}%;padding-left:5px`;
-      return `<b class="${b > 82 && a < 18 ? `inside ${own[0].level} ${m.stateAt(own[0], t)}` : ""}" style="${side};top:${i * lane}rem">${esc(m.typeShort(own[0].type))}</b>`;
+      const side = b <= 64 ? `left:${b}%;padding-left:5px` : a >= 36 ? `right:${100 - a}%;padding-right:5px` : `left:${a}%;padding-left:5px`;
+      return `<b class="${b > 64 && a < 36 ? `inside ${own[0].level} ${m.stateAt(own[0], t)}` : ""}" style="${side};top:${i * lane}rem">${esc(`${m.typeShort(own[0].type)}, ${m.LEVEL_NAME[own.reduce((x, w) => (m.LEVELS[w.level] > m.LEVELS[x] ? w.level : x), "yellow")]}`)}</b>`;
     }).join("");
     const spoken = r.warnings.map((w) => `${m.typeName(w.type)} ${m.LEVEL_NAME[w.level]}, de ${m.dayClock(w.start)} a ${m.dayClock(w.end)}`).join("; ");
     return `<button type="button" class="row" data-area="${esc(r.area)}" aria-pressed="${chosen.includes(r.area)}" aria-label="${esc(`${m.areaName(r.area)}: ${spoken}`)}" style="height:${count * lane}rem"><span>${mine.includes(r.area) ? "★ " : ""}${esc(m.areaName(r.area))}</span><span class="lanes">${bars}</span></button>`;
@@ -1215,7 +1218,7 @@ async function loadForecast() {
 // -------------------------------------------------------------- other hazards
 
 const EXTRA_INFO = {
-  incendio: `<p><strong>Perigo de incêndio rural</strong></p><p>Classe do IPMA para cada concelho do continente, para o dia do momento escolhido na linha do tempo.</p>
+  incendio: `<p><strong>Perigo de incêndio rural</strong></p><p>Classe do IPMA para cada município do continente, para o dia do momento escolhido na linha do tempo.</p>
     <p class="muted">As cores são diferentes das oficiais para não se confundirem com as dos avisos. Os contornos dos distritos continuam a mostrar os avisos.</p>`,
   sismos: `<p><strong>Sismos</strong></p><p>Registados pelo IPMA nos últimos 7 dias, mais os sentidos pela população nos últimos 30. O tamanho do círculo cresce com a magnitude e a cor é mais viva nos mais recentes.</p><p>As linhas são os limites entre placas tectónicas. A oeste, a dorsal médio-atlântica separa a placa norte-americana das outras duas. Dos Açores a Gibraltar passa o limite entre a euroasiática e a africana.</p>
     <p class="muted">Entre o Golfo de Cádis e Gibraltar o limite não é uma linha única, mas uma faixa larga de deformação. Os dados mais recentes são automáticos e podem ser revistos. A linha do tempo não altera esta camada.</p>`,
@@ -1261,7 +1264,7 @@ function drawFireHere() {
   const el = $("firehere"), day = ex.fireAt(state.fire, cursor());
   if (!el || !day || !state.fireAt || !state.municipalities) return;
   const code = m.areaAt(state.fireAt, state.municipalities.features, true), v = day.values.get(code);
-  el.textContent = v ? `${state.towns.find((t) => t.code === code)?.name ?? code}: ${ex.FIRE[v - 1][0].toLowerCase()}` : "Passe ou toque num concelho para ver a classe";
+  el.textContent = v ? `${state.towns.find((t) => t.code === code)?.name ?? code}: ${ex.FIRE[v - 1][0].toLowerCase()}` : "Passe ou toque num município para ver a classe";
 }
 
 const PLATES = [["Placa Euroasiática", 40.9, -17.5], ["Placa Africana", 34.4, -20.5], ["Placa Norte-americana", 38.2, -32.7]];
@@ -1357,7 +1360,7 @@ function drawExtraScale() {
   if (key === "incendio") {
     const day = ex.fireAt(state.fire, cursor()), l = m.local(cursor());
     setLegend("extrascale", `Perigo de incêndio rural, ${l.week} ${l.day}`, (failed || (!state.fire ? "<small>A carregar…</small>" : !day ? "<small>Sem previsão para este dia</small>"
-      : `${ramp(ex.FIRE.map(([name, c]) => [c, name]), "words")}<small id="firehere">Passe ou toque num concelho para ver a classe</small>`)) + "<small>Fonte: IPMA. Só continente, cores não oficiais</small>");
+      : `${ramp(ex.FIRE.map(([name, c]) => [c, name]), "words")}<small id="firehere">Passe ou toque num município para ver a classe</small>`)) + "<small>Fonte: IPMA. Só continente, cores não oficiais</small>");
   } else if (key === "sismos") {
     const extent = L.latLngBounds(sat.bounds(state.main)), list = ex.recentQuakes(state.quakes ?? [], now(), state.minMag).filter((q) => extent.contains([q.lat, q.lon]));
     const week = list.filter((q) => now() - q.t < 168 * m.HOUR), top = week.at(-1), felt = list.filter((q) => q.felt).sort((a, b) => b.t - a.t)[0];
@@ -1464,8 +1467,14 @@ function drawSummary() {
   const el = $("summary"), towns = pl.townsOf(state.place, state.towns), mainland = towns.filter((x) => x.code < "31"), day = state.town && pn.fireText(state.fire, now(), towns);
   $("h-summary").textContent = pl.nameOf(state.place, state.towns);
   const top = state.observations && state.stations.size ? extremes(stationsHere(), now()) : null;
-  el.innerHTML = pn.summaryHtml({ warnings: state.warnings && inPlace(state.warnings), now: now(), top, forecast: state.townData && tw.highlights(state.townData, now()),
+  el.innerHTML = pn.summaryHtml({ warnings: state.warnings && inPlace(state.warnings), now: now(), top, failed: state.warningsError, inland: state.town && !towns[0]?.sea ? towns[0]?.name : "", forecast: state.townData && tw.highlights(state.townData, now()),
     open: hm.read("ocorrencias") && !state.civilError && mainland.length ? hm.occurrencesIn(mainland) : null, fire: day });
+}
+
+/** The dots that a tab put on the map leave when a layer is chosen, and come back without it. */
+function clearDots() {
+  const dots = state.extra ? "off" : TAB_LAYERS[state.tab]?.()[0];
+  if (state.auto.dots && dots && $("dots").value !== dots) { $("dots").value = dots; setVariable(); }
 }
 
 /** Open occurrences and fire risk. `more` also reads the earthquakes, for the open tab. */
@@ -1488,7 +1497,7 @@ function drawCivil() {
   $("open").innerHTML = islands ? "<p>A fonte só tem ocorrências do continente.</p>" : !open ? `<p class="muted">${state.civilError ? "Não foi possível ler as ocorrências." : "A ler as ocorrências…"}</p>`
     : `${state.civilError ? '<p class="muted">A última leitura falhou. Valores da leitura anterior.</p>' : ""}${pn.openHtml(list)}<p class="muted">${open.dataAt ? `Dados de ${m.dayClock(open.dataAt)}` : `Lido ${m.dayClock(open.readAt)}`}. Só perigos naturais, no continente. Fonte: <a href="https://prociv.gov.pt/">ANEPC</a></p>${show("ocorrencias")}`;
   const days = ["Hoje", "Amanhã"].map((name, d) => [name, pn.fireText(state.fire, d ? m.midnights(now())[0] + 12 * m.HOUR : now(), towns)]).filter(([, v]) => v);
-  $("fire").innerHTML = (days.length ? `<ul class="facts">${days.map(([n, v]) => pn.row(n, v)).join("")}</ul>${towns.length > 1 ? '<p class="muted">A classe mais alta entre os concelhos do local escolhido.</p>' : ""}`
+  $("fire").innerHTML = (days.length ? `<ul class="facts">${days.map(([n, v]) => pn.row(n, v)).join("")}</ul>${towns.length > 1 ? '<p class="muted">A classe mais alta entre os municípios do local escolhido.</p>' : ""}`
     : `<p class="muted">${islands ? "O IPMA só publica este índice para o continente." : state.fire ? "Sem valor para este local." : "Sem dados."}</p>`) + (islands ? "" : show("incendio"));
   const recent = state.quakes ? ex.recentQuakes(state.quakes, now()).filter((q) => now() - q.t < 168 * m.HOUR) : [], strong = recent.filter((q) => q.mag !== null).at(-1);
   $("moredata").innerHTML = `<ul class="facts">${pn.row("Sismos, 7 dias", state.quakes ? recent.length : "–", `${strong ? `Maior: magnitude ${fmt(strong.mag)}, ${m.dayClock(strong.t)}. ` : ""}${show("sismos")}`)}${
@@ -1818,7 +1827,7 @@ function listen() {
     loadForecast(); drawRadar();
   };
   $("extra").insertAdjacentHTML("beforeend", Object.entries(EXTRA_GROUPS).map(([group, keys]) => `<optgroup label="${group}">${keys.map((k) => `<option value="${k}">${EXTRAS[k]}</option>`).join("")}</optgroup>`).join(""));
-  $("extra").onchange = (e) => { state.extra = e.target.value; state.auto.extra = !state.extra; loadExtra(); drawCivil(); };
+  $("extra").onchange = (e) => { state.extra = e.target.value; state.auto.extra = !state.extra; clearDots(); loadExtra(); drawCivil(); };
   $("region3").onchange = (e) => setPlace({ region: e.target.value });
   $("group").onchange = (e) => setPlace({ ...state.place, group: e.target.value, town: "" });
   $("town").onchange = (e) => setPlace({ ...state.place, town: e.target.value });
@@ -1874,7 +1883,7 @@ function listen() {
     if (b.dataset.group) select({ group: b.dataset.group });
     if (b.dataset.tab) openTab(b.dataset.tab, { map: true });
     if (b.dataset.layer) {
-      state.extra = state.extra === b.dataset.layer ? "" : b.dataset.layer; state.auto.extra = !state.extra;
+      state.extra = state.extra === b.dataset.layer ? "" : b.dataset.layer; state.auto.extra = !state.extra; clearDots();
       loadExtra(); drawCivil(); drawRivers();
       document.querySelector(`#panes [data-layer="${b.dataset.layer}"]`)?.focus({ preventScroll: true });
     }
@@ -1908,8 +1917,8 @@ function savedPlace() {
   } catch { return pl.NONE; } // storage blocked
 }
 
-$("year").textContent = new Date().getFullYear();
 listen();
+addEventListener("hashchange", () => { if (location.hash.includes("=")) location.reload(); }); // another shared link in the same tab
 sr.setup({ archive: ARCHIVE, redraw: drawStation });
 tg.setup({ redraw: drawTown });
 hm.setup({ archive: ARCHIVE, slots, state, cursor, now, isWide: wide, small, reload: loadExtra });

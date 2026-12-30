@@ -233,6 +233,8 @@ export async function stored(key, url) {
     if (old && Date.now() - at < 3 * HOUR) return Object.assign(await old.json(), { readAt: at });
   } catch { /* storage blocked */ }
   const text = await (await get(url)).text(), json = JSON.parse(text);
+  // A wrong answer is not kept: it would stay for 3 h, even after the source is right again
+  if (![json].flat().every((x) => Object.values(x ?? {}).some((v) => v?.time?.length))) throw new Error("Resposta sem valores");
   try { await store?.put(`/${key}`, new Response(text, { headers: { "X-Time": String(Date.now()) } })); } catch { /* no space */ }
   return Object.assign(json, { readAt: Date.now() });
 }

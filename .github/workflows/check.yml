@@ -1,0 +1,36 @@
+name: Check
+
+# An issue, which GitHub sends by e-mail to the owner, when a part of the archive stops.
+# It closes alone when the data arrive again.
+on:
+  schedule:
+    - cron: "23 8 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    permissions:
+      contents: read
+      issues: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Look for data that stopped
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          found=$(python3 scripts/check.py)
+          title="Parts of the archive stopped"
+          open=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          echo "${found:-All parts are up to date}"
+          if [ -n "$found" ] && [ -z "$open" ]; then
+            gh issue create --title "$title" --assignee "${GH_REPO%%/*}" --body "$found"
+          elif [ -z "$found" ] && [ -n "$open" ]; then
+            gh issue close "$open" --comment "All parts are up to date again."
+          fi

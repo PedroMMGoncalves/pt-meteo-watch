@@ -226,6 +226,8 @@ def keep_fire(data: Path, now: dt.datetime, get) -> tuple[int, int]:
     path = next((folder / f"{day[:4]}{tail}.csv" for tail in ("", *(f"-{n}" for n in range(2, 100)))
                  if not (folder / f"{day[:4]}{tail}.csv").exists()
                  or set(codes) <= set(read_header(folder / f"{day[:4]}{tail}.csv"))))
+    if path.exists() and len(codes) < len(read_header(path)) - len(FIRE_HEADER) - 28:
+        raise SourceError(f"fire: only {len(codes)} municipalities")
     header = (*FIRE_HEADER, *codes) if not path.exists() else tuple(read_header(path))
     row = [values.get(c, "") for c in header[4:]]
     last = [r for r in read_csv(path) if r["date"] == day][-1:]

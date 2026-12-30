@@ -37,7 +37,7 @@ const shortGroup = (g) => g.replace(/^Ilha (da|do|das|de) (?=.)/, "");
 export function nameOf(place, towns) {
   if (place.town) {
     const { name, group } = towns.find((t) => t.code === place.town);
-    return name === group ? `${name}, concelho` : name;
+    return name === group ? `${name}, município` : name;
   }
   return place.group || NAMES[place.region];
 }

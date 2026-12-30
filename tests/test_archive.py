@@ -76,11 +76,11 @@ class Base(unittest.TestCase):
 class Warnings(Base):
     def test_only_changes_are_stored_and_end_is_recorded(self):
         orange = [warning(), warning("AVR", "orange", text="Rajadas até 90 km/h")]
-        self.run_it("warnings", warnings=[warning()])
-        self.run_it("warnings", warnings=[warning(start="2026-12-30T01:20:00")])  # green moves
+        self.run_it("warnings", warnings=[warning(), warning("AVR")])
+        self.run_it("warnings", warnings=[warning(start="2026-12-30T01:20:00"), warning("AVR")])  # green moves
         self.run_it("warnings", warnings=orange)
         self.run_it("warnings", warnings=orange[::-1])  # order must not matter
-        self.run_it("warnings", warnings=[warning()])
+        self.run_it("warnings", warnings=[warning(), warning("AVR")])
         self.assertEqual([len(s["warnings"]) for s in self.lines()], [0, 1, 0])
         self.assertEqual(self.lines()[1]["warnings"][0]["text"], "Rajadas até 90 km/h")
         self.assertEqual([r["changed"] for r in self.runs()], ["1", "0", "1", "0", "1"])

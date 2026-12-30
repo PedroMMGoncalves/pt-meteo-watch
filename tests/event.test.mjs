@@ -69,3 +69,13 @@ test("doubtful rain keeps its value, comes last and makes no headline", () => {
   const got = ev.fromYears(rows, "2019-01-01", "2019-01-02").rain;
   assert.deepEqual(ev.sorted(got, "rain").map((r) => [r.id, r.best, !!r.doubt]), [["b", 50, false], ["a", 298, true]]);
 });
+
+test("days before the archive keep their column, and the values stay under their dates", () => {
+  const day = { idEstacao: "1", rain: 1, rain_hours: 24, tmin: 3, tmax: 9, wind_max: 30 };
+  const files = ev.daysOf("2026-12-26", "2026-12-29").map((d) => ({ day: d, rows: d < "2026-12-28" ? null : [day] }));
+  const got = ev.fromDays(files, new Set(["1"]));
+  assert.deepEqual(got.wind_max[0].values, [null, null, 30, 30]);
+  assert.equal(got.wind_max[0].day, "2026-12-28");
+  assert.equal(got.rain[0].whole, false);
+  assert.equal(ev.spanName("2026-12-28", "2026-12-29"), "28 e 29 de dezembro de 2026");
+});

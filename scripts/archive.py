@@ -150,6 +150,9 @@ def active_warnings(payload: object) -> list[dict]:
         if w["awarenessLevelID"] not in LEVELS:
             raise SourceError(f"warnings[{i}]: unknown level {w['awarenessLevelID']!r}")
         if w["awarenessLevelID"] != "green":
+            for k in ("startTime", "endTime"):  # a bad time would stop every table made from the archive
+                if not isinstance(w[k], str) or not (t := dt.datetime.fromisoformat(w[k])) or t.tzinfo:
+                    raise SourceError(f"warnings[{i}]: {k} {w[k]!r}")
             out.append({k: w[k] for k in WARNING_KEYS})
     return sorted(out, key=lambda w: tuple(str(w[k]) for k in WARNING_KEYS))
 
@@ -160,6 +163,10 @@ def run_warnings(data: Path, now: dt.datetime, get=fetch) -> None:
     active = active_warnings(payload)
     latest = data / "warnings" / "latest.json"
     previous = json.loads(latest.read_text("utf-8"))["warnings"] if latest.exists() else None
+    # Warnings in force never leave with their whole area: that is an incomplete list
+    listed = {w["idAreaAviso"] for w in payload}
+    if lost := sorted({w["idAreaAviso"] for w in previous or () if w["endTime"] > f"{now:%Y-%m-%dT%H:%M:%S}"} - listed):
+        raise SourceError(f"warnings: incomplete list, without {' '.join(lost)}")
     changed = active != previous
     if changed:
         snap = {"fetched_at": iso(now), "source_last_modified": modified, "warnings": active}
@@ -211,6 +218,9 @@ def update_station_list(data: Path, today: str, payload: object) -> None:
         raise SourceError("stations: expected a non-empty list")
     for f in payload:
         lon, lat = f["geometry"]["coordinates"][:2]
+        if any(isinstance(v, bool) or not isinstance(v, (int, float)) or not abs(v) <= 180 for v in (lon, lat)):
+            print(f"station without position: {f['properties'].get('idEstacao')}", file=sys.stderr)
+            continue
         p = f["properties"]
         key = (str(p["idEstacao"]), str(p["localEstacao"]), str(lon), str(lat))
         if key in current:

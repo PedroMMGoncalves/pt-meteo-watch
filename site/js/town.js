@@ -11,7 +11,7 @@ const usable = (list, times) => (list?.length === times.length && list.some((v) 
 /** Join the two answers of Open-Meteo. `sea` is null inland or when its request failed. */
 export function parseTown(weather, sea) {
   const h = weather?.hourly, times = h?.time?.map((t) => Date.parse(`${t}Z`));
-  if (!times?.length || !h.precipitation || !h.wind_gusts_10m) throw new Error("Previsão do concelho incompleta");
+  if (!times?.length || !h.precipitation || !h.wind_gusts_10m) throw new Error("Previsão do município incompleta");
   const same = sea?.hourly?.time?.[0] === h.time[0];
   return { times, rain: h.precipitation, gusts: h.wind_gusts_10m,
     waves: same ? usable(sea.hourly[WAVES], times) : null, level: same ? usable(sea.hourly[LEVEL], times) : null };

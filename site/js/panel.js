@@ -9,8 +9,8 @@ export const TABS = ["resumo", "avisos", "protecao", "tempo", "mar", "arquivo"];
 const go = (tab, title, value) => `<button type="button" class="go" data-tab="${tab}"><span>${title}</span><strong>${value}</strong></button>`;
 /** One line for each subject, with the way to its tab. Lines without data are left out,
  *  except the warnings: not being able to read them has to be said. */
-export function summaryHtml({ warnings, now, top, forecast, open, fire }) {
-  const rows = [go("avisos", "Avisos IPMA", !warnings ? "Indisponíveis" : warningText(warnings, now))];
+export function summaryHtml({ warnings, now, top, forecast, open, fire, failed, inland }) {
+  const rows = [go("avisos", "Avisos IPMA", !warnings ? (failed ? "Indisponíveis" : "A ler…") : `${warningText(warnings, now)}${inland && warnings.some((w) => w.end > now && typeShort(w.type) === "Mar") ? `<small>O aviso do mar é para a costa do distrito. ${esc(inland)} não tem costa.</small>` : ""}`)];
   const [cold, hot, rain, wind] = ["cold", "hot", "rain", "wind"].map((k) => top?.[k][0]);
   if (hot && cold) rows.push(go("tempo", "Temperatura", cold.value === hot.value ? `${fmt(hot.value)} °C` : `${fmt(cold.value)} a ${fmt(hot.value)} °C`));
   if (top) rows.push(go("tempo", "Mais chuva", rain ? `${fmt(rain.value)} mm` : hot ? "Sem chuva registada" : "Sem dados"));
@@ -102,12 +102,12 @@ export function phenomenaHtml(list, t, { span, isOpen, isChosen, glyph, short, d
   }).join("");
 }
 
-/** Highest class of fire risk among municipalities, for a day: "Moderado, em 3 de 16 concelhos". */
+/** Highest class of fire risk among municipalities, for a day: "Moderado, em 3 de 16 municípios". */
 export function fireText(days, t, towns) {
   const day = fireAt(days, t), values = towns.map((x) => day?.values.get(x.code)).filter(Boolean);
   if (!values.length) return "";
   const top = Math.max(...values), count = values.filter((v) => v === top).length;
-  return values.length === 1 ? FIRE[top - 1][0] : `${FIRE[top - 1][0]}, em ${count === values.length ? `todos os ${count}` : `${count} de ${values.length}`} concelhos`;
+  return values.length === 1 ? FIRE[top - 1][0] : `${FIRE[top - 1][0]}, em ${count === values.length ? `todos os ${count}` : `${count} de ${values.length}`} municípios`;
 }
 export const row = (name, value, note = "") => `<li><span>${name}</span><strong>${value}</strong>${note ? `<small>${note}</small>` : ""}</li>`;
 export const openHtml = (list) => `<ul class="facts">${Object.entries(KINDS).map(([k, [name]]) => row(name, list.filter((o) => o.kind === k).length)).join("")}</ul>`;
