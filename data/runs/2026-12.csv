@@ -84,3 +84,7 @@ fetched_at,dataset,status,source_last_modified,n_records,n_kept,changed,message
 2026-12-30T06:03:20Z,stations,ok,"Wed, 30 Dec 2026 05:35:03 GMT",4700,1185,1,closed 2026-12-28
 2026-12-30T06:03:29Z,metar,error,,0,0,0,LPAR to LPST: HTTPError: HTTP Error 502: Bad Gateway
 2026-12-30T06:03:47Z,occurrences,ok,,3,0,0,
+2026-12-30T06:59:37Z,warnings,ok,"Wed, 30 Dec 2026 06:15:01 GMT",226,26,0,
+2026-12-30T06:59:40Z,forecasts,ok,"Wed, 30 Dec 2026 06:31:02 GMT",117,2,1,
+2026-12-30T06:59:42Z,metar,ok,,108,43,1,
+2026-12-30T06:59:49Z,occurrences,ok,,3,0,0,
