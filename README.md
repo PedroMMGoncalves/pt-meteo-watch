@@ -295,6 +295,10 @@ comes from `data/warnings`.
   information, reused with the source named (Portuguese Law 26/2016, article 19).
 - Stations close to a criterion: rain in 1 h and 6 h, and mean wind in the Azores, from
   80 % of the yellow limit. An empty list does not mean that there is no hazard.
+- Lettering: six sizes, defined and explained at the top of `site/style.css`. Charts stretch to their box, so
+  `site/js/lettering.js` keeps their text at the smallest of the six. Columns of numbers have fixed decimals.
+- Blues: `--link` is text to press, `--accent` the edge of what is selected and the main action, `--sel` the
+  background of what is selected. The blue of the charts is only for measured values.
 - Layout: sizes are in `rem`, and the base size grows with the window from about 1920x1000
   upwards. The map fills the height that is left by the timeline. There are one, two or
   three columns according to width and shape, and phones have controls below the map.
@@ -576,7 +580,8 @@ station extremes and completeness of the archive. It is made once, when the last
 **Event report** (`site/js/event.js`): a place and up to 31 days, chosen by the reader. The browser
 reads the files of the archive and makes the report at that moment, so nothing runs on a server and
 the address can be shared. It has the warnings, the rain, wind and temperature of each station, the
-gusts of the aerodromes and the occurrences, and can be printed or downloaded as CSV.
+gusts of the aerodromes and the occurrences, and can be printed or downloaded as CSV. The archive has no gusts
+before 28 December 2026: the report then says that the real wind may have been much stronger.
 
 - Before 28 December 2026 only SNIRH stations have values, and only in mainland Portugal. The report
   says which sources did not exist yet, because no data does not mean that nothing happened.

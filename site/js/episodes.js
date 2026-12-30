@@ -50,11 +50,11 @@ const SHORT = MONTHS.map((m) => m.slice(0, 3));
 export const monthName = (key) => `${MONTHS[+key.slice(5, 7) - 1]} de ${key.slice(0, 4)}`;
 export const nextMonth = (key) => new Date(Date.UTC(+key.slice(0, 4), +key.slice(5, 7), 1)).toISOString().slice(0, 7);
 /** "qui 31 dez, 06:00", in the time of mainland Portugal. */
-export const when = (t) => { const l = local(t); return `${dayOf(t)}, ${l.time}`; };
+export const when = (t) => { const l = local(t); return `${dayOf(t)},\u00a0${l.time}`; };
 export const dayOf = (t) => { const l = local(t); return `${l.week} ${l.day} ${SHORT[+l.date.slice(5, 7) - 1]}`; };
 export const longDay = (t) => { const l = local(t); return `${l.day} de ${MONTHS[+l.date.slice(5, 7) - 1]} de ${l.date.slice(0, 4)}`; };
 /** Period of a warning; the day is not repeated. */
-export const span = (a, b) => (local(a).date === local(b).date ? `${dayOf(a)}, ${local(a).time} às ${local(b).time}` : `${when(a)} a ${when(b)}`);
+export const span = (a, b) => (local(a).date === local(b).date ? `${dayOf(a)},\u00a0${local(a).time} às ${local(b).time}` : `${when(a)} a ${when(b)}`);
 
 const whole = (h) => { const n = Math.round(Math.abs(h)); return n < 1 ? "menos de 1 h" : `${n} h`; };
 const side = (h) => `${whole(h)} ${h < 0 ? "depois" : "antes"} do início`;

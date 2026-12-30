@@ -22,7 +22,7 @@ test("the same open episode reads correctly before, during and after", () => {
   assert.equal(state(7).text, "Em vigor, laranja");
   assert.equal(state(25).text, "Terminado");
   assert.match(state(25).note, /ainda vai confirmar/);
-  assert.match(state(7, {}, T).note, /última verificação do arquivo, qui 31 dez, 06:00/);
+  assert.match(state(7, {}, T).note, /última verificação do arquivo, qui 31 dez,\u00a006:00/);
   assert.equal(state(26, { outcome: "ended", last_seen: T + 23.5 * HOUR }).note, "");
   assert.match(state(40, { outcome: "ended", last_seen: T + 14 * HOUR }).note, /últimas 10 h antes do fim/);
 });
@@ -41,9 +41,9 @@ test("lead time never says more than the checks know", () => {
 });
 
 test("times across the year and the clock change", () => {
-  assert.equal(x.span(T, T + 24 * HOUR), "qui 31 dez, 06:00 a sex 1 jan, 06:00");
-  assert.equal(x.span(Date.parse("2027-03-27T23:00Z"), Date.parse("2027-03-28T05:00Z")), "sáb 27 mar, 23:00 a dom 28 mar, 06:00");
-  assert.equal(x.span(Date.parse("2027-07-01T06:00Z"), Date.parse("2027-07-01T12:00Z")), "qui 1 jul, 07:00 às 13:00");
+  assert.equal(x.span(T, T + 24 * HOUR), "qui 31 dez,\u00a006:00 a sex 1 jan,\u00a006:00");
+  assert.equal(x.span(Date.parse("2027-03-27T23:00Z"), Date.parse("2027-03-28T05:00Z")), "sáb 27 mar,\u00a023:00 a dom 28 mar,\u00a006:00");
+  assert.equal(x.span(Date.parse("2027-07-01T06:00Z"), Date.parse("2027-07-01T12:00Z")), "qui 1 jul,\u00a007:00 às 13:00");
 });
 
 test("addresses", () => {

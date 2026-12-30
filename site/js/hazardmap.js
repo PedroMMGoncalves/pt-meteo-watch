@@ -160,7 +160,7 @@ export const INFO = {
   poeiras: `<p><strong>Poeiras (modelo)</strong></p><p>PM10 são as partículas até 10 µm, de qualquer origem: poeiras do deserto, sal do mar, fumo ou tráfego. A outra opção mostra só as poeiras do deserto.</p>
     <p class="muted">São valores de cada hora de um modelo, que não vê as ruas nem as fontes locais. Não se comparam diretamente com o limite legal, que é para a média de 24 h. Para valores medidos, veja o <a href="https://qualar.apambiente.pt/">QualAr</a>.</p>`,
   ocorrencias: `<p><strong>Ocorrências em aberto</strong></p><p>Ocorrências da Proteção Civil (ANEPC) ainda em aberto no continente, só as de perigos naturais: cheias e inundações, movimentos de massa, queda de árvores ou estruturas e incêndios rurais.</p>
-    <p class="muted">Um registo diz que houve um pedido de intervenção, não a gravidade. A causa nem sempre é o tempo: uma árvore pode cair por doença. Algumas ficam abertas durante meses. Só é pedido o concelho, sem morada nem local. O arquivo do projeto guarda quando cada uma abre e fecha. A linha do tempo não altera esta camada. Em emergência ligue 112.</p>`,
+    <p class="muted">Um registo diz que houve um pedido de intervenção, não a gravidade. A causa nem sempre é o tempo: uma árvore pode cair por doença. Algumas ficam abertas durante meses. Só é pedido o município, sem morada nem local. O arquivo do projeto guarda quando cada uma abre e fecha. A linha do tempo não altera esta camada. Em emergência ligue 112.</p>`,
 };
 
 const since = (t) => { const d = local(t); return `${hz.plainDate(d.date).slice(0, 5)} às ${d.time}`; };

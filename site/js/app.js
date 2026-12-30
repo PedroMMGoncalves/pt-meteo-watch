@@ -2,6 +2,7 @@ import * as L from "../vendor/leaflet/leaflet.js";
 import * as m from "./model.js";
 import * as sat from "./satellite.js";
 import * as measured from "./measured.js";
+import { keepLettering } from "./lettering.js";
 import { dryText, extremes, rainOf, rainTotal } from "./extremes.js";
 import * as fc from "./forecast.js";
 import * as fr from "./fronts.js";
@@ -511,7 +512,7 @@ function drawTimeline() {
   const nights = m.midnights(t0);
   $("ticks").innerHTML = `<span class="n first" style="left:0">há 3 h</span><span class="n" style="left:${m.NOW_POS}%">Agora</span>${nights.map((n) => {
     const l = m.local(n), p = m.toPos(n, t0);
-    return p < (small() ? 24 : 17.5) || p > 97 ? "" : `<span style="left:${p}%">${m.typeName(l.week)}<span class="d" style="position:static;padding:0"> ${l.day}</span></span>`;
+    return p < (small() ? 24 : 17.5) || p > (small() ? 90 : 97) ? "" : `<span style="left:${p}%">${m.typeName(l.week)}<span class="d" style="position:static;padding:0"> ${l.day}</span></span>`;
   }).join("")}`;
   const lane = (small() ? 30 : 26) / 16, chosen = selectedAreas(), mine = starred(), width = $("rows").clientWidth - 150 * unit();
   const rows = m.areaRows(shown() ?? []).sort((a, b) => mine.includes(b.area) - mine.includes(a.area)).map((r) => {
@@ -731,7 +732,7 @@ const DOTS_INFO = {
 };
 DOTS_INFO.rain30 = DOTS_INFO.rain7;
 DOTS_INFO.snirh_rain = DOTS_INFO.snirh_wind = DOTS_INFO.snirh_temp = `<p><strong>Estações do SNIRH</strong></p><p>Rede da Agência Portuguesa do Ambiente. Cada quadrado mostra o último dia recebido dessa estação, que não é o mesmo em todas. Não muda com a linha do tempo.</p>
-    <p class="muted">Os dados chegam uma vez por dia: não servem para ver o que se passa agora. Os valores passam pelo controlo de qualidade desta página. A chuva de um dia é a das 24 h até às 9:00 desse dia. O vento máximo é o maior valor registado pela estação em cada hora desse dia.</p>`;
+    <p class="muted">Os dados chegam uma vez por dia: não servem para ver o que se passa agora. Os valores passam pelo controlo de qualidade desta página. A chuva de um dia é a das 24 h até às 09:00 desse dia. O vento máximo é o maior valor registado pela estação em cada hora desse dia.</p>`;
 const ESTIMATE_INFO = `<p><strong>Mapa estimado entre estações</strong></p><p>É um cálculo desta página, não uma medição. Parte dos valores medidos na mesma hora: ajusta a variação com a latitude, a longitude e a altitude, e aproxima-se das estações mais próximas.</p>
     <p class="muted">O erro típico é medido na própria hora: cada estação é escondida e calculada a partir das outras. É maior de noite e com nevoeiro nos vales, quando o ar frio fica em baixo. A chuva, o vento e a humidade não têm mapa, porque nos testes o cálculo quase não melhorava a média das estações. Altitudes: Copernicus DEM, via Open-Meteo, e Terrain Tiles (Mapzen).</p>`;
 
@@ -1978,6 +1979,7 @@ function savedPlace() {
 }
 
 listen();
+keepLettering($("panes"));
 addEventListener("hashchange", () => { if (location.hash.includes("=")) location.reload(); }); // another shared link in the same tab
 sr.setup({ archive: ARCHIVE, redraw: drawStation });
 tg.setup({ redraw: drawTown });

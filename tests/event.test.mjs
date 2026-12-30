@@ -59,6 +59,11 @@ test("the tables escape names, mark records and lower limits, and the CSV has ev
   assert.match(ev.variableHtml("tmin", d), /Sem medições/);
   assert.match(ev.warningsHtml(d), /não os tem/);
   assert.match(ev.summaryHtml(d), /80.mm/);
+  assert.doesNotMatch(ev.summaryHtml(d), /muito mais forte/); // no wind to doubt
+  const wind = { ...d, snirh: { wind_max: [{ id: "s1", best: 75, day: "2026-01-28", values: [75], sum: 75 }] } };
+  assert.match(ev.summaryHtml(wind), /Vento mais forte nas estações.*75.km.h.*pode ter sido muito mais forte/s);
+  const known = ev.summaryHtml({ ...wind, gusts: [{ name: "Monte Real", reports: 40, gust: 176, t: t("2026-01-28T05:00Z") }] });
+  assert.ok(/Rajada mais forte.*176.km.h.*Monte Real/s.test(known) && !known.includes("muito mais forte"));
   assert.equal(ev.csvOf(d), 'rede,estacao,variavel,unidade,data,valor,duvidoso\nSNIRH,"A, <b>",chuva,mm,2026-01-28,10,\nSNIRH,"A, <b>",chuva,mm,2026-01-29,80,\nSNIRH,s2,chuva,mm,2026-01-29,5,\n');
 });
 

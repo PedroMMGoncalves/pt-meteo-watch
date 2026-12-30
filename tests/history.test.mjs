@@ -65,7 +65,7 @@ test("estimated months are marked, never replace measured ones, and complete the
 
 test("drought index and yearly counts", () => {
   const rows = h.parseRows("period,spi1,spi3,spi6,spi12,estimated_12\n" + Array.from({ length: 130 }, (_, i) => `${1990 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")},,,,${i === 50 ? -2.5 : 0.5},0`).join("\n"));
-  assert.match(h.droughtHtml(rows), /-2,5, foi em março de 1994.*Só com chuva medida/);
+  assert.match(h.droughtHtml(rows), /−2,5, foi em março de 1994.*Só com chuva medida/);
   assert.equal(h.droughtHtml(rows.slice(0, 100)), "");
   assert.match(h.countsHtml(h.parseRows("year,days_rain,rain_10,rain_20,rain_50,dry_run,days_temp,frost,tropical,hot\n2010,365,20,5,1,60,0,,,")), /50 mm ou mais/);
 });

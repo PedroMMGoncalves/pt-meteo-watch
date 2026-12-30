@@ -149,3 +149,8 @@ test("area outlines: all 25, and known towns fall in the right one", () => {
     assert.equal(m.areaAt([lon, lat], features), code);
   }
 });
+
+test("minus has the width of plus, zero has no sign and columns keep their decimals", () => {
+  assert.deepEqual([m.fmt(-0.5), m.fmt(-0.04), m.fmt(0), m.fmt(13), m.fmt(null)], ["−0,5", "0", "0", "13", "–"]);
+  assert.deepEqual([m.fmtColumn(13), m.fmtColumn(-0.04), m.fmtColumn(12.26), m.fmtColumn(7, 0), m.fmtColumn("")], ["13,0", "0,0", "12,3", "7", "–"]);
+});

@@ -32,8 +32,12 @@ export const typeName = (t) => t.charAt(0).toUpperCase() + t.slice(1).toLowerCas
 export const typeShort = (t) => SHORT[t.toLowerCase()] ?? typeName(t);
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+/** The sign of minus is as wide as the one of plus, and zero has none. */
+const minus = (s) => s.replace(/^-(0(?:,0+)?)$/, "$1").replace(/^-/, "−");
 /** A number for the page. Anything else from a source, such as text, is shown as missing. */
-export const fmt = (v, digits = 1) => (v === null || v === "" || !Number.isFinite(+v) ? "–" : (+v).toLocaleString("pt-PT", { maximumFractionDigits: digits }));
+export const fmt = (v, digits = 1) => (v === null || v === "" || !Number.isFinite(+v) ? "–" : minus((+v).toLocaleString("pt-PT", { maximumFractionDigits: digits })));
+/** The same with all its decimals, for columns of a table: the commas stay in line. */
+export const fmtColumn = (v, digits = 1) => (v === null || v === "" || !Number.isFinite(+v) ? "–" : minus((+v).toLocaleString("pt-PT", { minimumFractionDigits: digits, maximumFractionDigits: digits })));
 
 export const HOUR = 3600e3;
 /** IPMA publishes times without a zone; they are read as UTC. */
@@ -193,7 +197,7 @@ export function local(t) {
     week: DAYS[new Date(`${p.year}-${p.month}-${p.day}T12:00Z`).getUTCDay()] };
 }
 export const clock = (t) => local(t).time;
-export const dayClock = (t) => { const l = local(t); return `${l.week} ${l.time}`; };
+export const dayClock = (t) => { const l = local(t); return `${l.week}\u00a0${l.time}`; };
 export const fullClock = (t) => { const l = local(t); return `${l.week} ${l.day}, ${l.time}`; };
 
 const LONG_DAYS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];

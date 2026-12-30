@@ -1,6 +1,6 @@
 // Report of an event: a place and some days, made in the browser from the files of the archive.
 // Nothing is estimated: what was not measured or not stored is said. Pure functions, tested in tests/.
-import { AREAS, areaName, areaAt, esc, fmt, HOUR, LEVEL_NAME, LEVELS, local, regionOf, typeName } from "./model.js";
+import { AREAS, areaName, areaAt, esc, fmt, fmtColumn, HOUR, LEVEL_NAME, LEVELS, local, regionOf, typeName } from "./model.js";
 import { parseCsv, when } from "./episodes.js";
 import { areaOptions, periodName, REGIONS } from "./stats.js";
 import { KINDS } from "./occurrences.js";
@@ -129,13 +129,13 @@ export const introHtml = () => `<section><h3>O que tem o relatório</h3><p>Escol
 
 /** One table of stations: the first ones, and the others behind a button. */
 function tableHtml(list, variable, days, names, records) {
-  const rain = variable === "rain", many = days.length > 7, unit = UNIT[variable], f = (v) => (v === null ? "–" : fmt(v, digits(variable)));
+  const rain = variable === "rain", many = days.length > 7, unit = UNIT[variable], f = (v) => (v === null ? "–" : fmtColumn(v, digits(variable)));
   const line = (r) => {
     const s = names.get(r.id), old = records?.get(r.id), record = old && old.day === r.day && old.years >= 10;
     return `<tr><td>${s?.href ? `<a href="${s.href}">${esc(s.name)}</a>` : esc(s?.name ?? r.id)}${s?.area ? `<small>${esc(areaName(s.area))}</small>` : ""}${r.doubt ? "<small>Valor duvidoso: não bate certo com as estações vizinhas</small>" : ""}${record ? `<small>${variable === "tmin" ? "o mais baixo" : "o mais alto"} da série, desde ${old.since}</small>` : ""}</td>
       ${rain ? `<td class="n"><strong>${r.whole ? "" : "≥ "}${f(r.sum)}${r.doubt ? " ?" : ""}</strong></td>` : ""}${many ? `<td class="n">${rain ? f(r.best) : `<strong>${f(r.best)}</strong>`}</td><td>${short(r.day)}</td>` : r.values.map((v) => `<td class="n">${!rain && v === r.best ? `<strong>${f(v)}</strong>` : f(v)}</td>`).join("")}</tr>`;
   };
-  const head = `<thead><tr><th>Estação</th>${rain ? `<th class="n">Total, ${unit}</th>` : ""}${many ? `<th class="n">${rain ? "Dia com mais" : { tmin: "Mais baixa", tmax: "Mais alta" }[variable] ?? "Mais alto"}, ${unit}</th><th>Dia</th>` : days.map((d) => `<th class="n">${short(d)}${rain ? "" : `, ${unit}`}</th>`).join("")}</tr></thead>`;
+  const head = `<thead><tr><th>Estação</th>${rain ? `<th class="n">Total, ${unit}</th>` : ""}${many ? `<th class="n">${rain ? "Dia com mais" : { tmin: "Mais baixa", tmax: "Mais alta" }[variable] ?? "Mais alto"}, ${unit}</th><th>Dia</th>` : days.map((d) => `<th class="n">${short(d)}</th>`).join("")}</tr></thead>`;
   const table = (rows) => `<div class="scroll" tabindex="0" role="group" aria-label="Tabela"><table class="stats">${head}<tbody>${rows.map(line).join("")}</tbody></table></div>`;
   return table(list.slice(0, TOP)) + (list.length > TOP ? `<details><summary>Mais ${list.length - TOP} ${list.length === TOP + 1 ? "estação" : "estações"}</summary>${table(list.slice(TOP))}</details>` : "");
 }
@@ -147,21 +147,24 @@ export function variableHtml(variable, d) {
     const list = sorted(d[source]?.[variable] ?? [], variable);
     if (!list.length) return "";
     const days = daysOf(plus(d.from, source === "snirh" ? SHIFT[variable] : 0), plus(d.to, source === "snirh" ? SHIFT[variable] : 0));
-    return `<h4>${source === "snirh" ? "SNIRH" : "IPMA"}: ${list.length} ${list.length === 1 ? "estação" : "estações"}</h4>${tableHtml(list, variable, days, d.names, source === "snirh" ? d.records[variable] : null)}<p class="muted">${note}</p>`;
+    return `<h4>${source === "snirh" ? "SNIRH" : "IPMA"}, ${UNIT[variable]}: ${list.length} ${list.length === 1 ? "estação" : "estações"}</h4>${tableHtml(list, variable, days, d.names, source === "snirh" ? d.records[variable] : null)}<p class="muted">${note}</p>`;
   };
   const html = part("ipma", { rain: "Dias das 0 às 23 h UTC.", wind_max: "Hora com o vento médio mais forte. O IPMA não publica as rajadas das estações.", tmax: "Médias horárias: o extremo real é mais acentuado.", tmin: "Médias horárias: o extremo real é mais acentuado." }[variable])
-    + part("snirh", { rain: `Cada data é a das 24 h até às 9:00 desse dia, por isso os valores vão do dia seguinte ao primeiro até ao dia seguinte ao último. As estações com valores duvidosos ficam no fim da lista.${d.to >= "2001" ? " Desde 2001, muitos udómetros do SNIRH medem menos chuva do que antes: o total real pode ter sido maior." : ""}`, wind_max: "Vento máximo registado pela estação numa hora do dia. Numa tempestade uma estação pode falhar antes do pior: um traço quer dizer que não há valor.", tmax: "Valores do dia.", tmin: "Valores do dia." }[variable]);
+    + part("snirh", { rain: `Cada data é a das 24 h até às 09:00 desse dia, por isso os valores vão do dia seguinte ao primeiro até ao dia seguinte ao último. As estações com valores duvidosos ficam no fim da lista.${d.to >= "2001" ? " Desde 2001, muitos udómetros do SNIRH medem menos chuva do que antes: o total real pode ter sido maior." : ""}`, wind_max: "Vento máximo registado pela estação numa hora do dia. Numa tempestade uma estação pode falhar antes do pior: um traço quer dizer que não há valor.", tmax: "Valores do dia.", tmin: "Valores do dia." }[variable]);
   const gusts = variable === "wind_max" && d.gusts?.length ? `<h4>Rajadas comunicadas pelos aeródromos</h4><ul>${d.gusts.map((g) => `<li>${g.name}: ${g.gust === null ? "nenhuma comunicada" : `<strong>${fmt(g.gust, 0)} km/h</strong>, ${when(g.t)}`}</li>`).join("")}</ul>` : "";
   return `<section><h3>${say[0]}</h3>${variable === "rain" ? d.map ?? "" : ""}${html + gusts || `<p>Sem medições de ${say[1]} neste local e período.</p>`}</section>`;
 }
 
 const best = (d, variable) => ["snirh", "ipma"].flatMap((s) => (d[s]?.[variable] ?? []).filter((r) => !r.doubt).map((r) => ({ ...r, source: s }))).reduce((a, r) => (!a || (variable === "tmin" ? r.best < a.best : r.best > a.best) ? r : a), null);
+/** Without the gusts of the aerodromes the strongest wind of a storm is not known. */
+const noGusts = (d) => !d.gusts?.some((g) => g.reports);
 export function summaryHtml(d) {
   const card = (title, value, note) => `<div class="stat"><span>${title}</span><strong>${value}</strong><small>${note}</small></div>`;
   const extreme = (variable, title) => { const r = best(d, variable); return r ? card(title, `${fmt(r.best, digits(variable))}\u00a0${UNIT[variable]}`, `${esc(d.names.get(r.id)?.name ?? r.id)}, ${short(r.day)} (${r.source.toUpperCase()})`) : ""; };
+  const gust = (d.gusts ?? []).reduce((a, g) => (g.gust !== null && (!a || g.gust > a.gust) ? g : a), null);
   const top = d.warnings?.find((e) => !(e.outcome === "withdrawn" && e.outcome_seen <= e.start_last)), n = d.occurrences?.length;
   return `<div class="cards">${d.warnings === null ? "" : card("Aviso mais alto", top ? upper(LEVEL_NAME[top.level_max]) : "Nenhum", top ? `${esc(typeName(top.type))}, ${esc(areaName(top.area))}` : "no arquivo")}
-    ${extreme("rain", "Dia com mais chuva")}${extreme("wind_max", "Vento mais forte")}${extreme("tmax", "Temperatura mais alta")}${extreme("tmin", "Temperatura mais baixa")}${d.occurrences === null ? "" : card("Ocorrências", fmt(n, 0), "começadas nestes dias")}</div>`;
+    ${extreme("rain", "Dia com mais chuva")}${gust ? card("Rajada mais forte nos aeródromos", `${fmt(gust.gust, 0)}\u00a0km/h`, `${esc(gust.name)}, ${when(gust.t)}`) : ""}${extreme("wind_max", "Vento mais forte nas estações")}${extreme("tmax", "Temperatura mais alta")}${extreme("tmin", "Temperatura mais baixa")}${d.occurrences === null ? "" : card("Ocorrências", fmt(n, 0), "começadas nestes dias")}</div>${noGusts(d) && best(d, "wind_max") ? "<p><strong>O vento real pode ter sido muito mais forte.</strong> Faltam aqui as rajadas dos aeródromos, e numa tempestade uma estação pode falhar antes do pior.</p>" : ""}`;
 }
 
 export function warningsHtml(d, stateOf) {

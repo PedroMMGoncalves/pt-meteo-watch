@@ -1,7 +1,7 @@
 // Historical series of SNIRH and IPMA, from the files of scripts/build_history.py in the
 // branch "history". Each chart has the values of one station only. The functions are pure
 // and tested in tests/.
-import { areaName, esc, fmt, regionOf } from "./model.js";
+import { areaName, esc, fmt, fmtColumn, regionOf } from "./model.js";
 import { parseCsv } from "./episodes.js";
 import { NETS, shape } from "./networks.js";
 import { chart } from "./series.js";
@@ -120,9 +120,9 @@ export function droughtHtml(rows, less = false) {
   const dry = [...list].sort((p, q) => p.spi12 - q.spi12)[0], last = (p) => periodName(p);
   return `<section><h3>Seca e chuva: índice SPI de 12 meses</h3>
     <div class="scroll" tabindex="0" role="group" aria-label="Gráfico do índice"><svg class="spi" viewBox="0 0 ${W} ${H}" role="img" aria-label="Índice SPI de 12 meses, de ${last(list[0].period)} a ${last(list.at(-1).period)}. Valor mais baixo ${fmt(dry.spi12)}, em ${last(dry.period)}.">
-      ${[-3, -2, -1, 0, 1, 2, 3].map((v) => `<line x1="${L}" x2="${W - 4}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${+y(v) + 4}" text-anchor="end">${v}</text>`).join("")}
+      ${[-3, -2, -1, 0, 1, 2, 3].map((v) => `<line x1="${L}" x2="${W - 4}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${+y(v) + 4}" text-anchor="end">${fmt(v)}</text>`).join("")}
       <path class="wet" d="${bars(1)}"/><path class="dry" d="${bars(-1)}"/>${years.map((t) => `<text x="${x(t)}" y="${H - 8}" text-anchor="middle">${t}</text>`).join("")}</svg></div>
-    <p class="muted">Compara a chuva de 12 meses com a dos mesmos meses de todos os anos desta estação. Abaixo de -1 é seca moderada, de -1,5 severa e de -2 extrema. O valor mais baixo, ${fmt(dry.spi12)}, foi em ${last(dry.period)}${doubt && +dry.period.slice(0, 4) >= LESS_RAIN ? ", já nos anos em que o udómetro pode medir a menos" : ""}. ${rows.some((r) => r.estimated_12 > 0) ? "Inclui meses de chuva estimados a partir de estações próximas." : "Só com chuva medida."}</p>${doubt ? `<p><strong>A partir de ${LESS_RAIN}, o índice pode mostrar mais seca do que houve.</strong> Desde então, muitos udómetros do SNIRH registam menos chuva do que antes.</p>` : ""}</section>`;
+    <p class="muted">Compara a chuva de 12 meses com a dos mesmos meses de todos os anos desta estação. Abaixo de −1 é seca moderada, de −1,5 severa e de −2 extrema. O valor mais baixo, ${fmt(dry.spi12)}, foi em ${last(dry.period)}${doubt && +dry.period.slice(0, 4) >= LESS_RAIN ? ", já nos anos em que o udómetro pode medir a menos" : ""}. ${rows.some((r) => r.estimated_12 > 0) ? "Inclui meses de chuva estimados a partir de estações próximas." : "Só com chuva medida."}</p>${doubt ? `<p><strong>A partir de ${LESS_RAIN}, o índice pode mostrar mais seca do que houve.</strong> Desde então, muitos udómetros do SNIRH registam menos chuva do que antes.</p>` : ""}</section>`;
 }
 
 /** Days of each year above or below fixed limits. */
@@ -137,12 +137,12 @@ export function countsHtml(rows) {
 /** Charts and table of one period: every year, the months of a year or the days of a month.
  *  `near` are the periods before and after, and `to` gives the address of a period. */
 export function periodHtml(s, rows, at, years, near, to = (key) => link(s.id, key), { full = false, method = [], all = false, note = () => "" } = {}) {
-  const list = steps(rows, at), month = at.length === 7, year = at.slice(0, 4), v = (n) => (n === null || n === undefined ? "–" : fmt(n));
+  const list = steps(rows, at), month = at.length === 7, year = at.slice(0, 4), v = (n) => (n === null || n === undefined ? "–" : fmtColumn(n));
   const charts = Object.entries(VARIABLES).map(([k, [name, unit]]) => [k, name, unit, slots(list, k)]).filter(([, , , l]) => l.some((x) => x.measured));
   const has = (k) => list.some((x) => (x.row?.[k] ?? null) !== null), columns = [["rain", "Chuva, mm"], ["temp", "Média, °C"], ["tmin", "Mínima, °C"], ["tmax", "Máxima, °C"], ["wind", "Vento médio, km/h"], ["wind_max", "Vento máximo, km/h"], ["humidity", "Humidade, %"], ["radiation", "Radiação, MJ/m²"], ["evaporation", "Evaporação, mm/dia"], ["et0", "Evapotransp., mm"]].filter(([k]) => has(k)), doubt = list.some((x) => x.row?.doubt);
   const guess = (x, k) => (x.row?.guess?.[k] ? "≈ " : "");
   const open = (key) => (key.length === 4 || (key.length === 7 && s.daily));
-  const cells = (x) => columns.map(([k]) => { const r = k === "rain" ? rainOf(x.row, x.key) : null; return `<td class="n">${guess(x, k)}${k !== "rain" ? `${v(x.row?.[k])}${doubtOf(x.row, k) ? " ?" : ""}` : r ? `${r.atLeast ? "≥ " : ""}${fmt(r.v)}${doubtOf(x.row, k) ? " ?" : ""}` : "–"}</td>`; }).join("");
+  const cells = (x) => columns.map(([k]) => { const r = k === "rain" ? rainOf(x.row, x.key) : null; return `<td class="n">${guess(x, k)}${k !== "rain" ? `${v(x.row?.[k])}${doubtOf(x.row, k) ? " ?" : ""}` : r ? `${r.atLeast ? "≥ " : ""}${fmtColumn(r.v)}${doubtOf(x.row, k) ? " ?" : ""}` : "–"}</td>`; }).join("");
   const partial = list.some((x) => rainOf(x.row, x.key)?.atLeast);
   return `<section><h3>${at ? upper(periodName(at)) : "Ano a ano"}</h3>
       <div class="statbar"><label>Ano<select id="histyear" data-id="${s.id}">${all ? '<option value="">Todos</option>' : ""}${[...years].reverse().map((y) => `<option${y === year ? " selected" : ""}>${y}</option>`).join("")}</select></label>

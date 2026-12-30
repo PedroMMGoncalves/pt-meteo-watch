@@ -120,7 +120,7 @@ test("SNIRH stations show the date of their last day, and older values look diff
   assert.equal(sn.lookOf(a, "snirh_wind", T), "ring");
   assert.equal(sn.lookOf(b, "snirh_rain", T), "none");
   assert.match(sn.tip(a, "snirh_wind"), /36 km\/h em 10 dez/);
-  assert.match(sn.tip(a, "snirh_rain"), /12,4 mm nas 24 h até às 9:00 de 28 dez/);
+  assert.match(sn.tip(a, "snirh_rain"), /12,4 mm nas 24 h até às 09:00 de 28 dez/);
   assert.match(sn.panel(b), /Sem valores nos últimos 30 dias[^]*#historico=snirh-2/);
   assert.deepEqual(sn.datesOf([a, b], "snirh_rain"), [["2026-12-28", 1]]);
   assert.equal(fromLink("#estacao=snirh-920685728", {}, T).station, "snirh-920685728");

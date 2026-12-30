@@ -9,8 +9,9 @@ import * as sr from "./storms.js";
 import * as sx from "./stations.js";
 import * as mt from "./metar.js";
 import { chart, parseTable } from "./series.js";
-import { AREAS, areaName, clock, esc, fmt, HOUR, LEVEL_NAME, LEVELS, local, regionOf, typeName } from "./model.js";
+import { AREAS, areaName, clock, esc, fmt, fmtColumn, HOUR, LEVEL_NAME, LEVELS, local, regionOf, typeName } from "./model.js";
 import { get } from "./satellite.js";
+import { keepLettering } from "./lettering.js";
 import { areasOf, clean } from "./place.js";
 
 const ARCHIVE = "https://raw.githubusercontent.com/PedroMMGoncalves/pt-meteo-watch/main/data/";
@@ -256,7 +257,7 @@ async function stats(_, { period, area }) {
   const steps = kind === "day" ? [] : st.steps((kind === "month" ? inside : areas)?.filter((r) => r.area === area) ?? [], chosen, index.days);
   const evolution = ["temp", "rain", "wind"].map((c) => [c, st.slots(steps, c)]).filter(([, l]) => l.filter((s) => s.measured).length > 1);
   const others = (areas ?? []).filter((r) => r.period === chosen && r.area.length === 3 && (!(area in st.REGIONS) || regionOf(r.area) === area)).sort((a, b) => ORDER.indexOf(a.area) - ORDER.indexOf(b.area));
-  const v = (n) => (n === null ? "–" : fmt(n));
+  const v = (n) => (n === null ? "–" : fmtColumn(n));
   return `${heading("Estatísticas das estações")}
     <p class="muted">Médias, extremos e chuva medidos pelas estações do IPMA, depois do controlo de qualidade desta página. Dias em horas UTC, desde 28 de dezembro de 2026.</p>
     <div class="statbar"><div class="kinds" role="group" aria-label="Período">${Object.entries(KINDS).map(([k, n]) => `<a href="${statsLink(to(k), area)}"${k === kind ? ' aria-current="true"' : ""}>${n}</a>`).join("")}</div>
@@ -271,7 +272,7 @@ async function stats(_, { period, area }) {
       ${some.length ? `${st.map(some, area, sort.column, kind, features.features)}${st.table(some, { period: chosen, ...sort, hours, normals })}
       <p class="muted">Carregue no nome de uma coluna para ordenar. O sinal ≥ quer dizer que faltam horas: choveu pelo menos esse valor.${some.some((r) => st.anomaly(r, chosen, normals) !== null) ? " Habitual: normais do IPMA, 1991-2020, que só existem para 24 estações." : ""}</p>` : "<p>Sem estações com dados.</p>"}</section>
     ${others.length > 1 ? `<section><h3>Por distrito e ilha</h3><div class="scroll" tabindex="0" role="group" aria-label="Tabela"><table><thead><tr><th>Local</th><th class="n">Média, °C</th><th class="n">Mínima, °C</th><th class="n">Máxima, °C</th><th class="n">Chuva média, mm</th><th class="n">Vento médio, km/h</th><th class="n">Estações</th></tr></thead>
-      <tbody>${others.map((r) => `<tr><td><a href="${statsLink(chosen, r.area)}">${esc(areaName(r.area))}</a></td>${[r.temp, r.tmin, r.tmax, r.rain, r.wind, r.stations].map((n) => `<td class="n">${v(n)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></section>` : ""}
+      <tbody>${others.map((r) => `<tr><td><a href="${statsLink(chosen, r.area)}">${esc(areaName(r.area))}</a></td>${[r.temp, r.tmin, r.tmax, r.rain, r.wind].map((n) => `<td class="n">${v(n)}</td>`).join("")}<td class="n">${fmt(r.stations, 0)}</td></tr>`).join("")}</tbody></table></div></section>` : ""}
     <p class="caption">Dados: ${link(`stats/${file}.csv`, "estações")} e ${link(`stats/${areasFile}.csv`, "locais")} (CSV). Nestes ficheiros o vento está em m/s.</p>`;
 }
 
@@ -477,3 +478,4 @@ let opened = [];
 addEventListener("beforeprint", () => { opened = [...view.querySelectorAll(".versions details:not([open])")]; for (const d of opened) d.open = true; });
 addEventListener("afterprint", () => { for (const d of opened) d.open = false; });
 draw(false);
+keepLettering(view);

@@ -1,6 +1,6 @@
 // Statistics by day, month and year, and the state of the stations, from the files of
 // scripts/stats.py. The functions above "loading" are pure and tested in tests/.
-import { AREAS, areaName, colorOf, esc, fmt, HOUR, local, regionOf, SCALES } from "./model.js";
+import { AREAS, areaName, colorOf, esc, fmt, fmtColumn, HOUR, local, regionOf, SCALES } from "./model.js";
 import { parseCsv } from "./episodes.js";
 import { get } from "./satellite.js";
 
@@ -96,8 +96,8 @@ export function joinFlags(rows) {
 
 // ------------------------------------------------------------------------ html
 
-const mm = (row, hours) => (row.rain === null ? "–" : `${isWhole(row, hours) ? "" : "≥ "}${fmt(row.rain)}`);
-const signed = (v) => (v === null ? "–" : `${v > 0 ? "+" : ""}${fmt(v)}`);
+const mm = (row, hours) => (row.rain === null ? "–" : `${isWhole(row, hours) ? "" : "≥ "}${fmtColumn(row.rain)}`);
+const signed = (v) => (v === null ? "–" : `${v > 0 ? "+" : ""}${fmtColumn(v)}`);
 const card = (title, value, unit, note) => `<div class="stat"><span>${title}</span><strong>${value === null ? "–" : `${fmt(value)}\u00a0${unit}`}</strong><small>${note}</small></div>`;
 
 export function cards(row, stations, wholeNote) {
@@ -111,7 +111,7 @@ export function table(rows, { period, column, up, hours, normals }) {
   const month = rows.some((r) => anomaly(r, period, normals) !== null), keys = Object.keys(COLUMNS);
   const head = (k) => `<th class="n" aria-sort="${k === column ? (up ? "ascending" : "descending") : "none"}"><button type="button" data-sort="${k}">${COLUMNS[k][0]}<small>${COLUMNS[k][1]}</small></button></th>`;
   return `<div class="scroll tall" tabindex="0" role="group" aria-label="Tabela das estações"><table class="stats"><thead><tr><th>Estação</th>${keys.map(head).join("")}${month ? '<th class="n">Diferença do habitual<small>°C</small></th>' : ""}</tr></thead>
-    <tbody>${rows.map((r) => `<tr><td>${esc(r.name)}<small>${esc(areaName(r.area))}</small></td>${keys.map((k) => `<td class="n">${k === "rain" ? mm(r, hours) : fmt(r[k])}</td>`).join("")}${month ? `<td class="n">${signed(anomaly(r, period, normals))}</td>` : ""}</tr>`).join("")}</tbody></table></div>`;
+    <tbody>${rows.map((r) => `<tr><td>${esc(r.name)}<small>${esc(areaName(r.area))}</small></td>${keys.map((k) => `<td class="n">${k === "rain" ? mm(r, hours) : fmtColumn(r[k])}</td>`).join("")}${month ? `<td class="n">${signed(anomaly(r, period, normals))}</td>` : ""}</tr>`).join("")}</tbody></table></div>`;
 }
 
 const BOX = { c: [-9.6, 36.9, -6.1, 42.2], m: [-17.35, 32.35, -16.2, 33.15], a: [-31.4, 36.85, -24.9, 39.8] };

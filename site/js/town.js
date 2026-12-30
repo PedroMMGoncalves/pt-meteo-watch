@@ -143,7 +143,7 @@ export function townHtml(town, data, known, areaName, now, part) {
     ${next.length ? `<p><strong>Marés</strong>, hora aproximada<br>Preia-mar (▲): ${list(true)}<br>Baixa-mar: ${list(false)}${near ? `<br>Preia-mar mais próxima das ondas mais altas: ${tideClock(near.t)}` : ""}</p>` : ""}
     <details><summary>Ver em tabela</summary><table><thead><tr><th scope="col">3 h desde</th>${head(sea ? ["Ondas, m"] : ["Chuva, mm", "Rajada, km/h"])}</tr></thead>
       <tbody>${periods(data, now).map((r) => `<tr><th scope="row">${dayClock(r.t)}</th>${sea ? cell(r.waves, 1) : cell(r.rain, 1) + cell(r.gusts, 0)}</tr>`).join("")}</tbody></table></details>
-    <p class="muted">Resultado de um modelo (${sea ? "Météo-France, ondas e nível do mar" : "DWD ICON"}) para ${sea ? "o mar em frente" : "a zona da sede do concelho"}. Não é do IPMA nem um aviso, e os extremos locais podem ser maiores.${next.length ? " Marés não oficiais, não usar para navegação." : ""} <a href="https://open-meteo.com/" lang="en">Weather data by Open-Meteo.com</a></p>`;
+    <p class="muted">Resultado de um modelo (${sea ? "Météo-France, ondas e nível do mar" : "DWD ICON"}) para ${sea ? "o mar em frente" : "a zona da sede do município"}. Não é do IPMA nem um aviso, e os extremos locais podem ser maiores.${next.length ? " Marés não oficiais, não usar para navegação." : ""} <a href="https://open-meteo.com/" lang="en">Weather data by Open-Meteo.com</a></p>`;
 }
 const rainOf = (data, now) => windowOf(data.times, now).hours.slice(1).reduce((a, i) => a + (data.rain[i] ?? 0), 0);
 /** Total rain, highest gust and highest waves of the next 72 h. */

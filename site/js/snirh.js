@@ -24,7 +24,7 @@ export function lookOf(s, field, now) {
 }
 
 const VALUE = {
-  rain: (s) => `chuva: ${fmt(s.rain)} mm nas 24 h até às 9:00 de ${dayName(s.rain_day)}`,
+  rain: (s) => `chuva: ${fmt(s.rain)} mm nas 24 h até às 09:00 de ${dayName(s.rain_day)}`,
   wind_max: (s) => `vento máximo: ${fmt(s.wind_max, 0)} km/h em ${dayName(s.wind_max_day)}`,
   temp: (s) => `temperatura média: ${fmt(s.temp)} °C${s.tmin === null || s.tmax === null ? "" : `, de ${fmt(s.tmin)} a ${fmt(s.tmax)} °C`}, em ${dayName(s.temp_day)}`,
 };
