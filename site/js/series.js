@@ -129,7 +129,7 @@ export function chart(list, variable, label, size = [380, 170]) {
   let out = "";
   for (let v = lo; v <= hi + 1e-9; v += step) out += `<line x1="${LEFT}" x2="${W - RIGHT}" y1="${y(v)}" y2="${y(v)}" stroke="#33444C"/><text x="${LEFT - 5}" y="${y(v) + 4}" text-anchor="end">${fmt(v)}</text>`;
   const every = Math.ceil(n / (n > 12 ? (W > 500 ? 10 : 5) : 12));
-  list.forEach((s, i) => { if ((n - 1 - i) % every === 0) out += `<text x="${Math.min(x(i), W - 18)}" y="${H - 5}" text-anchor="middle">${s.label}</text>`; });
+  list.forEach((s, i) => { if ((n - 1 - i) % every === 0) out += `<text x="${Math.min(x(i), W - Math.max(18, s.label.length * 3.4))}" y="${H - 5}" text-anchor="middle">${s.label}</text>`; });
   /** Joined line; a missing value breaks it. */
   const line = (value) => { let d = "", pen = false; list.forEach((s, i) => { const v = value(s); if (v === null || v === undefined) pen = false; else { d += `${pen ? "L" : "M"}${x(i)} ${y(v)}`; pen = true; } }); return d; };
   let usual = "";

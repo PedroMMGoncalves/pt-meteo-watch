@@ -135,7 +135,7 @@ test("the sheet shows one group of variables, and the comparison opens with the 
   assert.match(temp, /Média, °C<\/th>.*41|41[^]*Média, °C<\/th>/);
   assert.doesNotMatch(temp, /Chuva, mm<\/th>|24 h que terminam/);
   assert.match(temp, /em=2003&ver=temp/);
-  assert.equal(h.compareLink(s, rows, "rain"), "#comparar=snirh-1:2003"); // 2004 has days missing
+  assert.equal(h.compareLink(s, rows, "rain"), "#comparar=snirh-1:2001"); // the only year with a complete month
   assert.equal(h.compareLink(s, rows, "wind"), "");
   assert.deepEqual(route("#historico=snirh-1&ver=temp"), { view: "history", id: "snirh-1", at: "", area: "c", full: false, show: "temp" });
   assert.equal("show" in route("#historico=snirh-1&ver=<b>"), false);
@@ -151,4 +151,17 @@ test("the quality of the data is one line that opens", () => {
   const html = h.qualityHtml({ state: "less", change: -28, from: "2002", to: "2018", years: 14, references: 3 }, true, []);
   assert.match(html, /<summary>.*cerca de 28 % menos chuva desde 2001.*<\/summary>.*3 séries longas/);
   assert.equal(h.qualityHtml(undefined, false, []), "");
+});
+
+test("a variable without whole years is shown by month, and never left out", () => {
+  const own = h.parseRows("period,rain,days_rain,temp,tmin,tmax,days_temp\n2001-11,10,30,9,5,14,30\n2002-01,20,31,,,,0\n2002-02,5,28,3,4,2,28\n2001,,30,,,,30\n2002,,59,,,,28\n");
+  assert.deepEqual(h.pick(own, "").have, ["rain", "temp"]);
+  assert.deepEqual(h.monthSteps(own, ["temp"]).map((x) => [x.key, !!x.row]), [["2001-11", true], ["2001-12", false], ["2002-01", true], ["2002-02", true]]);
+  const html = h.stationHtml(leiria, own, "", ["2001", "2002"], { show: "temp" });
+  assert.match(html, /Mês a mês/);
+  assert.match(html, /Novembro de 2001/);
+  assert.match(html, /4,0 \?.*mínima maior|mínima maior[^]*4,0 \?/);
+  assert.match(h.compareLink(leiria, own, "temp"), /:2002&ver=temp|:2001&ver=temp/);
+  const loose = h.parseRows("period,rain,days_rain,temp,days_temp\n2001-01,,0,,15\n2001,,0,,15\n");
+  assert.match(h.stationHtml(leiria, loose, "2001", ["2001"]), /só alguns dias.*em=2001-01/);
 });

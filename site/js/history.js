@@ -9,7 +9,8 @@ import { periodName, REGIONS } from "./stats.js";
 
 const SHORT = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 /** A day names its doubtful variables; a month has the number of days with doubtful rain. */
-export const doubtOf = (row, k) => (/[a-z]/.test(row?.doubt ?? "") ? row.doubt.split(" ").includes(k) : k === "rain" && !!row?.doubt);
+const crossed = (row) => (row?.tmin ?? null) !== null && (row.tmax ?? null) !== null && row.tmin > row.tmax;
+export const doubtOf = (row, k) => ((k === "tmin" || k === "tmax") && crossed(row)) || (/[a-z]/.test(row?.doubt ?? "") ? row.doubt.split(" ").includes(k) : k === "rain" && !!row?.doubt);
 const TEXT = new Set(["doubt", "id", "idEstacao", "source", "code", "name", "area", "status", "now", "from", "to", "date", "period", "rain_max_day", "tmax_day", "tmin_day", "wind_max_day", "rain_from", "wind_max_from", "tmax_from", "tmin_from", "variable", "method", "stations", "state"]);
 /** Rows with numbers, null where blank, and wind in km/h. */
 export const parseRows = (text) => parseCsv(text).map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, TEXT.has(k) ? v : v === "" ? null : k.startsWith("wind") ? +v * 3.6 : +v])));
@@ -22,6 +23,13 @@ export const GROUPS = { rain: ["Chuva", ["rain"]], temp: ["Temperatura", ["temp"
 const daysOf = (p) => (p.length === 4 ? (Date.UTC(+p + 1, 0) - Date.UTC(+p, 0)) / 864e5 : p.length === 7 ? new Date(Date.UTC(+p.slice(0, 4), +p.slice(5), 0)).getUTCDate() : 1);
 const two = (n) => String(n).padStart(2, "0");
 
+const valued = (row, keys) => keys.some((k) => (row?.[k] ?? null) !== null);
+/** Every month of the series, from the first with values of these variables to the last. */
+export function monthSteps(rows, keys) {
+  const by = new Map(rows.filter((r) => r.period?.length === 7).map((r) => [r.period, r])), some = [...by.values()].filter((r) => valued(r, keys)).map((r) => r.period).sort(), out = [];
+  for (let k = some[0]; k && k <= some.at(-1); k = new Date(Date.UTC(+k.slice(0, 4), +k.slice(5), 1)).toISOString().slice(0, 7)) out.push({ key: k, long: periodName(k), label: `${SHORT[k.slice(5) - 1]} ${k.slice(0, 4)}`, row: by.get(k) ?? null });
+  return out;
+}
 /** Every year of the series, month of a year or day of a month, with a gap where nothing was measured. */
 export function steps(rows, at) {
   const by = new Map(rows.map((r) => [r.period ?? r.date, r]));
@@ -37,7 +45,7 @@ export function steps(rows, at) {
 
 /** Groups with values in a period, and the one to show: the one asked for, or the first. */
 export function pick(rows, at, asked = "") {
-  const list = steps(rows, at).filter((x) => x.row), have = Object.keys(GROUPS).filter((g) => GROUPS[g][1].some((k) => list.some((x) => (x.row[k] ?? null) !== null)));
+  const list = at ? steps(rows, at).map((x) => x.row) : rows, have = Object.keys(GROUPS).filter((g) => list.some((r) => valued(r, GROUPS[g][1])));
   return { have, show: have.includes(asked) ? asked : have[0] ?? "", missing: asked && have.length && !have.includes(asked) ? asked : "" };
 }
 /** Buttons of the groups. `to` gives the address of a group, `compare` that of the comparison. */
@@ -47,11 +55,12 @@ export function pickerHtml({ have, show, missing }, to, compare = "") {
 }
 /** Address of the comparison with this station in it, in the newest year that is complete. */
 export function compareLink(s, periods, show, year = "") {
-  const own = periods.filter((r) => r.period?.length === 4), with$ = (k) => own.filter((r) => (r[k] ?? null) !== null);
-  const m = { temp: "temp", wind: "wind_max", other: ["humidity", "radiation"].find((k) => with$(k).length) }[show] ?? "rain", some = with$(m).sort((a, b) => a.period.localeCompare(b.period));
-  if (!s.area || !some.length) return "";
-  const best = some.findLast((r) => m !== "rain" || r.days_rain >= daysOf(r.period)) ?? some.at(-1);
-  return `#comparar=${s.id}:${some.some((r) => r.period === year) ? year : best.period}${m === "rain" ? "" : `&ver=${m}`}`;
+  const months = periods.filter((r) => r.period?.length === 7), with$ = (k) => months.filter((r) => valued(r, [k]));
+  const m = { temp: "temp", wind: "wind_max", other: ["humidity", "radiation"].find((k) => with$(k).length) }[show] ?? "rain", count = {};
+  for (const r of with$(m)) if (m !== "rain" || r.days_rain >= daysOf(r.period)) count[r.period.slice(0, 4)] = (count[r.period.slice(0, 4)] ?? 0) + 1;
+  const most = Math.max(...Object.values(count)), best = Object.keys(count).sort().findLast((y) => count[y] === most);
+  if (!s.area || !best) return "";
+  return `#comparar=${s.id}:${year in count ? year : best}${m === "rain" ? "" : `&ver=${m}`}`;
 }
 
 /** Rain of a period: a total only when no day is missing, null when no day was measured. */
@@ -204,16 +213,21 @@ export function trim(list, at = "") {
 /** Charts and table of one period: every year, the months of a year or the days of a month.
  *  `near` are the periods before and after, and `to` gives the address of a period. */
 export function periodHtml(s, rows, at, years, near, to = (key) => link(s.id, key), { full = false, method = [], all = false, note = () => "", show = "", charted = true } = {}) {
-  const list = steps(rows, at), mine = (k) => !show || GROUPS[show][1].includes(k), month = at.length === 7, year = at.slice(0, 4), v = (n) => (n === null || n === undefined ? "–" : fmtColumn(n));
+  const keys = show ? GROUPS[show][1] : Object.values(GROUPS).flatMap((g) => g[1]), yearly = steps(rows, at);
+  // Without five whole years in any variable, the months say more than the years
+  const of = (n) => rows.filter((r) => r.period?.length === n && valued(r, keys)).length;
+  const byMonth = !at && charted && Math.max(...keys.map((k) => (k in VARIABLES ? slots(yearly, k).filter((x) => x.measured).length : 0))) < 5 && of(7) > of(4);
+  const list = byMonth ? monthSteps(rows, keys) : yearly, mine = (k) => !show || GROUPS[show][1].includes(k), month = at.length === 7, year = at.slice(0, 4), v = (n) => (n === null || n === undefined ? "–" : fmtColumn(n));
   const some = Object.entries(VARIABLES).filter(([k]) => mine(k)).map(([k, [name, unit]]) => [k, name, unit, trim(slots(list, k), at)]).filter(([k, , , l]) => l.some((x) => (x.row?.[k] ?? null) !== null));
   const charts = some.filter(([, , , l]) => charted && l.filter((x) => x.measured).length >= (month ? 10 : at ? 3 : 5)), short = charted ? some.filter((c) => !charts.includes(c)).map(([, name]) => name.toLowerCase()) : [];
   const size = charts.length === 1 && window.innerWidth >= 860 ? [760, 260] : undefined;
-  const has = (k) => mine(k) && list.some((x) => (x.row?.[k] ?? null) !== null), columns = [["rain", "Chuva, mm"], ["temp", "Média, °C"], ["tmin", "Mínima, °C"], ["tmax", "Máxima, °C"], ["wind", "Vento médio, km/h"], ["wind_max", "Vento máximo, km/h"], ["humidity", "Humidade, %"], ["radiation", "Radiação, MJ/m²"], ["evaporation", "Evaporação, mm/dia"], ["et0", "Evapotransp., mm"]].filter(([k]) => has(k)), doubt = list.some((x) => columns.some(([k]) => doubtOf(x.row, k))), guessed = method.filter((r) => mine(r.variable));
+  const has = (k) => mine(k) && list.some((x) => (x.row?.[k] ?? null) !== null), columns = [["rain", "Chuva, mm"], ["temp", "Média, °C"], ["tmin", "Mínima, °C"], ["tmax", "Máxima, °C"], ["wind", "Vento médio, km/h"], ["wind_max", "Vento máximo, km/h"], ["humidity", "Humidade, %"], ["radiation", "Radiação, MJ/m²"], ["evaporation", "Evaporação, mm/dia"], ["et0", "Evapotransp., mm"]].filter(([k]) => has(k)), swap = mine("tmin") && list.some((x) => crossed(x.row)), doubt = list.some((x) => !crossed(x.row) && columns.some(([k]) => doubtOf(x.row, k))), guessed = method.filter((r) => mine(r.variable));
   const guess = (x, k) => (x.row?.guess?.[k] ? "≈ " : "");
   const open = (key) => (key.length === 4 || (key.length === 7 && s.daily));
   const cells = (x) => columns.map(([k]) => { const r = k === "rain" ? rainOf(x.row, x.key) : null; return `<td class="n">${guess(x, k)}${k !== "rain" ? `${v(x.row?.[k])}${doubtOf(x.row, k) ? " ?" : ""}` : r ? `${r.atLeast ? "≥ " : ""}${fmtColumn(r.v)}${doubtOf(x.row, k) ? " ?" : ""}` : "–"}</td>`; }).join("");
+  const loose = at.length === 4 && s.daily ? list.filter((x) => ["rain", "temp", "wind"].some((k) => x.row?.[`days_${k}`] > 0)) : [];
   const partial = mine("rain") && list.some((x) => rainOf(x.row, x.key)?.atLeast);
-  return `<section><h3>${at ? upper(periodName(at)) : "Ano a ano"}</h3>
+  return `<section><h3>${at ? upper(periodName(at)) : byMonth ? "Mês a mês" : "Ano a ano"}</h3>
       <div class="statbar"><label class="year">Ano<select id="histyear" data-id="${s.id}">${all ? '<option value="">Todos</option>' : ""}${[...years].reverse().map((y) => `<option${y === year ? " selected" : ""}>${y}</option>`).join("")}</select></label>
         ${near.map((k, n) => (k ? `<a class="step" href="${to(k)}">${n ? `${k.length === 7 ? periodName(k) : k} ›` : `‹ ${k.length === 7 ? periodName(k) : k}`}</a>` : "")).join("")}
         ${guessed.length && !month ? `<a class="step" href="${link(s.id, at, !full, show)}">${full ? "Só medições" : "Mostrar meses estimados"}</a>` : ""}</div>
@@ -221,9 +235,11 @@ export function periodHtml(s, rows, at, years, near, to = (key) => link(s.id, ke
       ${charts.length ? `<div class="duo${size ? " one" : ""}">${charts.map(([k, name, unit, l]) => `<div><h4>${name}, ${unit}</h4>${chart(l, k, name, size)}</div>`).join("")}</div>` : ""}
       ${short.length ? `<p class="muted">Poucos valores para um gráfico: ${short.join(", ")}. ${short.length > 1 ? "Estão" : "Está"} na tabela.</p>` : ""}
       ${partial ? '<p class="muted">Barra às riscas e sinal ≥: faltam dias e o valor é um mínimo. Com mais de 10 % dos dias em falta, o valor só aparece na tabela.</p>' : ""}
+      ${byMonth ? '<p class="muted">Há menos de 5 anos com dados suficientes para uma média ou um total anual. Por isso, os valores são mensais.</p>' : ""}
+      ${swap ? "<p><strong>? indica uma mínima maior do que a máxima.</strong> O erro está no ficheiro de origem. Os valores não foram alterados.</p>" : ""}
       ${doubt ? '<p><strong>? é um valor duvidoso.</strong> Difere muito dos valores das estações vizinhas nesses dias. Mantém-se no registo, mas não conta para os recordes. Pode ser real, por exemplo numa trovoada muito local.</p>' : ""}
-      ${columns.length ? `<div class="scroll tall" tabindex="0" role="group" aria-label="Tabela dos valores"><table class="stats${columns.length === 1 ? " narrow" : ""}"><thead><tr><th>${month ? "Dia" : at ? "Mês" : "Ano"}</th>${columns.map(([, n]) => `<th class="n">${n}</th>`).join("")}</tr></thead>
-        <tbody>${(at ? list : [...list].reverse()).filter((x) => columns.some(([k]) => (x.row?.[k] ?? null) !== null)).map((x) => `<tr><td>${open(x.key) ? `<a href="${to(x.key)}">${x.key.length === 4 ? x.key : monthOnly(x.key)}</a>` : x.key.length === 10 ? day(x.key).slice(0, -5) : monthOnly(x.key)}</td>${cells(x)}</tr>`).join("")}</tbody></table></div>` : ""}
+      ${columns.length ? `<div class="scroll tall" tabindex="0" role="group" aria-label="Tabela dos valores"><table class="stats${columns.length === 1 ? " narrow" : ""}"><thead><tr><th>${month ? "Dia" : at || byMonth ? "Mês" : "Ano"}</th>${columns.map(([, n]) => `<th class="n">${n}</th>`).join("")}</tr></thead>
+        <tbody>${(at ? list : [...list].reverse()).filter((x) => x.row && (valued(x.row, columns.map(([k]) => k)) || x.row[`days_${show}`] > 0)).map((x) => `<tr><td>${open(x.key) ? `<a href="${to(x.key)}">${x.key.length === 4 ? x.key : byMonth ? upper(periodName(x.key)) : monthOnly(x.key)}</a>` : x.key.length === 10 ? day(x.key).slice(0, -5) : byMonth ? upper(periodName(x.key)) : monthOnly(x.key)}</td>${cells(x)}</tr>`).join("")}</tbody></table></div>` : loose.length ? `<p>Neste ano há só alguns dias: ${loose.map((x) => `<a href="${to(x.key)}">${periodName(x.key)}</a>`).join(", ")}.</p>` : ""}
       ${note(has)}</section>`;
 }
 
@@ -231,15 +247,17 @@ export function periodHtml(s, rows, at, years, near, to = (key) => link(s.id, ke
 export function stationHtml(s, rows, at, years, { full = false, method = [], drought = [], counts = [], loss, shift = [], rare = null, show: asked = "", periods = rows } = {}) {
   const month = at.length === 7, year = at.slice(0, 4), i = years.indexOf(year);
   const near = month ? [-1, 1].map((n) => new Date(Date.UTC(+year, +at.slice(5) - 1 + n, 1)).toISOString().slice(0, 7)).map((k) => (years.includes(k.slice(0, 4)) ? k : null)) : at ? [years[i - 1], years[i + 1]] : [];
-  const choice = pick(rows, at, asked), { show } = choice, less = lessRain(s), measured = (n) => (n ? stat("Dias medidos", fmt(n, 0), `${fmt(n / 365.25, 0)} anos somados`) : "");
+  const choice = pick(rows, at, asked), { show } = choice, less = lessRain(s), measured = (n) => (n ? stat("Dias medidos", fmt(n, 0), n < 548 ? "somados" : `${fmt(n / 365.25, 0)} anos somados`) : "");
   const cards = { rain: `${s.rain_year === null ? "" : stat("Média por ano", `${fmt(s.rain_year, 0)}\u00a0mm`, `${s.years} anos completos`)}${s.rain_max === null ? "" : stat("Dia mais chuvoso", `${fmt(s.rain_max)}\u00a0mm`, day(s.rain_max_day))}${measured(s.days_rain)}`,
     temp: `${s.tmax === null ? "" : stat("Mais alta", `${fmt(s.tmax)}\u00a0°C`, day(s.tmax_day))}${s.tmin === null ? "" : stat("Mais baixa", `${fmt(s.tmin)}\u00a0°C`, day(s.tmin_day))}${measured(s.days_temp)}`,
     wind: `${(s.wind_max ?? null) === null ? "" : stat("Vento mais forte", `${fmt(s.wind_max, 0)}\u00a0km/h`, day(s.wind_max_day))}${measured(s.days_wind)}` }[show || "rain"] ?? "";
+  // The highest value of the table can be a doubtful one, that is no record
+  const above = show === "wind" && !at && (s.wind_max ?? null) !== null && rows.some((r) => (r.wind_max ?? 0) > s.wind_max + 0.2) ? "<p>A tabela tem valores de vento mais altos do que este recorde: são duvidosos e não contam.</p>" : "";
   const quality = !show || show === "rain" ? qualityHtml(loss, less, shift) : "";
   return `<p><a href="#estacoes">Todas as estações</a>${at ? ` › <a href="${link(s.id, "", full, show)}">${esc(s.name)}</a>` : ""}${month ? ` › <a href="${link(s.id, year, false, show)}">${year}</a>` : ""}</p>
     <p class="muted">${s.source === "IPMA" ? "Série longa do IPMA" : `Estação ${esc(s.code)} do SNIRH${s.status ? `, ${status[s.status] ?? esc(s.status)}` : ""}`}${s.area ? `, ${esc(areaName(s.area))}` : ""}${s.altitude !== null ? `, ${fmt(s.altitude, 0)} m de altitude` : ""}. Valores de ${s.from.slice(0, 4)} a ${s.to.slice(0, 4)}.${s.now ? ` <a href="#estacao=${s.now}">Valores desde dezembro de 2026</a>` : ""}</p>
     ${pickerHtml(choice, (g) => link(s.id, at, full, g), compareLink(s, periods, show, year))}
-    ${at || !(cards || quality) ? "" : `<section><h3>Toda a série</h3>${cards ? `<div class="cards three">${cards}</div>` : ""}${quality}</section>`}
+    ${at || !(cards || quality) ? "" : `<section><h3>Toda a série</h3>${cards ? `<div class="cards three">${cards}</div>` : ""}${above}${quality}</section>`}
     ${at && show === "rain" ? shiftHtml(shift.filter((r) => r.to >= at && r.from.slice(0, at.length) <= at)) : ""}
     ${periodHtml(s, rows, at, years, near, (key) => link(s.id, key, full, show), { full, method, all: true, show, note: (has) => `<p class="muted">${s.source === "IPMA" ? `${has("temp") ? "Temperatura média: ponto médio entre a mínima e a máxima. " : ""}As séries longas reúnem por vezes locais e instrumentos diferentes da mesma estação.`
     : `${full && !month ? "" : "Só valores desta estação. "}${has("rain") ? "A chuva de um dia corresponde às 24 h que terminam às 09:00 desse dia. " : ""}${s.excluded ? `O controlo de qualidade desta página retirou ${fmt(s.excluded, 0)} valores impossíveis, repetidos ou muito diferentes das vizinhas.` : "O controlo de qualidade desta página não retirou valores."}`}${has("et0") ? " A evapotranspiração não é medida: é calculada com a temperatura mínima e máxima (fórmula de Hargreaves)." : ""}</p>` })}
