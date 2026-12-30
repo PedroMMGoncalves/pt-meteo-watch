@@ -86,7 +86,7 @@ grid-template-areas:"map head" "map side" "time side"}
 #place select:disabled{background-color:var(--card);color:#8FA3AB}
 #mapbox{grid-area:map;position:relative;height:var(--maph);overflow:hidden;background:#14202A;container-type:size}
 aside{grid-area:side;display:flex;flex-direction:column;padding:0 1.25rem 0 1.125rem;height:0;min-height:100%}
-#timeline{grid-area:time;display:flex;flex-direction:column;box-sizing:border-box;max-height:var(--time);padding:.5rem 1.25rem 0}
+#timeline{grid-area:time;display:flex;flex-direction:column;box-sizing:border-box;height:var(--time);padding:.5rem 1.25rem 0}
 #timeline>*{flex:none}
 
 /* map */
@@ -116,12 +116,13 @@ aside{grid-area:side;display:flex;flex-direction:column;padding:0 1.25rem 0 1.12
 .leaflet-tooltip.name{padding:1px .4375rem;border:0;border-radius:.25rem;background:#0B1216E0;color:var(--text);font-weight:600;font-size:var(--fs-2);box-shadow:none}
 .leaflet-tooltip.name::before{display:none}
 .leaflet-container .leaflet-bar a{width:2rem;height:2rem;line-height:2rem;font-size:1.375rem}
+.leaflet-container .leaflet-left .leaflet-control{margin-left:.75rem}.leaflet-container .leaflet-bottom .leaflet-control{margin-bottom:.75rem}
 .leaflet-container .leaflet-bar{border:1px solid var(--edge);border-radius:var(--r);overflow:hidden}
 .leaflet-bar a,.leaflet-bar a:hover{background:var(--panel);color:var(--text);border-color:var(--edge)}
 .leaflet-bar a:hover{background:var(--sel)}
 .leaflet-bar a.leaflet-disabled{background:var(--bg);color:#6E8088}
 #insets{--inset:clamp(10.5rem,26cqw,20rem);position:absolute;left:.75rem;top:calc(var(--bar) + .5rem);z-index:500;display:flex;flex-direction:column;gap:.75rem}
-.inset{position:relative;width:var(--inset);height:clamp(8rem,(100cqh - var(--bar) - 11.5rem)/2,17rem);overflow:hidden;border-radius:var(--r);border:1px solid #FFFFFF3D;box-shadow:0 4px 14px #0008}
+.inset{position:relative;width:var(--inset);height:clamp(5.5rem,(100cqh - var(--bar) - 12.5rem)/2,17rem);overflow:hidden;border-radius:var(--r);border:1px solid #FFFFFF3D;box-shadow:0 4px 14px #0008}
 .inset>button{position:absolute;left:0;top:0;right:0;height:2.25rem;z-index:900;padding:0 .625rem;background:var(--panel);display:flex;align-items:center;gap:.4375rem}
 .inset em{margin-left:auto;font-style:normal;color:var(--link)}
 .inset>button span{color:var(--muted);white-space:nowrap}
@@ -151,14 +152,14 @@ aside{grid-area:side;display:flex;flex-direction:column;padding:0 1.25rem 0 1.12
 select{color-scheme:dark}
 option,optgroup{background:var(--bg);color:var(--text)}
 optgroup{color:var(--accent);font-weight:600}
-#info{position:absolute;right:.75rem;top:calc(var(--bar) + .75rem);z-index:700;width:18.75rem;max-height:calc(100% - var(--bar) - 1.5rem);overflow:auto;padding:.875rem 1rem;border:1px solid var(--edge);border-radius:var(--r);background:#0C151CF7;box-shadow:0 8px 24px #000A;font-size:var(--fs-3)}
+#info{position:absolute;right:.75rem;top:calc(var(--bar) + .75rem);z-index:700;width:18.75rem;max-height:calc(100% - var(--bar) - 4.75rem);overflow:auto;padding:.875rem 1rem;border:1px solid var(--edge);border-radius:var(--r);background:#0C151CF7;box-shadow:0 8px 24px #000A;font-size:var(--fs-3)}
 #info p+p{margin-top:.5rem}
 #imagetime{position:absolute;right:.75rem;bottom:.75rem;z-index:500;max-width:13.25rem;padding:.3125rem .75rem;border:0;border-radius:1rem;background:var(--panel);font-size:var(--fs-2)}
 /* Meaning of the colours at the chosen time, over the sea at the bottom left. */
 #mapnow{position:absolute;left:3.625rem;bottom:4.125rem;z-index:500;display:flex;flex-wrap:wrap;align-items:center;gap:.125rem .75rem;max-width:15rem;padding:.5rem .75rem;border:0;border-radius:var(--r);background:var(--panel);font-size:var(--fs-3);box-shadow:0 4px 14px #0006}
 #mapnow>span,#mapnow>button:last-child{flex-basis:100%}
 /* The time and the way back to now are right below the map. */
-@media (min-width:62.5625em){#mapnow strong,#mapnow [data-goto=now]{display:none}}
+@media (min-width:62.5625em){#mapnow [data-goto=now]{display:none}}
 #mapnow button{text-align:left;min-height:1.5rem;color:var(--link);text-decoration:underline;text-underline-offset:2px}
 
 /* What the layers are doing, between the box of the warnings and the time of the image. */
@@ -175,8 +176,12 @@ optgroup{color:var(--accent);font-weight:600}
 #clearlayers{padding:0 .75rem 0 0;white-space:nowrap;font-size:var(--fs-2)}
 #legendtoggle:hover{background:var(--sel)}
 /* Closed: the title and the colours. */
-.closed .scalebox .body>:not(.ramp){display:none}
+.closed .scalebox .body>:not(.ramp,.net,.keep){display:none}
 .closed .scalebox .body:not(:has(.ramp)){padding-bottom:0}
+.scalebox .only{display:none}.closed .scalebox .only{display:block}
+.closed .scalebox summary::after{display:none}
+#legendtoggle::after{content:"";flex:none;width:.4375rem;height:.4375rem;margin-left:.125rem;border:solid var(--link);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px)}
+#legendtoggle[aria-expanded=false]::after{transform:rotate(225deg) translate(-2px,-2px)}
 #scales{overflow-y:auto;display:flex;flex-direction:column}
 .scalebox{flex:none}
 /* Folded to make room for the newest one: their titles stay in sight. */
@@ -193,7 +198,7 @@ optgroup{color:var(--accent);font-weight:600}
 .ramp span::before{content:"";display:block;height:.625rem;margin:0 -2px .1875rem 0;background:var(--c)}
 .ramp span:first-child::before{border-radius:.3125rem 0 0 .3125rem}
 .ramp span:last-child::before{border-radius:0 .3125rem .3125rem 0}
-.ramp.words span{font-size:var(--fs-1)}
+.ramp.words span{flex:1 1 min-content;font-size:var(--fs-1)}
 .chips{display:flex;gap:.375rem;margin:.125rem 0 .375rem}
 .chips button{min-height:1.625rem;padding:0 .625rem;border:1px solid #6E8088;border-radius:1rem;font-size:var(--fs-2)}
 .chips button[aria-pressed=true]{border-color:var(--accent);background:var(--sel);font-weight:600}
@@ -229,9 +234,8 @@ optgroup{color:var(--accent);font-weight:600}
 .scalebox small{display:block;font-size:var(--fs-1);color:var(--muted)}
 .scalebox button{min-height:1.5rem}
 /* Networks of stations: the first control of their legend, and the symbols. */
-.net{display:flex;margin:.25rem 0 .5rem;border:1px solid #6E8088;border-radius:.5rem;overflow:hidden}
+.net{display:flex;margin:.25rem 0 .5rem;border-radius:.5rem;background:var(--raised);overflow:hidden}
 .net button{flex:1 1 auto;min-height:2.75rem;padding:0 .3125rem;text-align:center}
-.net button+button{border-left:1px solid #6E8088}
 .net button[aria-pressed=true]{background:var(--sel);color:#fff;font-weight:600}
 .net button:disabled{color:#8FA3AB;text-decoration:line-through;cursor:not-allowed}
 .net button:focus-visible{outline-offset:-3px}
@@ -239,7 +243,9 @@ optgroup{color:var(--accent);font-weight:600}
 .scalebox .key{display:flex;align-items:center;gap:.375rem}
 #find{width:100%;height:2.75rem;padding:0 .75rem;border:1px solid #6E8088;border-radius:.5rem;background:var(--bg);color:var(--text);font:inherit}
 #listnets{flex-wrap:wrap;margin:.5rem 0}
-#listnets button{min-height:2.75rem;padding:0 .875rem;border-radius:1.375rem;font-size:var(--fs-3)}
+#listnets button{min-height:2.75rem;padding:0 .875rem;border-color:transparent;border-radius:.5rem;background:var(--raised);font-size:var(--fs-3)}
+#listnets button[aria-pressed=true]{background:var(--sel)}
+@media (min-width:53.75em){#listnets button{min-height:2.125rem}}
 #stationlist .link{min-height:1.75rem;text-align:left}
 #stationlist .sym{width:1rem;height:1rem;vertical-align:-.1875rem}
 
@@ -254,7 +260,8 @@ optgroup{color:var(--accent);font-weight:600}
 .badge.red{background:#C81E26;color:#fff}
 #panes{flex:1 1 0;min-height:0;overflow:auto;padding-top:.75rem}
 /* The values of the day in large type, each with the last 24 h. */
-.big{display:grid;grid-template-columns:minmax(0,1fr) 38%;column-gap:.875rem;align-items:end;width:100%;padding:.5rem;margin:0 -.5rem;width:calc(100% + 1rem);border-radius:.5rem}
+.bigs h3{margin:.625rem 0 .125rem;padding-top:.75rem;border-top:1px solid var(--line);font-size:var(--fs-3)}
+.big{display:grid;grid-template-columns:minmax(0,1fr) 36% .625rem;column-gap:.75rem;align-items:end;width:100%;padding:.5rem;margin:0 -.5rem;width:calc(100% + 1rem);border-radius:.5rem}
 .big:hover{background:var(--raised)}
 .big>span,.big small{grid-column:1;color:var(--muted);font-size:var(--fs-2)}
 .big strong{font-size:1.75rem;line-height:1.15;white-space:nowrap}
@@ -262,6 +269,7 @@ optgroup{color:var(--accent);font-weight:600}
 .mini{grid-area:1/2/span 3;align-self:center;width:100%;height:3.25rem;fill:var(--accent)}
 .mini .band{fill-opacity:.4;stroke:var(--accent);stroke-width:1.5;vector-effect:non-scaling-stroke;stroke-linejoin:round}
 .mini .line{fill:none;stroke:var(--accent);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
+.big::after{content:"";grid-area:1/3/span 3;align-self:center;width:.5rem;height:.5rem;border:solid var(--accent);border-width:0 2px 2px 0;transform:rotate(-45deg)}
 .bigs{margin-bottom:.5rem}
 .bigs p{margin-top:.25rem;font-size:var(--fs-2)}
 .links a,#panes .link,.extremes button span,.extremes button:hover span{text-decoration:none}
@@ -284,6 +292,7 @@ optgroup{color:var(--accent);font-weight:600}
 .links a{display:inline-flex;align-items:center;min-height:1.75rem}
 .links small{display:block}
 .facts+.muted,.facts+.link,#notices .muted,#notices+.muted,#open .muted,#rivers .muted,#fire .muted{margin-top:.375rem;font-size:var(--fs-2)}
+#moredata [data-layer]{display:block}
 #panes [data-layer]{min-height:2rem;margin-right:.5rem;font-size:var(--fs-3)}
 .phenomenon+.phenomenon{margin-top:.75rem}
 .phenomenon h3{display:flex;align-items:center;gap:.625rem;font-size:var(--fs-4)}
@@ -311,7 +320,7 @@ thead th{color:var(--muted);font-size:var(--fs-2);padding-top:.25rem}
 /* One card for each group of areas with the same levels and times. */
 .cards{margin:0;padding:0;list-style:none}
 .card{margin:0 -.5rem;border-radius:.5rem}
-.card+.card{border-top:1px solid var(--line)}
+.card+.card{border-top:1px solid var(--line);border-radius:0 0 .5rem .5rem}
 .card.sel{background:var(--sel)}
 .card>button{display:flex;gap:.625rem;width:100%;padding:.5rem;border-radius:inherit}
 .card>button:hover{background:var(--raised)}
@@ -336,13 +345,13 @@ thead th{color:var(--muted);font-size:var(--fs-2);padding-top:.25rem}
 .yellow{--c:var(--yellow)}.orange{--c:var(--orange)}.red{--c:var(--red)}.green{--c:var(--green)}
 .red.chip{--c:#FF7376}.red.chip.on{--c:var(--red);color:#fff;background:#C81E26}
 .calm{margin-top:.375rem;padding:.75rem;border-left:3px solid var(--green);background:#12201C}
-.change{display:grid;grid-template-columns:3.125rem 1fr;padding:.375rem;border-bottom:1px solid var(--line);font-size:var(--fs-3)}
-#changes>p{padding:.375rem;font-size:var(--fs-2)}
+.change{display:grid;grid-template-columns:3.125rem 1fr;padding:.375rem 0;border-bottom:1px solid var(--line);font-size:var(--fs-3)}
+#changes>p{padding:.375rem 0;font-size:var(--fs-2)}
 .extremes{display:grid;grid-template-columns:auto 1fr;gap:0;margin:.25rem 0;font-size:var(--fs-3)}
 .extremes dt,.extremes dd{margin:0;padding:.25rem .375rem;border-bottom:1px solid var(--line)}
-.extremes dt{color:var(--muted);padding-top:.4375rem}
+.extremes dt{color:var(--muted);padding:.4375rem .75rem .25rem 0}
 .extremes button{display:block;width:100%;min-height:1.625rem}
-.extremes button:hover span,.extremes button span{text-decoration:underline;text-decoration-color:#6E8088}
+.extremes button span{color:var(--link)}
 #extremes>p{margin-top:.375rem;font-size:var(--fs-2)}
 #near p{font-size:var(--fs-2);margin-top:.25rem}
 #near button{display:block;width:100%;padding:.375rem;border-bottom:1px solid var(--line);font-size:var(--fs-3)}
@@ -362,6 +371,7 @@ thead th{color:var(--muted);font-size:var(--fs-2);padding-top:.25rem}
 #townview .red .bar.on,#seaview .red .bar.on{fill:#C81E26}
 #townview .tide,#seaview .tide{fill:var(--text)}
 #townview .hair,#seaview .hair{stroke:#fff}
+#townview svg :is(.name,.best),#seaview svg :is(.name,.best){paint-order:stroke;stroke:var(--card);stroke-width:6px}
 #townview summary,#seaview summary{min-height:1.75rem;margin-top:.25rem;color:var(--link);cursor:pointer;font-size:var(--fs-3)}
 #townview table,#seaview table{max-width:35rem}
 #townview td,#seaview td,#townview th,#seaview th{padding:.25rem .375rem}
@@ -372,7 +382,9 @@ aside #station{border-color:var(--accent);background:var(--raised)}
 #station dd{margin:0;font-weight:600}
 .tabs{display:flex;gap:.25rem}
 .tabs button{height:2.25rem;padding:0 .625rem;border-radius:.3125rem;color:var(--link)}
-.tabs button[aria-pressed=true]{background:var(--sel);color:#fff;font-weight:600;box-shadow:inset 0 0 0 1px var(--accent)}
+.tabs button[aria-pressed=true]{background:var(--sel);color:#fff;font-weight:600}
+#station p+.tabs{margin-top:.75rem}
+#station:focus,h2:focus{outline:0}
 #station svg{display:block;width:100%;height:auto;margin-top:.375rem;touch-action:pan-y}
 #station svg text{fill:var(--muted);font-size:12px}
 .readout{min-height:1.25rem;font-size:var(--fs-2)}
@@ -393,6 +405,7 @@ aside #station{border-color:var(--accent);background:var(--raised)}
 #plays button{display:flex;align-items:center;gap:.5rem;border-color:transparent;background:var(--sel);color:#fff;font-weight:600}
 #plays button:hover,#plays button[aria-pressed=true]{background:var(--accent);color:#06222E}
 #plays button:disabled{border-color:var(--line);background:var(--raised);color:#8FA3AB;cursor:default}
+.axis{margin-top:.25rem}
 .axis,.row{display:grid;grid-template-columns:var(--name) minmax(0,1fr);font-size:var(--fs-3)}
 .axis>.muted{align-self:end;padding-bottom:.25rem;font-size:var(--fs-2)}
 .scale{position:relative;height:2.75rem}
@@ -405,6 +418,8 @@ aside #station{border-color:var(--accent);background:var(--raised)}
 #slider::-moz-range-track{height:.375rem;border-radius:.1875rem;background:linear-gradient(90deg,#5CC3EA 15%,#3A4E5A 15%)}
 #slider::-webkit-slider-thumb{-webkit-appearance:none;width:1.125rem;height:1.125rem;margin-top:-.375rem;border:3px solid var(--accent);border-radius:50%;background:#fff}
 #slider::-moz-range-thumb{width:1.125rem;height:1.125rem;border:3px solid var(--accent);border-radius:50%;background:#fff}
+#rows.more{-webkit-mask:linear-gradient(#000 calc(100% - 1.25rem),#0000);mask:linear-gradient(#000 calc(100% - 1.25rem),#0000)}
+.filled{display:none;flex:1 1 0;min-width:0;overflow:hidden;text-align:right;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-2)}
 #timeline>#rows{flex:0 1 auto;min-height:0;overflow-y:auto;border-top:1px solid #33444C;scrollbar-gutter:auto}
 .rowsin{position:relative}
 .row{width:100%;border-radius:3px;align-items:center;position:relative}
@@ -433,7 +448,8 @@ aside #station{border-color:var(--accent);background:var(--raised)}
 .guides u.cur{width:2px;margin-left:-1px;background:#fff;z-index:2}
 .legend{padding:.375rem 0;font-size:var(--fs-2)}
 
-footer{display:flex;gap:1.125rem;align-items:flex-start;padding:.75rem 1.25rem 1.25rem;color:var(--muted);font-size:var(--fs-2)}
+footer>div>p:first-child{color:var(--text);font-size:var(--fs-3)}
+footer{display:flex;gap:1.5rem;align-items:flex-start;margin-top:1rem;padding:1.25rem;border-top:1px solid var(--line);color:var(--muted);font-size:var(--fs-2)}
 footer>div{max-width:95rem}
 .name{display:grid;gap:.125rem}
 .name h1{line-height:1.1}
@@ -456,7 +472,8 @@ footer>div{max-width:95rem}
   .tool{flex-direction:row;gap:.5rem;padding:0 .75rem;font-size:var(--fs-3)}
 }
 /* Beside a tall panel the bar of the timeline has no room for the hint. */
-@media (max-width:99.9375em){.hint{display:none}}
+@media (max-width:119.9375em){.hint{display:none}}
+@media (min-width:80em){.filled{display:block}.keyline{display:none}}
 /* The bar of layers is narrow beside the panel: the names lose their second part. */
 @media (min-width:80em) and (max-width:99.9375em){.long{display:none}}
 /* The panel fades at the bottom where there is more to scroll to. */
@@ -467,6 +484,12 @@ footer>div{max-width:95rem}
 @media (min-width:137.5em) and (min-aspect-ratio:2/1){
   main{--side:clamp(52rem,40vw,72rem)}
   /* The summary leaves half of it empty, so the warnings are beside it. */
+  #panes:has(>#p-resumo:not([hidden])){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 .875rem;align-items:start}
+  #panes:has(>#p-resumo:not([hidden]))>:is(#p-resumo,#p-avisos){display:block!important;columns:auto}
+}
+/* The same on large 16:9 monitors, with a narrower panel. */
+@media (min-width:150em) and (max-aspect-ratio:2/1){
+  main{--side:clamp(52rem,36vw,72rem)}
   #panes:has(>#p-resumo:not([hidden])){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 .875rem;align-items:start}
   #panes:has(>#p-resumo:not([hidden]))>:is(#p-resumo,#p-avisos){display:block!important;columns:auto}
 }
@@ -514,6 +537,9 @@ footer>div{max-width:95rem}
   #read{margin-left:0}
   /* Room for the final text, so that the page does not move while it loads. */
   #read:empty::before{content:"Avisos do IPMA das 00:00";visibility:hidden}
+  #status{padding-block:.625rem}
+  .bar{min-height:0}
+  #mapnow>.key{display:none}
   #title{font-size:1.5rem;min-height:2.24em}
   #when{min-height:2.7em}
   #mapbox{height:auto;overflow:visible;background:none;container-type:inline-size}
@@ -553,7 +579,7 @@ footer>div{max-width:95rem}
   .scalebox{flex:1 1 17rem}
 }
 @media (min-width:35em) and (max-width:53.6875em){#title,#when{min-height:0}}
-@media (max-width:62.5em) and (max-height:31.25em){main{--maph:max(17rem,82svh)}}
+@media (max-width:62.5em) and (max-height:31.25em){main{--maph:max(12rem,100svh - 7rem)}}
 /* High contrast of the system: the states, symbols and scales keep a visible form. */
 @media (forced-colors:active){
   [aria-pressed=true],[aria-selected=true],.archive nav a[aria-current]{forced-color-adjust:none;background:Highlight!important;color:HighlightText!important}

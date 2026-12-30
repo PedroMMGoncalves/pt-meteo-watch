@@ -74,8 +74,8 @@ export const CHART_W = W;
 
 const PANELS = {
   rain: { name: "Chuva por hora", unit: "mm", color: "#6CB6E8", floor: 2, digits: 1 },
-  gusts: { name: "Rajadas", unit: "km/h", color: "#5CC8A8", floor: 40, digits: 0 },
-  waves: { name: "Altura das ondas", unit: "m", color: "#A9A2F5", floor: 2, digits: 1 },
+  gusts: { name: "Rajadas", unit: "km/h", color: "#6CB6E8", floor: 40, digits: 0 },
+  waves: { name: "Altura das ondas", unit: "m", color: "#6CB6E8", floor: 2, digits: 1 },
 };
 const niceTop = (v) => [2, 4, 6, 8, 10, 20, 30, 40, 60, 80, 100, 120, 160, 200, 300].find((s) => s >= v) ?? Math.ceil(v / 100) * 100;
 
@@ -113,7 +113,7 @@ export function townChart(data, warnings, areaLabel, now, part) {
       for (const i of w.hours) { if (values[i] === null) pen = false; else { path += `${pen ? "L" : "M"}${x(data.times[i]).toFixed(1)} ${yy(values[i]).toFixed(1)}`; pen = true; } }
       out += `<path d="${path}" fill="none" stroke="${p.color}" stroke-width="2" stroke-linejoin="round"/>`;
     }
-    if (best && !none) out += `<circle cx="${(x(best.t) - (key === "rain" ? 2.5 : 0)).toFixed(1)}" cy="${yy(best.v).toFixed(1)}" r="4" fill="#fff" stroke="#0B1216" stroke-width="2"/>`;
+    if (best && !none && !(key === "rain" && best.v < 0.5)) out += `<circle cx="${(x(best.t) - (key === "rain" ? 2.5 : 0)).toFixed(1)}" cy="${yy(best.v).toFixed(1)}" r="4" fill="#fff" stroke="#0B1216" stroke-width="2"/>`;
     y += GAP + PLOT;
     if (key === "waves" && data.level) { // high tides, under the waves
       for (const k of tides(data.times, data.level)) if (k.high && k.t > w.from && k.t < w.to) out += `<path class="tide" d="M${x(k.t).toFixed(1)} ${y - 2}l4 7h-8z"/>`;
@@ -121,7 +121,7 @@ export function townChart(data, warnings, areaLabel, now, part) {
     }
   }
   const guides = nights.map((n) => `<line class="grid" x1="${x(n)}" x2="${x(n)}" y1="${top + 24}" y2="${y}"/>${x(n) < W - 40 ? `<text x="${x(n) + 3}" y="${y + 14}">${local(n).week} ${local(n).day}</text>` : ""}`).join("");
-  return { text: said.join(". "), svg: `<svg viewBox="0 0 ${W} ${y + 20}" role="img" aria-label="Previsão para 72 h. ${esc(said.join(". "))}">${guides}${out}<line class="hair" x1="0" x2="0" y1="0" y2="${y}" visibility="hidden"/></svg>` };
+  return { text: said.join(". "), svg: `<svg viewBox="0 0 ${W} ${y + 20}" role="img" aria-label="Previsão para 72 h. ${esc(said.join(". "))}">${guides}<line class="hair" x1="0" x2="0" y1="0" y2="${y}" visibility="hidden"/>${out}</svg>` };
 }
 
 /** The forecast of the weather or of the sea for a municipality, without the values of the

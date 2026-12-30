@@ -32,23 +32,24 @@ export function sparks(list, top, now) {
     if (list.length > 1) out.temp = svg(`<path class="band" d="M${band.map((b) => `${x(b[0])} ${y(b[2])}`).join("L")}L${band.toReversed().map((b) => `${x(b[0])} ${y(b[1])}`).join("L")}Z"/>`);
     else out.temp = svg(`<path class="line" d="M${band.map((b) => `${x(b[0])} ${y(b[2])}`).join("L")}"/>`);
   }
-  const rain = per(of("rain"), "rain"), most = Math.max(0, ...rain);
-  if (most > 0) out.rain = svg(rain.map((v, i) => (v ? `<rect x="${(i * W) / 25}" y="${(H - (v / most) * (H - 2)).toFixed(1)}" width="3.6" height="${((v / most) * (H - 2)).toFixed(1)}"/>` : "")).join(""));
-  const wind = per(of("wind"), "wind"), peak = Math.max(1, ...wind);
-  // A missing hour breaks the line
-  if (wind.filter((v) => v !== null).length > 2) out.wind = svg(`<path class="line" d="${wind.map((v, i) => (v === null ? "" : `${i && wind[i - 1] !== null ? "L" : "M"}${x(i)} ${(H - 2 - (v / peak) * (H - 4)).toFixed(1)}`)).join("")}"/>`);
+  const rain = per(of("rain"), "rain"), most = Math.max(0, ...rain), top5 = Math.max(5, most); // light rain stays low
+ 
+  if (most > 0) out.rain = svg(rain.map((v, i) => (v ? `<rect x="${(i * W) / 25}" y="${(H - Math.max(1.5, (v / top5) * (H - 2))).toFixed(1)}" width="3.6" height="${Math.max(1.5, (v / top5) * (H - 2)).toFixed(1)}"/>` : "")).join(""));
+  const wind = per(of("wind"), "wind"), peak = Math.max(40, ...wind);
+  // A missing hour breaks the line, and an hour alone is a dot
+  if (wind.filter((v) => v !== null).length > 2) out.wind = svg(`<path class="line" d="${wind.map((v, i) => (v === null ? "" : `${i && wind[i - 1] !== null ? "L" : "M"}${x(i)} ${(H - 2 - (v / peak) * (H - 4)).toFixed(1)}${v !== null && (wind[i - 1] ?? null) === null && (wind[i + 1] ?? null) === null ? "h.01" : ""}`)).join("")}"/>`);
   return out;
 }
 /** A measured value in large type, with its small chart. */
 const big = (title, value, note, dots, chart = "") => `<button type="button" class="big" data-tab="tempo" data-dots="${dots}"><span>${title}</span><strong>${value}</strong>${note ? `<small>${note}</small>` : ""}${chart}</button>`;
 /** One line for each subject, with the way to its tab. Lines without data are left out,
  *  except the warnings: not being able to read them has to be said. */
-export function summaryHtml({ warnings, now, top, forecast, open, fire, failed, inland, doubt, silent, openAt, charts = {} }) {
+export function summaryHtml({ warnings, now, top, forecast, open, fire, failed, inland, doubt, silent, openAt, charts = {}, where = "", at = now }) {
   const [cold, hot, rain, wind] = ["cold", "hot", "rain", "wind"].map((k) => top?.[k][0]), unit = (n, u) => `${n}<i> ${u}</i>`, main = [];
   if (hot && cold) main.push(big("Temperatura", unit(cold.value === hot.value ? fmt(hot.value) : `${fmt(cold.value)} a ${fmt(hot.value)}`, "°C"), `${esc(cold.name)}${cold.name === hot.name ? "" : ` e ${esc(hot.name)}`}`, "temp", charts.temp));
   if (top) main.push(rain ? big("Mais chuva", `${rain.least ? "≥ " : ""}${unit(fmt(rain.value), "mm")}`, `${esc(rain.name)}${rain.least ? `, em ${rain.hours} h com dados` : ""}`, "rain24", charts.rain) : (top.whole ? big("Chuva", unit("0", "mm"), dryText(top), "rain24") : big("Chuva", "–", dryText(top), "rain24")));
   if (wind) main.push(big("Vento médio mais forte", unit(fmt(wind.value, 0), "km/h"), esc(wind.name), "wind", charts.wind));
-  const rows = [go("avisos", "Avisos IPMA", !warnings ? (failed ? "Indisponíveis" : "A ler…") : `${warningText(warnings, now, doubt ? "Por confirmar" : "Nenhum")}${inland && warnings.some((w) => w.end > now && typeShort(w.type) === "Mar") ? `<small>O aviso do mar é para a costa do distrito. ${esc(inland)} não tem costa.</small>` : ""}`)];
+  const rows = [go("avisos", "Avisos IPMA", !warnings ? (failed ? "Indisponíveis" : "A ler…") : `${warningText(warnings, at, doubt ? "Por confirmar" : "Nenhum")}${inland && warnings.some((w) => w.end > now && typeShort(w.type) === "Mar") ? `<small>O aviso do mar é para a costa do distrito. ${esc(inland)} não tem costa.</small>` : ""}`)];
   if (!top && silent) rows.push(go("tempo", "Medido, 24 h", "Indisponível"));
   if (forecast) {
     rows.push(go("tempo", "Previsão, 72 h", `${fmt(forecast.rain, 0)} mm${forecast.gust ? `, rajadas de ${fmt(forecast.gust.v, 0)} km/h` : ""}`));
@@ -56,7 +57,7 @@ export function summaryHtml({ warnings, now, top, forecast, open, fire, failed, 
   }
   if (open) rows.push(go("protecao", "Ocorrências", `${open.length ? `${open.length} em aberto` : "Nenhuma em aberto"}${openAt && now - openAt > OLD ? `<small>Dados de ${dayClock(openAt)}, podem estar desatualizados</small>` : ""}`));
   if (fire) rows.push(go("protecao", "Perigo de incêndio", fire));
-  return `${main.length ? `<div class="bigs">${main.join("")}${Object.keys(charts).length ? `<p class="muted">Gráficos hora a hora: temperatura ${charts.one ? "" : "mais baixa e mais alta "}do local, chuva e vento da estação indicada.</p>` : ""}</div>` : ""}${rows.join("")}`;
+  return `${rows.shift()}${main.length ? `<div class="bigs"><h3>Medido nas últimas 24 h${where}</h3>${main.join("")}${Object.keys(charts).length ? `<p class="muted">Cada gráfico acaba agora. Temperatura ${charts.one ? "" : "mais baixa e mais alta "}do local, chuva e vento da estação indicada.</p>` : ""}</div>` : ""}${rows.join("")}`;
 }
 /** Phenomena with their highest level: those in force, or the next ones. */
 export function warningText(warnings, now, none = "Nenhum") {

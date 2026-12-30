@@ -326,9 +326,9 @@ function drawMapNow(warnings) {
   const active = on.length, count = (level) => on.filter((s) => s.level === level).length;
   const key = ["red", "orange", "yellow"].filter(count).map((l) => `<span class="key"><i class="dot ${l}"></i>Aviso ${m.LEVEL_NAME[l]}: ${count(l)} ${count(l) === 1 ? "área" : "áreas"}</span>`).join("");
   const next = warnings && m.nextStart(inPlace(warnings), t), where = myAreas() ? "aqui" : "no país";
-  const html = `<strong>${live ? "Agora" : m.fullClock(t)}</strong>${live ? "" : '<button type="button" data-goto="now">Voltar a agora</button>'}${key || `<span>${warnings ? (doubt() ? "avisos por confirmar" : "sem avisos") : state.warningsError ? "avisos indisponíveis" : "a ler os avisos…"}</span>`}`
+  const html = `${live ? "" : '<button type="button" data-goto="now">Voltar a agora</button>'}${key}`
     + (next ? `<button type="button" data-goto="${next}">${active || !live ? "Aviso seguinte" : "Próximo aviso"} ${where}: ${m.dayClock(next)}</button>` : "");
-  el.hidden = !key && !(small() && !live); // the headline already says that there is none
+  el.hidden = !key && !next && !(small() && !live); // the headline already says that there is none
   if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }
 }
 
@@ -384,9 +384,9 @@ function drawHeadline() {
     const mine = myAreas(), h = m.headline(inPlace(warnings), t, state.t === null, now()), later = [...m.byArea(inPlace(warnings)).values()].filter((list) => m.summary(list, t).state === "future").flat().filter((w) => w.start > t);
     const kinds = [...new Set(later.sort((a, b) => a.start - b.start).map((w) => m.typeName(w.type)))], what = kinds.length > 2 ? "Avisos" : kinds.join(" e ");
     const rows = mine ? pn.phenomena(inPlace(warnings), t).flatMap((p) => p.rows.filter((r) => r.state !== "past")) : [], local = state.place.group && rows.length <= 2;
-    const answer = mine && m.areaAnswer(warnings, mine, t, now(), state.t === null), time = `${state.t === null ? "Agora, " : ""}${m.fullClock(t)}`;
+    const answer = mine && m.areaAnswer(warnings, mine, t, now(), state.t === null), time = state.t === null && `Agora, ${m.fullClock(t)}`;
     const say = (title) => (doubt() ? title.replace(/^Sem avisos( agora| nessa hora)?( nem previstos| nos próximos 3 dias| nem depois)?/, "Avisos por confirmar") : title);
-    $("title").textContent = mine ? `${pl.nameOf(state.place, state.towns)}. ${say(answer.title)}` : say(h.title);
+    $("title").textContent = [mine && pl.nameOf(state.place, state.towns), state.t !== null && m.typeName(m.dayClock(t))].filter(Boolean).join(", ") + (mine || state.t !== null ? ". " : "") + say(mine ? answer.title : h.title);
     // For a district or island the warnings themselves; for more, a sentence.
     $("when").textContent = [time, ...(local ? rows.map((r) => `${m.typeShort(r.type)}: ${pn.stepsText(r.steps).toLowerCase()}`) : [h.later && `${what} em ${h.later}, a partir de ${m.plainClock(m.nextStart(later, t), now())}`]),
       mine?.some((a) => m.regionOf(a) === "a") && "Horas do continente, nos Açores é 1 h mais cedo", note].filter(Boolean).join(". ");
@@ -488,7 +488,7 @@ function drawWarnings() {
   $("b-avisos").innerHTML = count ? `${count}<span class="vh"> ${count === 1 ? "área com aviso" : "áreas com aviso"}</span>` : "";
   if (!warnings) { $("warnings").innerHTML = `<p>${state.warningsError ? "Não foi possível ler os avisos." : "A ler os avisos…"}</p>`; return; }
   const others = warnings.filter((w) => !mine.includes(w)), span = pn.spanOf(warnings, t);
-  const parts = { span, isOpen: (r) => chosen?.group === r.id, isChosen: (r) => r.areas.includes(area), glyph: (type) => ICON[type.toLowerCase()] ?? "other", short: rowMeasured, detail: rowDetail };
+  const parts = { span, isOpen: (r) => chosen?.group === r.id || (area && r.areas.includes(area)), isChosen: (r) => r.areas.includes(area), glyph: (type) => ICON[type.toLowerCase()] ?? "other", short: rowMeasured, detail: rowDetail };
   const html = (list) => pn.phenomenaHtml(pn.phenomena(list, t), t, parts), place = myAreas() && esc(pl.nameOf(state.place, state.towns));
   const open = state.others || others.some((w) => w.area === area) || pn.phenomena(others, t).some((p) => p.rows.some(parts.isOpen));
   $("warnings").innerHTML = (mine.length ? html(mine) : doubt() ? `<p><strong>Avisos por confirmar.</strong><br>${esc(doubt())}</p>` : `<p class="calm"><strong>${place ? `${place}: sem` : "Sem"} avisos ${archived() ? "nessa hora, em vigor ou previstos" : "nos próximos 3 dias"}.</strong><br>${archived() ? "Segundo o arquivo." : place ? "O IPMA não tem avisos para este local." : "O IPMA não tem avisos amarelos, laranja ou vermelhos em nenhuma das 25 áreas."}</p>`)
@@ -524,25 +524,31 @@ function drawTimeline() {
       return `<i class="${w.level} ${m.stateAt(w, t)}" style="left:${a}%;width:${Math.max(b - a, 0.5)}%;top:${at[i] * lane + 0.1875}rem">${esc(((b - a) / 100) * width < 80 * unit() ? m.typeShort(w.type) : `${m.typeShort(w.type)}, ${m.LEVEL_NAME[w.level]}`)}</i>`;
     }).join("") + Array.from({ length: count }, (_, i) => {
       // On a phone the bars are too short for text: one name for each lane, beside its bars.
-      const own = r.warnings.filter((w, j) => at[j] === i), a = m.toPos(own[0].start, t0), b = m.toPos(own.at(-1).end, t0);
+      const every = r.warnings.filter((w, j) => at[j] === i), left = every.filter((w) => m.stateAt(w, t) !== "past"), own = left.length ? left : every, a = m.toPos(own[0].start, t0), b = m.toPos(own.at(-1).end, t0);
       const side = b <= 64 ? `left:${b}%;padding-left:5px` : a >= 36 ? `right:${100 - a}%;padding-right:5px` : `left:${a}%;padding-left:5px`;
       return `<b class="${b > 64 && a < 36 ? `inside ${own[0].level} ${m.stateAt(own[0], t)}` : ""}" style="${side};top:${i * lane}rem">${esc(`${m.typeShort(own[0].type)}, ${m.LEVEL_NAME[own.reduce((x, w) => (m.LEVELS[w.level] > m.LEVELS[x] ? w.level : x), "yellow")]}`)}</b>`;
     }).join("");
     const spoken = r.warnings.map((w) => `${m.typeName(w.type)} ${m.LEVEL_NAME[w.level]}, de ${m.dayClock(w.start)} a ${m.dayClock(w.end)}`).join("; ");
     // One row is at least the size of a finger on a phone, with its bars in the middle
     const height = small() ? Math.max(2.75, count * lane) : count * lane, off = (height - count * lane) / 2;
-    const names = more && more.list.map((x) => m.areaName(x.area)).join(", ");
-    return `<button type="button" class="row${more ? " many" : ""}" ${more ? `data-same="${esc(more.key)}" aria-expanded="${more.open}" title="${esc(names)}"` : `data-area="${esc(r.area)}" aria-pressed="${chosen.includes(r.area)}"`} aria-label="${esc(`${more ? `${more.list.length} áreas, ${names}` : m.areaName(r.area)}: ${spoken}`)}" style="height:${height}rem"><span><span>${mine.includes(r.area) ? "★ " : ""}${esc(m.areaName(r.area))}</span>${more ? `<em>+${more.list.length - 1}</em>` : ""}</span><span class="lanes"${off ? ` style="height:${count * lane}rem"` : ""}>${bars}</span></button>`;
+    const names = more && more.list.map((x) => m.areaName(x.area)).join(", "), name = more?.open ? `${more.list.length} áreas` : names || m.areaName(r.area);
+    return `<button type="button" class="row${more ? " many" : ""}" ${more ? `data-same="${esc(more.key)}" aria-expanded="${more.open}" title="${esc(names)}"` : `data-area="${esc(r.area)}" aria-pressed="${chosen.includes(r.area)}"`} aria-label="${esc(`${more ? `${more.list.length} áreas, ${names}` : m.areaName(r.area)}: ${spoken}`)}" style="height:${height}rem"><span><span>${mine.includes(r.area) ? "★ " : ""}${esc(name)}</span>${more && !more.open ? `<em>+${more.list.length - 1}</em>` : ""}</span><span class="lanes"${off ? ` style="height:${count * lane}rem"` : ""}>${bars}</span></button>`;
   };
   const rows = pn.together(m.areaRows(shown() ?? []).sort((a, b) => mine.includes(b.area) - mine.includes(a.area)), mine).map(({ key, rows: list }) => {
     if (list.length === 1) return rowOf(list[0]);
-    const open = state.openRows.has(key) || list.some((r) => chosen.includes(r.area));
+    // The group of an area opens when the area is chosen, and can be closed after that
+    const area = state.selected?.area;
+    if (area && state.openedFor !== area && list.some((r) => r.area === area)) { state.openRows.add(key); state.openedFor = area; }
+    const open = state.openRows.has(key);
     return rowOf(list[0], { key, list, open }) + (open ? `<div class="same">${list.map((r) => rowOf(r)).join("")}</div>` : "");
   }).join("");
   const guides = nights.map((n) => `<u style="left:${m.toPos(n, t0)}%"></u>`).join("");
   const empty = shown() ? doubt() ? "Avisos por confirmar." : "Nenhuma área com avisos nos próximos 3 dias." : state.warningsError ? "Avisos indisponíveis." : "";
-  $("rows").innerHTML = rows ? `<div class="rowsin"><div class="guides"><s></s>${guides}<u class="cur" style="left:${pos}%"></u></div>${rows}</div><p class="muted legend">Preenchido: em vigor no momento escolhido. Só contorno: por começar. Horas de Portugal continental (nos Açores, menos 1 h).</p>` : `<p class="muted legend">${empty}</p>`;
+  $("rows").innerHTML = rows ? `<div class="rowsin"><div class="guides"><s></s>${guides}<u class="cur" style="left:${pos}%"></u></div>${rows}</div><p class="muted legend"><span class="keyline">Preenchido: em vigor no momento escolhido. Só contorno: por começar. </span>Horas de Portugal continental (nos Açores, menos 1 h).</p>` : `<p class="muted legend">${empty}</p>`;
+  moreRows();
 }
+/** The list fades at the bottom while there is more to scroll to. */
+const moreRows = () => { const el = $("rows"); el.classList.toggle("more", el.scrollHeight - el.clientHeight - el.scrollTop > 6); };
 
 function select(next) {
   const same = JSON.stringify(next) === JSON.stringify(state.selected);
@@ -625,7 +631,7 @@ function hourPoints(field, scale) {
   });
   const hour = commonHour(hours);
   return { points, hour: future ? null : hour, recordOf: (s) => (past ? at(s) : s),
-    legend: `<small>${future ? "Ainda não há medições para esta hora" : hour ? `Medido nas estações do IPMA ${m.at(hour, now())}` : "Sem medições nessa hora"}</small>${!future && points.some((p) => p.look === "none") ? key("I", "none", "Sem valor (não é zero)") : ""}` };
+    legend: `<small class="keep">${future ? "Ainda não há medições para esta hora" : hour ? `Medido nas estações do IPMA ${m.at(hour, now())}` : "Sem medições nessa hora"}</small>${!future && points.some((p) => p.look === "none") ? key("I", "none", "Sem valor (não é zero)") : ""}` };
 }
 const key = (net, look, text, color) => `<small class="key">${nt.icon(net, look, color)}<span>${text}</span></small>`;
 const waitingText = (what, data) => (data ? "" : `<small>${state.failed.has(what) ? "Dados em falta, nova tentativa em breve" : "A carregar…"}</small>`);
@@ -676,7 +682,7 @@ function setVariable() {
 function drawEstimate(field, scale, hour, recordOf) {
   const [main] = slots;
   if (!(field in em.METHOD)) { dropLayer(main, "estimate"); return ""; }
-  const button = `<button type="button" class="link" id="estimate">${state.estimate ? "Ocultar mapa estimado" : "Mostrar mapa estimado"}</button>`;
+  const button = `<button type="button" class="link keep" id="estimate">${state.estimate ? "Ocultar mapa estimado" : "Mostrar mapa estimado"}</button>`;
   if (!state.estimate || !hour || !state.elevation) {
     dropLayer(main, "estimate");
     return (!state.estimate ? "" : state.estimateError ? "<small>Altitudes em falta, sem mapa estimado</small>" : !state.elevation ? "<small>A preparar o mapa estimado…</small>" : "") + button;
@@ -706,7 +712,7 @@ function drawEstimate(field, scale, hour, recordOf) {
     main.layers.estimate = { key, said, overlay: overlay.addTo(main.map) };
   }
   const { said } = main.layers.estimate, names = { c: "continente", a: "Açores", m: "Madeira" };
-  return `<small>${said.length ? `Mapa estimado entre estações${field === "temp" ? ", com a altitude" : ". Tracejado: de 1 em 1 hPa"}. Erro típico nesta hora: ${said.map(([r, x]) => `${fmt(x.error)} ${scale.unit} (${names[r]}, ${x.stations.length} estações)`).join("; ")}`
+  return `${said.length ? '<small class="keep only">A cor do fundo é um mapa estimado</small>' : ""}<small>${said.length ? `Mapa estimado entre estações${field === "temp" ? ", com a altitude" : ". Tracejado: de 1 em 1 hPa"}. Erro típico nesta hora: ${said.map(([r, x]) => `${fmt(x.error)} ${scale.unit} (${names[r]}, ${x.stations.length} estações)`).join("; ")}`
     : "Estações a menos para estimar o mapa desta região"}</small>${button}`;
 }
 const range = (a, b, step) => Array.from({ length: Math.floor((b - a) / step) + 1 }, (_, i) => a + i * step);
@@ -756,7 +762,7 @@ function gustPoints() {
   });
   const hour = commonHour(hours), looks = new Set(points.map((p) => p.look));
   return { points, waiting, legend: waiting || (!state.reports.size ? "<small>O arquivo ainda não tem estes dados</small>" : `${looks.has("open") ? key("A", "open", "Sem rajada comunicada (não é zero)") : ""}${looks.has("none") && !future ? key("A", "none", "Sem comunicado recente") : ""}
-    <small>${future ? "Ainda não há medições para esta hora" : hour ? `Comunicado pelos aeródromos ${m.at(hour, now())}. ${given ? `${given} de ${hours.length} com rajada comunicada, a mais alta em ${best.name}: ${fmt(best.v, 0)} km/h` : `Nenhum dos ${hours.length} comunicou rajadas`}` : "Sem comunicados nessa hora"}</small>
+    <small class="keep">${future ? "Ainda não há medições para esta hora" : hour ? `Comunicado pelos aeródromos ${m.at(hour, now())}. ${given ? `${given} de ${hours.length} com rajada comunicada, a mais alta em ${best.name}: ${fmt(best.v, 0)} km/h` : `Nenhum dos ${hours.length} comunicou rajadas`}` : "Sem comunicados nessa hora"}</small>
     <small>Toque num aeródromo para ver as últimas 24 h. <a href="https://aviationweather.gov/">Fonte: NOAA, Aviation Weather Center</a></small>`) };
 }
 function sumPoints(field, scale) {
@@ -778,8 +784,8 @@ function snirhPoints(field) {
   const count = (look) => all.filter((s) => looks.get(s.id) === look).length, old = count("none");
   const points = all.filter((s) => looks.get(s.id) !== "none" || (state.oldStations && !future)).map((s) => ({ id: s.id, lat: s.lat, lon: s.lon, value: future ? null : s[sn.FIELDS[field]], look: future ? "none" : looks.get(s.id), faded: future, text: sn.tip(s, field) }));
   const fresh = all.filter((s) => looks.get(s.id) === "full"), [top] = sn.datesOf(fresh, field).sort((a, b) => b[1] - a[1]);
-  return { points, waiting, legend: waiting || (future ? "<small>Ainda não há medições para esta hora. Os quadrados são as estações com valores recentes: toque para ver o último valor recebido.</small>"
-    : `${key("S", "full", `${fresh.length} estações com valor dos últimos 3 dias${top ? `, a maioria de ${sn.dayName(top[0])}` : ""}`, "#5FA3FA")}${key("S", "ring", `${count("ring")} com valor mais antigo, até 30 dias`, "#5FA3FA")}${state.oldStations ? key("S", "none", `${old} só com histórico`) : ""}
+  return { points, waiting, legend: waiting || (future ? '<small class="keep">Ainda não há medições para esta hora.</small><small>Os quadrados são as estações com valores recentes: toque para ver o último valor recebido.</small>'
+    : `${key("S", "full", `${fresh.length} estações com valor dos últimos 3 dias${top ? `, a maioria de ${sn.dayName(top[0])}` : ""}`, "#5FA3FA").replace("key", "key keep")}${key("S", "ring", `${count("ring")} com valor mais antigo, até 30 dias`, "#5FA3FA")}${state.oldStations ? key("S", "none", `${old} só com histórico`) : ""}
       <small>Só continente. Não muda com a linha do tempo. <a href="https://snirh.apambiente.pt/">Fonte: SNIRH, APA</a></small><button type="button" class="link" id="oldstations">${state.oldStations ? "Esconder" : "Mostrar"} ${old} estações só com histórico</button>`) };
 }
 
@@ -1398,7 +1404,7 @@ function saveLegends() {
 function foldLegends(closed) {
   $("legends").classList.toggle("closed", closed);
   $("legendtoggle").setAttribute("aria-expanded", String(!closed));
-  $("legendtoggle").textContent = closed ? "Legenda e opções" : "Reduzir";
+  $("legendtoggle").textContent = closed ? "Legenda e opções" : "Reduzir legenda";
 }
 
 /** Circles of the map, at their real size, for the magnitudes of the scale. */
@@ -1529,9 +1535,9 @@ async function showReady() {
 
 function drawSummary() {
   const el = $("summary"), towns = pl.townsOf(state.place, state.towns), mainland = towns.filter((x) => x.code < "31"), day = state.town && pn.fireText(state.fire, now(), towns);
-  $("h-summary").textContent = `${myAreas() || wide(state.main) ? pl.nameOf(state.place, state.towns) : REGION[state.main]}, últimas 24 h`;
+  $("h-summary").textContent = pl.nameOf(state.place, state.towns);
   const top = state.observations && state.stations.size ? extremes(stationsHere(), now()) : null;
-  el.innerHTML = pn.summaryHtml({ warnings: state.warnings && inPlace(state.warnings), now: now(), top, failed: state.warningsError, doubt: doubt(), silent: state.observationsError || state.stationsError, charts: top ? pn.sparks(stationsHere(), top, now()) : {}, openAt: hm.read("ocorrencias")?.dataAt, inland: state.town && !towns[0]?.sea ? towns[0]?.name : "", forecast: state.townData && tw.highlights(state.townData, now()),
+  el.innerHTML = pn.summaryHtml({ warnings: shown() && inPlace(shown()), at: cursor(), where: myAreas() || wide(state.main) ? "" : `, ${REGION[state.main]}`, now: now(), top, failed: state.warningsError, doubt: doubt(), silent: state.observationsError || state.stationsError, charts: top ? pn.sparks(stationsHere(), top, now()) : {}, openAt: hm.read("ocorrencias")?.dataAt, inland: state.town && !towns[0]?.sea ? towns[0]?.name : "", forecast: state.townData && tw.highlights(state.townData, now()),
     open: hm.read("ocorrencias") && !state.civilError && mainland.length ? hm.occurrencesIn(mainland) : null, fire: day });
 }
 
@@ -1668,8 +1674,8 @@ function drawStation() {
   const rows = o ? m.series(o, s.id) : null, rain24 = rows && rainOf(rows, now());
   el.innerHTML = `<header><h2>${esc(s.name)}</h2><button type="button" class="link" data-close>Voltar às estações</button></header>
     <p class="muted">Observação: ${m.fullClock(s.t)}</p>
-    <dl><div><dt>Temperatura</dt><dd>${fmt(s.temp)} °C</dd></div><div><dt>Humidade</dt><dd>${fmt(s.hum, 0)} %</dd></div>
-    <div><dt>Vento médio</dt><dd>${fmt(s.wind, 0)} km/h ${s.wind === null ? "" : m.windDir(s.dir)}</dd></div><div><dt>Chuva na hora</dt><dd>${fmt(s.rain)} mm</dd></div></dl>
+    <dl><div><dt>Temperatura</dt><dd>${s.temp === null ? "sem dados" : `${fmt(s.temp)} °C`}</dd></div><div><dt>Humidade</dt><dd>${s.hum === null ? "sem dados" : `${fmt(s.hum, 0)} %`}</dd></div>
+    <div><dt>Vento médio</dt><dd>${s.wind === null ? "sem dados" : `${fmt(s.wind, 0)} km/h ${m.windDir(s.dir)}`}</dd></div><div><dt>Chuva na hora</dt><dd>${s.rain === null ? "sem dados" : `${fmt(s.rain)} mm`}</dd></div></dl>
     ${s.press === null ? "" : `<p class="muted">Pressão: ${fmt(s.press)} hPa</p>`}
     ${state.observations ? `<p>Chuva em 24 h: ${!rain24 ? "sem dados" : rain24.least ? `pelo menos ${fmt(rain24.value)} mm, com dados de ${rain24.hours} h` : `${fmt(rain24.value)} mm`}</p>` : ""}
     ${state.sums?.size ? `<p>${Object.entries(rs.DAYS).map(([k, n]) => `Chuva em ${n} dias: ${rs.sumText(state.sums.get(s.id)?.[k])}`).join("<br>")}</p>` : ""}
@@ -1726,11 +1732,10 @@ function playLabel() {
   }
   $("playpast").disabled = Boolean(sat.PRODUCTS[state.product].daily);
 }
-/** On a phone the buttons, the time and the legends are right below the map, to be seen with it. */
+/** On a phone the buttons, and the time are right below the map, to be seen with it. */
 function placePlay() {
   if (small()) {
     if ($("slider").parentElement !== $("quick")) $("quick").append($("cursor"), $("slider"));
-    if ($("quick").nextElementSibling !== $("legends")) $("quick").after($("legends"));
     if ($("plays").nextElementSibling !== $("quick")) $("quick").before($("plays"));
     return;
   }
@@ -1916,11 +1921,14 @@ function listen() {
   };
   document.addEventListener("toggle", (e) => { if (e.target.id === "others") state.others = e.target.open; }, true);
   document.addEventListener("change", drawFields);
+  $("rows").addEventListener("scroll", moreRows, { passive: true });
   let saved = "";
   try { saved = localStorage.getItem("legends") ?? ""; } catch { /* storage blocked */ }
   for (const id of LEGENDS) { $(id).open = !saved.split(",").includes(id); $(id).addEventListener("toggle", () => { if ($(id).open) delete $(id).dataset.auto; saveLegends(); }); }
   foldLegends(saved ? saved.split(",").includes("all") : true); // title and colours only
   $("layersbtn").onclick = () => $("layersbtn").setAttribute("aria-expanded", String($("layersbtn").getAttribute("aria-expanded") !== "true"));
+  // Folded, the title of a legend opens them all: closing its colours is not what is asked
+  $("scales").addEventListener("click", (e) => { if (e.target.closest("summary") && $("legends").classList.contains("closed")) { e.preventDefault(); foldLegends(false); saveLegends(); } });
   $("legendtoggle").onclick = () => { foldLegends(!$("legends").classList.contains("closed")); saveLegends(); };
   $("isobars").onclick = () => { stop(); state.isobars = !state.isobars; state.autoIsobars = false; loadForecast(); };
   $("fronts").onclick = () => { state.fronts = !state.fronts; state.autoFronts = false; stop(); loadFronts(); drawInfo(); };
@@ -1959,7 +1967,10 @@ function listen() {
     if (b.dataset.dust) { hm.setField(b.dataset.dust); hm.draw(); drawExtraScale(); document.querySelector(`[data-dust="${b.dataset.dust}"]`)?.focus(); }
     if (b.dataset.view) { showRegion(b.dataset.view); document.querySelector("[data-view]").focus({ preventScroll: true }); }
     if (b.dataset.same) { if (!state.openRows.delete(b.dataset.same)) state.openRows.add(b.dataset.same); drawTimeline(); $("rows").querySelector(`[data-same="${CSS.escape(b.dataset.same)}"]`)?.focus({ preventScroll: true }); }
-    if (b.dataset.area) select({ area: b.dataset.area });
+    if (b.dataset.area) {
+      select({ area: b.dataset.area });
+      if (state.selected) { openTab("avisos"); if (small()) $("h-warnings").scrollIntoView({ block: "start" }); }
+    }
     if (b.dataset.group) select({ group: b.dataset.group });
     if (b.dataset.tab) openTab(b.dataset.tab, { map: true, show: b.dataset.dots });
     if (b.dataset.layer) {
@@ -1967,7 +1978,7 @@ function listen() {
       loadExtra(); drawCivil(); drawRivers();
       document.querySelector(`#panes [data-layer="${b.dataset.layer}"]`)?.focus({ preventScroll: true });
     }
-    if (b.dataset.station) openStation(b.dataset.station);
+    if (b.dataset.station) { openStation(b.dataset.station); $("station").focus({ preventScroll: true }); }
     if (b.id === "particles") { state.particles = !state.particles; particles.move(state.particles); drawForecastScale(); }
     if (b.id === "estimate") { state.estimate = !state.estimate; if (state.estimate && state.forecast) { state.forecast = $("forecast").value = ""; loadForecast(); drawFields(); } loadEstimate(); drawInfo(); }
     if (b.dataset.net) { state.auto.dots = false; setNet(b.dataset.net); }
@@ -1978,7 +1989,7 @@ function listen() {
     if (b.id === "nearall") { state.nearAll = !state.nearAll; drawNear(); $("nearall").focus(); }
     if (b.id === "top3") { state.top3 = !state.top3; drawExtremes(); $("top3").focus(); }
     if ("clear" in b.dataset) { state.selected = null; render(); }
-    if ("close" in b.dataset) { state.station = null; drawStation(); drawDots(); }
+    if ("close" in b.dataset) { state.station = null; drawStation(); drawDots(); $("h-stations").focus({ preventScroll: true }); }
     if (b.dataset.chart) { state.chart = b.dataset.chart; drawStation(); document.querySelector(`[data-chart=${state.chart}]`)?.focus(); }
   });
   let resized = 0; // the maps follow their own size; marks and lists follow the window
@@ -2005,6 +2016,7 @@ tg.setup({ redraw: drawTown });
 hm.setup({ archive: ARCHIVE, slots, state, cursor, now, isWide: wide, small, reload: loadExtra });
 [state.areas, state.towns] = await Promise.all([sat.get("data/areas.json").then((r) => r.json()), tw.loadTowns().catch((e) => { console.error(e); state.townsError = true; return []; })]);
 state.place = savedPlace();
+if (small()) state.main = "c"; // the whole country would be a strip beside the ocean
 openLink();
 placePlay();
 playLabel();

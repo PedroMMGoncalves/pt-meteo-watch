@@ -145,13 +145,13 @@
         <p class="muted">Em emergência, ligue 112.</p>
       </div>
       <div class="pane" role="tabpanel" id="p-tempo" aria-labelledby="t-tempo" hidden>
-        <section id="station" aria-label="Estação" hidden></section>
+        <section id="station" aria-label="Estação" tabindex="-1" hidden></section>
         <section aria-labelledby="h-extremes">
           <h2 id="h-extremes">Medido nas últimas 24 h</h2>
           <div id="extremes"><p class="muted">A ler as observações…</p></div>
         </section>
         <section aria-labelledby="h-stations">
-          <h2 id="h-stations">Estações</h2>
+          <h2 id="h-stations" tabindex="-1">Estações</h2>
           <input id="find" type="search" placeholder="Procurar estação" aria-label="Procurar estação" autocomplete="off">
           <div class="chips" id="listnets" role="group" aria-label="Rede de estações"></div>
           <div id="stationlist"></div>
@@ -210,6 +210,7 @@
       <strong id="cursor"></strong>
       <span class="muted hint">Arraste para ver outro momento: 3 h de satélite, 3 dias de avisos e previsão</span>
       <button type="button" id="now" hidden>Voltar a agora</button>
+      <span class="muted filled">Cheio: em vigor. Contorno: por começar.</span>
     </div>
     <div class="axis">
       <span class="muted">Áreas afetadas</span>
