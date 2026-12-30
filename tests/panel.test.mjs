@@ -51,7 +51,7 @@ test("the summary never takes unknown warnings for none", () => {
   assert.match(pn.summaryHtml({ warnings: null, now: T, failed: true }), /Indisponíveis/);
   assert.match(pn.summaryHtml({ warnings: null, now: T }), /A ler…/);
   assert.match(pn.summaryHtml({ warnings: [], now: T }), /Nenhum/);
-  assert.equal(pn.warningText([w("LRA", "yellow", 34, 37), w("LRA", "orange", 37, 58)], T), "Mar, laranja mais tarde");
+  assert.equal(pn.warningText([w("LRA", "yellow", 34, 37), w("LRA", "orange", 37, 58)], T), "Mar, amarelo e laranja mais tarde");
 });
 
 test("fire risk of several municipalities is the highest class", () => {

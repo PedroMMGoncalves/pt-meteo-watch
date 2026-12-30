@@ -144,10 +144,17 @@ export function period(a, b) {
 const plural = (n) => `${n} ${n === 1 ? "área" : "áreas"}`;
 /** Time in a sentence: the day only when it is not today. */
 export const at = (t, now) => `${local(t).date === local(now).date ? "" : `${local(t).week} `}às ${local(t).time}`;
-/** Highest level that has not started and is above those in force, with its first start. */
-function rising(warnings, t, from = 0) {
-  const next = warnings.filter((w) => w.start > t && LEVELS[w.level] > from).sort((a, b) => LEVELS[b.level] - LEVELS[a.level] || a.start - b.start)[0];
-  return next ?? null;
+/** Every rise in level still to come, in order: a yellow warning before an orange one counts, as it comes first.
+ *  @returns "amarelo a partir de amanhã às 03:00, laranja às 09:00", or "" */
+export function climb(warnings, t, now, from = 0) {
+  const steps = [];
+  let top = from, date = "";
+  for (const w of warnings.filter((w) => w.start > t).sort((a, b) => a.start - b.start || LEVELS[b.level] - LEVELS[a.level])) if (LEVELS[w.level] > top) { top = LEVELS[w.level]; steps.push(w); }
+  return steps.map((w, i) => {
+    const same = local(w.start).date === date;
+    date = local(w.start).date;
+    return `${LEVEL_NAME[w.level]} ${i ? "" : "a partir de "}${same ? `às ${clock(w.start)}` : plainClock(w.start, now)}`;
+  }).join(", ");
 }
 /** `live` is false when the map shows another time. The days are said from `now`. */
 export function headline(warnings, t, live = true, now = t) {
@@ -161,9 +168,9 @@ export function headline(warnings, t, live = true, now = t) {
   const parts = Object.entries(count).filter(([, n]) => n)
     .map(([l, n], i) => `${LEVEL_NAME[l]} em ${i ? n : plural(n)}`);
   const title = parts.length ? parts.join(", ") : `Sem avisos ${live ? "agora" : "nessa hora"}${later ? "" : " nem previstos"}`;
-  const next = rising(warnings, t, Math.max(0, ...Object.keys(count).filter((l) => count[l]).map((l) => LEVELS[l])));
+  const next = climb(warnings, t, now, Math.max(0, ...Object.keys(count).filter((l) => count[l]).map((l) => LEVELS[l])));
   return {
-    title: title.charAt(0).toUpperCase() + title.slice(1) + (next ? `, ${LEVEL_NAME[next.level]} a partir de ${plainClock(next.start, now)}` : ""),
+    title: title.charAt(0).toUpperCase() + title.slice(1) + (next ? `, ${next}` : ""),
     later: later ? plural(later) : "",
     calm: !parts.length && !later,
   };
@@ -214,8 +221,8 @@ export function areaAnswer(warnings, areas, t, now = t, live = true) {
   const list = warnings.filter((w) => areas.includes(w.area) && w.end > t)
     .sort((a, b) => a.start - b.start || LEVELS[b.level] - LEVELS[a.level]);
   const s = summary(list, t), none = live ? "Sem avisos agora" : "Sem avisos nessa hora";
-  const title = s.state === "on" ? `Aviso ${LEVEL_NAME[s.level]} em vigor`
-    : s.state === "future" ? `${none}, ${LEVEL_NAME[s.level]} a partir de ${plainClock(list.find((w) => w.level === s.level).start, now)}` : live ? "Sem avisos nos próximos 3 dias" : `${none} nem depois`;
+  const title = s.state === "on" ? [`Aviso ${LEVEL_NAME[s.level]} em vigor`, climb(list, t, now, LEVELS[s.level])].filter(Boolean).join(", ")
+    : s.state === "future" ? `${none}, ${climb(list, t, now)}` : live ? "Sem avisos nos próximos 3 dias" : `${none} nem depois`;
   const lines = list.map((w) => `${typeName(w.type)}, ${LEVEL_NAME[w.level]}: ${
     w.start > t ? `de ${plainClock(w.start, now)} a` : "até"} ${plainClock(w.end, now)}`);
   return { ...s, title, lines: [...new Set(lines)] };

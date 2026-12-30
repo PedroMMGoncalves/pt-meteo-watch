@@ -77,9 +77,14 @@ export function summaryHtml({ warnings, now, top, forecast, open, fire, failed, 
 /** Phenomena with their highest level: those in force, or the next ones. */
 export function warningText(warnings, now, none = "Nenhum") {
   for (const [state, note] of [["on", ""], ["future", " mais tarde"]]) {
-    const top = new Map();
-    for (const w of warnings) if (stateAt(w, now) === state && !(LEVELS[top.get(w.type)] >= LEVELS[w.level])) top.set(w.type, w.level);
-    if (top.size) return `${[...top].sort((a, b) => LEVELS[b[1]] - LEVELS[a[1]]).map(([t, l]) => `${esc(typeShort(t))}, ${LEVEL_NAME[l]}`).join("; ")}${note}`;
+    const top = new Map(), start = new Map();
+    for (const w of warnings) if (stateAt(w, now) === state) {
+      if (!(LEVELS[top.get(w.type)] >= LEVELS[w.level])) top.set(w.type, w.level);
+      const key = w.type + w.level; start.set(key, Math.min(start.get(key) ?? Infinity, w.start));
+    }
+    // Later warnings: the lower levels that come before the highest are also named
+    const names = (t, l) => Object.keys(LEVELS).filter((x) => x === l || (state === "future" && start.get(t + x) < start.get(t + l) && LEVELS[x] < LEVELS[l])).sort((a, b) => LEVELS[a] - LEVELS[b]).map((x) => LEVEL_NAME[x]).join(" e ");
+    if (top.size) return `${[...top].sort((a, b) => LEVELS[b[1]] - LEVELS[a[1]]).map(([t, l]) => `${esc(typeShort(t))}, ${names(t, l)}`).join("; ")}${note}`;
   }
   return none;
 }

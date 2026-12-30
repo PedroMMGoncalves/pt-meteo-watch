@@ -383,12 +383,13 @@ function drawHeadline() {
       : "Sem registo do arquivo para esta hora: os avisos são os atuais";
     const mine = myAreas(), h = m.headline(inPlace(warnings), t, state.t === null, now()), later = [...m.byArea(inPlace(warnings)).values()].filter((list) => m.summary(list, t).state === "future").flat().filter((w) => w.start > t);
     const kinds = [...new Set(later.sort((a, b) => a.start - b.start).map((w) => m.typeName(w.type)))], what = kinds.length > 2 ? "Avisos" : kinds.join(" e ");
+    const first = h.later ? m.plainClock(m.nextStart(later, t), now()) : "";
     const rows = mine ? pn.phenomena(inPlace(warnings), t).flatMap((p) => p.rows.filter((r) => r.state !== "past")) : [], local = state.place.group && rows.length <= 2;
     const answer = mine && m.areaAnswer(warnings, mine, t, now(), state.t === null), time = state.t === null && `Agora, ${m.fullClock(t)}`;
     const say = (title) => (doubt() ? title.replace(/^Sem avisos( agora| nessa hora)?( nem previstos| nos próximos 3 dias| nem depois)?/, "Avisos por confirmar") : title);
     $("title").textContent = [mine && pl.nameOf(state.place, state.towns), state.t !== null && m.typeName(m.dayClock(t))].filter(Boolean).join(", ") + (mine || state.t !== null ? ". " : "") + say(mine ? answer.title : h.title);
     // For a district or island the warnings themselves; for more, a sentence.
-    $("when").textContent = [time, ...(local ? rows.map((r) => `${m.typeShort(r.type)}: ${pn.stepsText(r.steps).toLowerCase()}`) : [h.later && `${what} em ${h.later}, a partir de ${m.plainClock(m.nextStart(later, t), now())}`]),
+    $("when").textContent = [time, ...(local ? rows.map((r) => `${m.typeShort(r.type)}: ${pn.stepsText(r.steps).toLowerCase()}`) : [h.later && `${what} em ${h.later}${h.title.includes(first) ? "" : `, a partir de ${first}`}`]),
       mine?.some((a) => m.regionOf(a) === "a") && "Horas do continente, nos Açores é 1 h mais cedo", note].filter(Boolean).join(". ");
   }
   const worst = warnings && m.summary(inPlace(warnings), t);

@@ -65,10 +65,10 @@ test("a phenomenon keeps one lane until two of its warnings overlap", () => {
 
 test("answer for one area in plain words", () => {
   const w = m.parseWarnings([raw("PTO", "yellow", ...A), raw("PTO", "orange", ...B, "Neve"), raw("AVR", "red", ...A)]);
-  assert.deepEqual(m.areaAnswer(w, ["PTO"], T), { state: "on", level: "yellow", title: "Aviso amarelo em vigor",
+  assert.deepEqual(m.areaAnswer(w, ["PTO"], T), { state: "on", level: "yellow", title: "Aviso amarelo em vigor, laranja a partir de amanhã às 00:00",
     lines: ["Vento, amarelo: até amanhã às 15:00", "Neve, laranja: de amanhã às 00:00 a amanhã às 12:00"] });
   assert.equal(m.areaAnswer(w, ["PTO"], T + 48 * m.HOUR).title, "Sem avisos nos próximos 3 dias");
-  assert.equal(m.areaAnswer(w, ["PTO"], T - 3 * m.HOUR).title, "Sem avisos agora, laranja a partir de amanhã às 00:00");
+  assert.equal(m.areaAnswer(w, ["PTO"], T - 3 * m.HOUR).title, "Sem avisos agora, amarelo a partir de hoje às 12:00, laranja amanhã às 00:00");
   assert.equal(m.plainClock(T + 72 * m.HOUR, T), "quinta às 13:00");
 });
 
@@ -153,4 +153,12 @@ test("area outlines: all 25, and known towns fall in the right one", () => {
 test("minus has the width of plus, zero has no sign and columns keep their decimals", () => {
   assert.deepEqual([m.fmt(-0.5), m.fmt(-0.04), m.fmt(0), m.fmt(13), m.fmt(null)], ["−0,5", "0", "0", "13", "–"]);
   assert.deepEqual([m.fmtColumn(13), m.fmtColumn(-0.04), m.fmtColumn(12.26), m.fmtColumn(7, 0), m.fmtColumn("")], ["13,0", "0,0", "12,3", "7", "–"]);
+});
+
+test("the headline names each rise in level, in order", () => {
+  const w = (level, h, area = "PTO") => ({ area, type: "Agitação Marítima", level, start: T + h * m.HOUR, end: T + (h + 6) * m.HOUR });
+  assert.equal(m.climb([w("orange", 20), w("yellow", 14), w("yellow", 26)], T, T), "amarelo a partir de amanhã às 03:00, laranja às 09:00");
+  assert.equal(m.climb([w("yellow", 14), w("orange", 14), w("red", 40)], T, T), "laranja a partir de amanhã às 03:00, vermelho quarta às 05:00");
+  assert.equal(m.climb([w("yellow", 14), w("orange", 20)], T, T, 1), "laranja a partir de amanhã às 09:00");
+  assert.equal(m.climb([w("yellow", 14)], T, T, 2), "");
 });
