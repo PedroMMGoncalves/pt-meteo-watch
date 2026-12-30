@@ -428,6 +428,14 @@ In the build of 30 December 2026 they were 75 573 days of rain (0.7 %), 460 of t
 A local thunderstorm can be among them, and faults remain where there are few neighbours or many failed together:
 read a drought index of -3 with care.
 
+**Less rain since 2001.** The gauges of SNIRH measure less rain since about 2001 than the same gauges did before.
+Against IPMA's long series up to 40 km away, in whole months without doubtful days, the ratio of the sums changed
+by 0 % in 1970-1994, -12 % in 2001-2005 (291 pairs) and -17 % in 2006-2010 (248 pairs), compared with 1980-2000.
+Later years have few pairs. Pairs of IPMA stations do not show it (+6 % and +4 %), and neither did the rain of ERA5 at 9 IPMA sites.
+Not all gauges are affected and the cause is not known; the change to automatic gauges is a possible one. The tests above cannot
+see it, because the neighbours changed too. The values are not corrected. Records, counts of days, estimated months and
+the drought index after 2001 are affected, so the pages say it and no trends are given.
+
 The workflow `history.yml` makes all of them again, once a day, from the download of 29
 December 2026 (release [`snirh-base`](https://github.com/PedroMMGoncalves/pt-meteo-watch/releases/tag/snirh-base))
 and the newer values in `data/snirh`: tests, means, estimated months and drought index.

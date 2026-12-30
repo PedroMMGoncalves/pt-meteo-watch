@@ -105,20 +105,24 @@ const FORMULA = { ratio: "razão normal", difference: "diferença média", weigh
 export const methodHtml = (method) => `<p><strong>≈ são valores estimados, não medidos.</strong> Vêm de estações próximas, porque a desta faltou nesses meses. No gráfico têm só o contorno.</p>
   <ul>${method.map((r) => `<li>${{ rain: "Chuva", temp: "Temperatura média", tmin: "Mínima", tmax: "Máxima", humidity: "Humidade" }[r.variable]}: ${FORMULA[r.method.replace("vapour ", "")]}${r.method.startsWith("vapour") ? " da pressão de vapor" : ""}, erro típico de ${fmt(r.rmse)}\u00a0${{ rain: "mm", humidity: "pontos percentuais" }[r.variable] ?? "°C"} num mês</li>`).join("")}</ul>`;
 
+/** Year from which most rain gauges of SNIRH measure less than before, against IPMA and ERA5 (see README). */
+export const LESS_RAIN = 2001;
+const lessRain = (s) => s.source !== "IPMA" && +s.to.slice(0, 4) >= LESS_RAIN && s.days_rain > 0;
+
 /** Index of 12 months, one step for each month: above zero wetter than usual, below drier. */
-export function droughtHtml(rows) {
+export function droughtHtml(rows, less = false) {
   const list = rows.filter((r) => r.spi12 !== null);
   if (list.length < 120) return "";
   const W = 760, H = 170, L = 30, mid = 75, at = (p) => +p.slice(0, 4) + (p.slice(5) - 1) / 12, a = at(list[0].period), b = at(list.at(-1).period) + 1 / 12, x = (t) => (L + ((t - a) / (b - a)) * (W - L - 4)).toFixed(1), y = (v) => (mid - v * 22).toFixed(1), w = (W - L - 4) / ((b - a) * 12);
   const bars = (sign) => list.filter((r) => r.spi12 * sign > 0).map((r) => `M${x(at(r.period))} ${mid}V${y(r.spi12)}h${w.toFixed(2)}V${mid}z`).join("");
-  const step = [5, 10, 20, 25].find((n) => (b - a) / n <= 8) ?? 25, years = [];
+  const step = [5, 10, 20, 25].find((n) => (b - a) / n <= 8) ?? 25, years = [], doubt = less && at(list[0].period) < LESS_RAIN && b > LESS_RAIN;
   for (let t = Math.ceil(a / step) * step; t < b; t += step) years.push(t);
   const dry = [...list].sort((p, q) => p.spi12 - q.spi12)[0], last = (p) => periodName(p);
   return `<section><h3>Seca e chuva: índice SPI de 12 meses</h3>
     <div class="scroll" tabindex="0" role="group" aria-label="Gráfico do índice"><svg class="spi" viewBox="0 0 ${W} ${H}" role="img" aria-label="Índice SPI de 12 meses, de ${last(list[0].period)} a ${last(list.at(-1).period)}. Valor mais baixo ${fmt(dry.spi12)}, em ${last(dry.period)}.">
       ${[-3, -2, -1, 0, 1, 2, 3].map((v) => `<line x1="${L}" x2="${W - 4}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${+y(v) + 4}" text-anchor="end">${v}</text>`).join("")}
       <path class="wet" d="${bars(1)}"/><path class="dry" d="${bars(-1)}"/>${years.map((t) => `<text x="${x(t)}" y="${H - 8}" text-anchor="middle">${t}</text>`).join("")}</svg></div>
-    <p class="muted">Compara a chuva de 12 meses com a dos mesmos meses de todos os anos desta estação. Abaixo de -1 é seca moderada, de -1,5 severa e de -2 extrema. O valor mais baixo, ${fmt(dry.spi12)}, foi em ${last(dry.period)}. ${rows.some((r) => r.estimated_12 > 0) ? "Inclui meses de chuva estimados a partir de estações próximas." : "Só com chuva medida."}</p></section>`;
+    <p class="muted">Compara a chuva de 12 meses com a dos mesmos meses de todos os anos desta estação. Abaixo de -1 é seca moderada, de -1,5 severa e de -2 extrema. O valor mais baixo, ${fmt(dry.spi12)}, foi em ${last(dry.period)}${doubt && +dry.period.slice(0, 4) >= LESS_RAIN ? ", já nos anos em que o udómetro pode medir a menos" : ""}. ${rows.some((r) => r.estimated_12 > 0) ? "Inclui meses de chuva estimados a partir de estações próximas." : "Só com chuva medida."}</p>${doubt ? `<p><strong>A partir de ${LESS_RAIN}, o índice pode mostrar mais seca do que houve.</strong> Desde então, muitos udómetros do SNIRH registam menos chuva do que antes.</p>` : ""}</section>`;
 }
 
 /** Days of each year above or below fixed limits. */
@@ -160,9 +164,9 @@ export function stationHtml(s, rows, at, years, { full = false, method = [], dro
   return `<p><a href="#estacoes">Todas as estações</a>${at ? ` › <a href="${link(s.id, "", full)}">${esc(s.name)}</a>` : ""}${month ? ` › <a href="${link(s.id, year)}">${year}</a>` : ""}</p>
     <p class="muted">${s.source === "IPMA" ? "Série longa do IPMA" : `Estação ${esc(s.code)} do SNIRH${s.status ? `, ${status[s.status] ?? esc(s.status)}` : ""}`}${s.area ? `, ${esc(areaName(s.area))}` : ""}${s.altitude !== null ? `, ${fmt(s.altitude, 0)} m de altitude` : ""}. Valores de ${s.from.slice(0, 4)} a ${s.to.slice(0, 4)}.${s.now ? ` <a href="#estacao=${s.now}">Valores desde dezembro de 2026</a>` : ""}</p>
     ${at ? "" : `<section><h3>Toda a série</h3><div class="cards">${s.rain_year === null ? "" : stat("Chuva por ano, média", `${fmt(s.rain_year, 0)}\u00a0mm`, `${s.years} anos completos`)}
-      ${s.rain_max === null ? "" : stat("Dia com mais chuva", `${fmt(s.rain_max)}\u00a0mm`, day(s.rain_max_day))}${(s.wind_max ?? null) === null ? "" : stat("Vento mais forte", `${fmt(s.wind_max, 0)}\u00a0km/h`, day(s.wind_max_day))}${s.tmax === null ? "" : stat("Mais alta", `${fmt(s.tmax)}\u00a0°C`, day(s.tmax_day))}${s.tmin === null ? "" : stat("Mais baixa", `${fmt(s.tmin)}\u00a0°C`, day(s.tmin_day))}
-      ${stat("Dias com chuva medida", fmt(s.days_rain, 0), s.days_temp ? `temperatura: ${fmt(s.days_temp, 0)}` : "sem temperatura")}</div></section>`}
+      ${s.rain_max === null ? "" : stat("Dia com mais chuva", `${fmt(s.rain_max)}\u00a0mm`, `${day(s.rain_max_day)}, em ${Math.max(1, Math.round(s.days_rain / 365.25))} anos de medições`)}${(s.wind_max ?? null) === null ? "" : stat("Vento mais forte", `${fmt(s.wind_max, 0)}\u00a0km/h`, day(s.wind_max_day))}${s.tmax === null ? "" : stat("Mais alta", `${fmt(s.tmax)}\u00a0°C`, day(s.tmax_day))}${s.tmin === null ? "" : stat("Mais baixa", `${fmt(s.tmin)}\u00a0°C`, day(s.tmin_day))}
+      ${stat("Dias com chuva medida", fmt(s.days_rain, 0), s.days_temp ? `temperatura: ${fmt(s.days_temp, 0)}` : "sem temperatura")}</div>${lessRain(s) ? `<p><strong>Cuidado ao comparar a chuva antes e depois de ${LESS_RAIN}.</strong> Desde então, muitos udómetros do SNIRH registam menos chuva do que antes: em 2001-2010 foram cerca de 15 % a menos, em comparação com o IPMA. Uma descida pode ser do aparelho e não do clima. Não sabemos se é o caso desta estação.</p>` : ""}</section>`}
     ${periodHtml(s, rows, at, years, near, (key) => link(s.id, key, full), { full, method, all: true, note: (has) => `<p class="muted">${s.source === "IPMA" ? "Temperatura média: meio entre a mínima e a máxima. As séries longas juntam por vezes locais e instrumentos diferentes da mesma estação."
     : `${full && !month ? "" : "Só valores desta estação. "}A chuva de um dia é a das 24 h até às 09:00 desse dia. ${s.excluded ? `O controlo de qualidade desta página retirou ${fmt(s.excluded, 0)} valores impossíveis, repetidos ou muito diferentes das vizinhas.` : "O controlo de qualidade desta página não retirou valores."}`}${has("et0") ? " A evapotranspiração não é medida: é calculada com a temperatura mínima e máxima (fórmula de Hargreaves)." : ""}</p>` })}
-    ${at ? "" : droughtHtml(drought) + countsHtml(counts)}`;
+    ${at ? "" : droughtHtml(drought, lessRain(s)) + countsHtml(counts)}`;
 }

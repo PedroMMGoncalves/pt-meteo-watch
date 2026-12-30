@@ -92,3 +92,11 @@ test("each doubtful variable of a day has its own mark", () => {
   assert.equal(h.doubtOf({ doubt: "" }, "rain"), false);
   assert.equal(h.doubtOf(undefined, "rain"), false);
 });
+
+test("the loss of rain of SNIRH since 2001 is said where the series has those years", () => {
+  const rows = Array.from({ length: 240 }, (_, i) => ({ period: `${1990 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}`, spi12: i === 200 ? -3 : 0.5, estimated_12: 0 }));
+  assert.match(h.droughtHtml(rows, true), /mais seca do que houve/);
+  assert.match(h.droughtHtml(rows, true), /pode medir a menos/);
+  assert.doesNotMatch(h.droughtHtml(rows), /mais seca do que houve/);
+  assert.doesNotMatch(h.droughtHtml(rows.slice(0, 125), true), /mais seca do que houve/);
+});
