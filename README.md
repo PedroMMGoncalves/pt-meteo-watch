@@ -513,8 +513,10 @@ changes of instrument or place are not corrected.
 value. The rules and limits are at the top of the script. Results of 30 December 2026:
 
 - Lost rain: of 486 gauges that can be compared with IPMA's long series up to 80 km, 167 measure at least 20 % less
-  since 2001 and 122 show no loss. The loss grows: medians of 12 % in 2002-2005, 17 % in 2006-2010 and 32 % in
-  2011-2018. The same test in years without the problem marks 2 to 8 % of the gauges, not 34 %.
+  since 2001 and 122 show no loss. The loss grows: in the 382 gauges with 2 years or more in each period, medians of
+  12 % in 2002-2005, 17 % in 2006-2010 and 27 % in 2011-2018. The same test in years without the problem marks 2 to 8 % of the gauges, not 34 %.
+  In 194 gauges there is only one reference. With 2 or more, 79 of 292 (27 %) measure less. If the gain of every
+  reference were wrong by 10 %, 76 of the 167 would still do.
 - Shifted dates: 752 half years, most of them before 1950 and from 1970 to 1999.
 - Rare days: 331 gauges with 30 years or more. The highest day measured passes the 1 in 50 value in 69 % of the
   series, and 67 % was expected from their length.
@@ -615,7 +617,8 @@ periods overlap or are at most 3 h apart.
 **Monthly report** (`scripts/report.py`): hours under warning by area, type and level, changes,
 station extremes and completeness of the archive. It is made once, when the last day is closed
 (normally on the 2nd). A month that began before the archive is refused, so the first is January
-2027. More hours of warning do not mean worse weather, and there is no ranking or trend.
+2027. More hours of warning do not mean worse weather, and there is no ranking or trend. The links to this report and to
+the comparison appear when each has its first result (`site/js/ready.js`).
 
 **Event report** (`site/js/event.js`): a place and up to 31 days, chosen by the reader. The browser
 reads the files of the archive and makes the report at that moment, so nothing runs on a server and

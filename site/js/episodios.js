@@ -11,6 +11,7 @@ import * as mt from "./metar.js";
 import { chart, parseTable } from "./series.js";
 import { AREAS, areaName, clock, esc, fmt, fmtColumn, HOUR, LEVEL_NAME, LEVELS, local, regionOf, typeName } from "./model.js";
 import { get } from "./satellite.js";
+import { ready } from "./ready.js";
 import { keepLettering } from "./lettering.js";
 import { areasOf, clean } from "./place.js";
 
@@ -434,11 +435,14 @@ const VIEWS = { list, episode: sheet, report, compare, stats, stations: stations
 const GROUPS = { warnings: [["list", "#", "Episódios"], ["compare", "#comparacao", "Comparação"]], stations: [["stations", "#estacoes", "Lista"], ["state", "#estado", "Estado das estações"]],
   stats: [["stats", "#estatisticas", ""]], reports: [["event", "#evento", "De um evento"], ["storms", "#tempestades", "Tempestades"], ["report", "#relatorio", "Mensal"]] };
 const PARENT = { episode: "list", station: "stations", history: "stations", storm: "storms" };
+let withData = new Set();
+/** Pages without data yet are left out, except the open one. */
 function menu(view) {
   const own = PARENT[view] ?? view, [group, pages] = Object.entries(GROUPS).find(([, list]) => list.some(([v]) => v === own));
   for (const a of nav) if (a.dataset.group === group) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
-  sub.hidden = pages.length < 2;
-  sub.innerHTML = pages.map(([v, href, name]) => `<a href="${href}"${v === own ? ` aria-current="${v === view ? "page" : "true"}"` : ""}>${name}</a>`).join("");
+  const some = pages.filter(([v]) => v === own || !["report", "compare"].includes(v) || withData.has(v));
+  sub.hidden = some.length < 2;
+  sub.innerHTML = some.map(([v, href, name]) => `<a href="${href}"${v === own ? ` aria-current="${v === view ? "page" : "true"}"` : ""}>${name}</a>`).join("");
 }
 async function draw(focus) {
   const to = x.route(location.hash), mine = ++turn, now = Date.now();
@@ -493,3 +497,4 @@ addEventListener("beforeprint", () => { opened = [...view.querySelectorAll(".ver
 addEventListener("afterprint", () => { for (const d of opened) d.open = false; });
 draw(false);
 keepLettering(view);
+Promise.all([json("reports/index.json"), json("comparison/summary.json")]).then((files) => { withData = ready(...files); menu(x.route(location.hash).view); }).catch(console.error);

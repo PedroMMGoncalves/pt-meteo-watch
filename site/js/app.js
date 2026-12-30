@@ -17,6 +17,7 @@ import * as nt from "./networks.js";
 import * as pl from "./place.js";
 import * as pn from "./panel.js";
 import * as hz from "./hazards.js";
+import { ready } from "./ready.js";
 import * as sr from "./series.js";
 import * as mt from "./metar.js";
 import * as rs from "./rainsum.js";
@@ -1503,12 +1504,20 @@ function openTab(id, { map = false, focus = false, show = "" } = {}) {
   $("panes").scrollTop = 0;
   if (id === "protecao") loadCivil(true);
   if (id === "mar") loadRivers();
+  if (id === "arquivo") showReady();
   if (id === "tempo") { drawList(); loadDots(); }
   if (!map || !TAB_LAYERS[id]) return;
   const [start, extra] = TAB_LAYERS[id](), dots = show || start;
   if (state.auto.dots && $("dots").value !== dots) { $("dots").value = dots; setVariable(); }
   if (state.auto.extra && state.extra !== extra) { state.extra = extra; loadExtra(); }
   drawFields();
+}
+
+/** Show the links of the pages that already have data. */
+async function showReady() {
+  const files = await Promise.all(["reports/index", "comparison/summary"].map((f) => sat.get(`${ARCHIVE}${f}.json`, { cache: "no-cache" }).then((r) => r.json()).catch(() => null)));
+  const pages = ready(...files);
+  for (const li of document.querySelectorAll("[data-ready]")) li.hidden = !pages.has(li.dataset.ready);
 }
 
 function drawSummary() {
