@@ -1393,7 +1393,7 @@ async function loadTown() {
 /** The series of measured values belong to a station, so the municipality points to the closest. */
 function nearestStation(town) {
   const near = sr.nearest(town.at, state.stations.values());
-  return near ? `<p>O que se mediu: estação <button type="button" class="link" data-station="${near.station.id}">${esc(near.station.name)}</button>, a ${fmt(near.km, 0)} km da sede</p>` : "";
+  return near ? `<p>O que se mediu: estação <button type="button" class="link" data-station="${esc(near.station.id)}">${esc(near.station.name)}</button>, a ${fmt(near.km, 0)} km da sede</p>` : "";
 }
 const CHOOSE = '<p class="muted">Escolha a região, o distrito ou ilha e o município, no cimo do painel.</p>';
 /** The forecast is in two tabs: the weather, and the sea with the tides. */

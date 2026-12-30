@@ -130,7 +130,7 @@ The lower red limit applies when the tide is above 3.5 m (Cascais), 2.3 m (Funch
 
 `site/` is a static page without a build step, published by the `Pages` workflow.
 The browser reads IPMA and EUMETSAT directly every 5 min, and the forecast sources
-when a forecast layer is on; "what changed today"
+when a forecast layer is on or a municipality is chosen; "what changed today"
 comes from `data/warnings`.
 
 - The side panel has six tabs: summary, IPMA warnings, civil protection, weather, sea and rivers,
@@ -284,9 +284,9 @@ comes from `data/warnings`.
 - Dust and PM10: CAMS global model (about 45 km), hourly, at up to 100 points per view, read by the
   browser from Open-Meteo. PM10 includes sea salt and smoke, not only dust.
 - Open occurrences: ANEPC, mainland only, read by the browser from the service of ANEPC's own page
-  when the layer is chosen. `data/occurrences` keeps when each one opened and closed, seen about once an hour. Only natural hazards are asked
+  every 5 min, for the numbers of the panel and the layer. `data/occurrences` keeps when each one opened and closed, seen about once an hour. Only natural hazards are asked
   for (floods, landslides, falls of trees or structures, wind, snow, rural fires), with type, start and
-  municipality: no address, locality or coordinates. The mark is at the municipality. The cause is not
+  municipality, and the archive also keeps the number of the occurrence: no address, locality or coordinates. The mark is at the municipality. The cause is not
   always weather, and some stay open for months. The service states no licence; the data are public administrative
   information, reused with the source named (Portuguese Law 26/2016, article 19).
 - Stations close to a criterion: rain in 1 h and 6 h, and mean wind in the Azores, from
@@ -396,7 +396,7 @@ so that the archive runs do not have to read them:
 | `completed/methods.csv` | Formula, error and stations used for each completed series |
 | `drought/<id>.csv` | Standardized precipitation index (SPI) of 1, 3, 6 and 12 months |
 | `recent.csv` | Last day of each SNIRH station with a value in 30 days, for the main map |
-| `quality.csv` | Values left out, with the test |
+| `quality.csv` | Values left out (`excluded`) or doubtful but kept (`suspect`), with the test |
 
 - **SNIRH** (Agência Portuguesa do Ambiente): rain, temperature and wind of its weather
   networks. The date of a daily value is that of the reading at 09:00, so it belongs to the
@@ -404,6 +404,19 @@ so that the archive runs do not have to read them:
   Humidity, radiation and evaporation are its daily values. The daily radiation is labelled
   W/m2 but is a sum of 24 hourly means (Wh/m2); it is converted to MJ/m2.
 - **IPMA**: 17 long monthly series, the mean of the mainland, and the days of Lisbon.
+
+**Doubtful rain.** Each day of SNIRH rain is compared with up to 8 stations within 30 km, corrected by the usual
+ratio of the station to them. These values are never removed: they stay in every file, with `rain` in the column
+`doubt` of the days, their number in the months and a `?` in `years/`. They make no record, and their months are
+estimated as if missing.
+
+| Test | Rule |
+|---|---|
+| `far`, one day | 60 mm or more, 5 times the expected and twice the most at any neighbour on the day before, the same or the next |
+| `far`, five days | 100 mm or more in five days, 3 times the expected and 1.5 times the most at any neighbour |
+| `low` | five days with 80 mm or more at the neighbours, and less than a tenth of it here: a blocked gauge |
+
+In the build of 30 December 2026 they were 10 631 of 11.4 million days, in 467 stations. A local thunderstorm can be among them.
 
 The workflow `history.yml` makes all of them again, once a day, from the download of 29
 December 2026 (release [`snirh-base`](https://github.com/PedroMMGoncalves/pt-meteo-watch/releases/tag/snirh-base))
@@ -587,7 +600,8 @@ gusts of the aerodromes and the occurrences, and can be printed or downloaded as
 
 ## Run locally
 
-Python 3.11 or later, no packages needed.
+Python 3.11 or later. The scripts below need no packages. `build_history.py` needs xlrd and
+`build_completed.py` numpy; the other `build_*.py`, run once by hand, name theirs in the header.
 
 ```sh
 python scripts/archive.py warnings
@@ -636,7 +650,9 @@ do Ambiente. Warnings of Spain: © AEMET, via MeteoAlarm (CC BY 4.0); zones © A
 CC BY, Instituto Geográfico Nacional. Burnt areas: EFFIS, Copernicus Emergency Management Service
 (CC BY 4.0), reduced and simplified. River discharge: GloFAS, and dust: CAMS, both Copernicus,
 through Open-Meteo. Open occurrences: Autoridade Nacional de Emergência e Proteção Civil (ANEPC),
-no licence stated. Administrative limits: CAOP 2025, Direção-Geral do Território.
+no licence stated. Historical rain, temperature and wind: SNIRH, Agência
+Portuguesa do Ambiente. Photos of storms: links to Arquivo.pt. Waves and tides: generated using E.U. Copernicus
+Marine Service Information, through Open-Meteo. Administrative limits: CAOP 2025, Direção-Geral do Território.
 Other countries: Natural Earth (public domain). Plate boundaries: Bird (2003),
 doi:10.1029/2001GC000252, data by Hugo Ahlenius, Nordpil (ODC-BY 1.0). Forecast: Deutscher Wetterdienst
 and [Open-Meteo.com](https://open-meteo.com/), CC BY 4.0. Climate normals: IPMA. Aerodrome

@@ -32,7 +32,8 @@ export const typeName = (t) => t.charAt(0).toUpperCase() + t.slice(1).toLowerCas
 export const typeShort = (t) => SHORT[t.toLowerCase()] ?? typeName(t);
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-export const fmt = (v, digits = 1) => (v === null ? "–" : v.toLocaleString("pt-PT", { maximumFractionDigits: digits }));
+/** A number for the page. Anything else from a source, such as text, is shown as missing. */
+export const fmt = (v, digits = 1) => (v === null || v === "" || !Number.isFinite(+v) ? "–" : (+v).toLocaleString("pt-PT", { maximumFractionDigits: digits }));
 
 export const HOUR = 3600e3;
 /** IPMA publishes times without a zone; they are read as UTC. */

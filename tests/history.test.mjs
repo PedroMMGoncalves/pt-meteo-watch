@@ -75,3 +75,11 @@ test("stations of a district or of a region", () => {
   assert.equal(h.inPlace([ipma, leiria], "c").length, 2);
   assert.equal(h.inPlace([ipma, leiria], "a").length, 0);
 });
+
+test("doubtful rain has a mark in the table and its value stays", () => {
+  const rows = h.parseRows("date,rain,temp,doubt\n2019-12-20,297.5,,rain\n2019-12-21,3,,\n");
+  const html = h.periodHtml({ id: "snirh-1", daily: 1 }, rows, "2019-12", ["2019"], []);
+  assert.match(html, /297,5 \?/);
+  assert.match(html, />3</);
+  assert.match(html, /chuva duvidosa/);
+});

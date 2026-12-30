@@ -65,3 +65,12 @@ test("a link keeps the open tab", () => {
   assert.equal(fromLink(`#${hash}`, { ir: {} }, T, {}, {}, pn.TABS).tab, "mar");
   assert.equal(fromLink("#painel=outro", {}, T, {}, {}, pn.TABS).tab, undefined);
 });
+
+test("text from a source is never read as HTML", async () => {
+  const { fmt } = await import("../site/js/model.js");
+  assert.equal(fmt("<img src=x onerror=alert(1)>"), "–");
+  assert.equal(fmt(undefined), "–");
+  assert.equal(fmt(1.25), "1,3");
+  const bad = [{ type: "<img src=x onerror=1>", level: "yellow", start: 0, end: 10, area: "LRA" }];
+  assert.doesNotMatch(pn.warningText(bad, 5), /<img/);
+});

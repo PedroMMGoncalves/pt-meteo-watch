@@ -95,7 +95,28 @@ class Compare(unittest.TestCase):
     def test_a_great_rain_alone(self):
         near = [({D + i: {"rain": 1.0} for i in (-1, 0, 1)}, 0.0)] * 3
         self.assertEqual(b.compare({D: {"rain": 150.0}}, near, 0.0)[0][4], "alone")
-        self.assertEqual(b.compare({D: {"rain": 90.0}}, near, 0.0), [])
+        self.assertEqual(b.compare({D: {"rain": 90.0}}, near, 0.0), [("rain", D, D, 1, "far", "suspect")])
+        self.assertEqual(b.compare({D: {"rain": 50.0}}, near, 0.0), [])
+
+    def test_doubtful_rain_is_marked_and_stays(self):
+        around = [{D + i: {"rain": 20.0} for i in range(40)} for _ in range(4)]
+        near = [(o, 0.0) for o in around]
+        normal = {D + i: {"rain": 22.0} for i in range(40)}
+        self.assertEqual(b.compare(normal, near, 0.0), [])
+        self.assertEqual(b.compare(normal | {D + 9: {"rain": 298.0}}, near, 0.0), [("rain", D + 9, D + 9, 1, "far", "suspect")])
+        # A gauge that counts too much for days, one that is always wetter, and a blocked one
+        self.assertEqual({r[4:] for r in b.compare(normal | {D + i: {"rain": 90.0} for i in range(9, 14)}, near, 0.0)}, {("far", "suspect")})
+        self.assertEqual(b.compare({D + i: {"rain": 90.0} for i in range(40)}, near, 0.0), [])
+        self.assertEqual(b.compare(normal | {D + i: {"rain": 0.5} for i in range(9, 16)}, near, 0.0), [("rain", D + 9, D + 15, 7, "low", "suspect")])
+        self.assertEqual(b.doubtful(normal | {D + 9: {"rain": 298.0}}, around[:2]), {})
+
+    def test_doubtful_rain_makes_no_record(self):
+        days = {D: {"rain": 298.0}, D + 1: {"rain": 40.0}}
+        self.assertEqual(b.facts(days, [], {D})["rain_max"], "40")
+        self.assertEqual([r[1] for r in b.day_rows(days, {D})], ["298", "40"])
+        self.assertEqual([r[-1] for r in b.day_rows(days, {D})], ["rain", ""])
+        self.assertEqual([(r[0], r[1], r[-1]) for r in b.summary(days, None, {D})], [("2010-01", "338", 1), ("2010", "338", 1)])
+        self.assertTrue(b.year_rows("x", days, {D})[2010][0][2].startswith("298? 40 -"))
 
     def test_unusual_for_the_month(self):
         days = {D + 365 * y + i: {"tmin": 5 + i % 4, "tmax": 15 + i % 6} for y in range(4) for i in range(28)}

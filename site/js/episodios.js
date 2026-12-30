@@ -372,7 +372,7 @@ async function event(index, to, now, storm = null) {
     gusts: texts.length ? ev.gustsOf(texts, features.features, areas, from, end) : [] };
   shown = d;
   const net = d.ipma.rain.length > d.snirh.rain.length ? "ipma" : "snirh", at = new Map([...here, ...(old ?? [])].map((s) => [s.id, s]));
-  const points = d[net].rain.filter((r) => at.has(r.id)).map((r) => ({ ...at.get(r.id), rain: r.sum }));
+  const points = d[net].rain.filter((r) => at.has(r.id) && !r.doubt).map((r) => ({ ...at.get(r.id), rain: r.sum }));
   if (points.length) d.map = `${st.map(points, area, "rain", days.length > 1 ? "month" : "day", features.features)}<p class="caption">Total de chuva no período, em mm, nas estações ${net === "ipma" ? "do IPMA" : "do SNIRH"}.</p>`;
   const some = ["rain", "wind_max", "tmax", "tmin"].some((k) => d.ipma[k].length || d.snirh[k].length), open = end >= ev.plus(today, -2);
   return `${heading(storm?.title ?? `${st.placeName(area)}, ${ev.spanName(from, end)}`)}${storm ? storm.top : `<div class="noprint">${form}</div>`}

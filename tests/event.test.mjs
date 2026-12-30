@@ -59,5 +59,13 @@ test("the tables escape names, mark records and lower limits, and the CSV has ev
   assert.match(ev.variableHtml("tmin", d), /Sem medições/);
   assert.match(ev.warningsHtml(d), /não os tem/);
   assert.match(ev.summaryHtml(d), /80.mm/);
-  assert.equal(ev.csvOf(d), 'rede,estacao,variavel,unidade,data,valor\nSNIRH,"A, <b>",chuva,mm,2026-01-28,10\nSNIRH,"A, <b>",chuva,mm,2026-01-29,80\nSNIRH,s2,chuva,mm,2026-01-29,5\n');
+  assert.equal(ev.csvOf(d), 'rede,estacao,variavel,unidade,data,valor,duvidoso\nSNIRH,"A, <b>",chuva,mm,2026-01-28,10,\nSNIRH,"A, <b>",chuva,mm,2026-01-29,80,\nSNIRH,s2,chuva,mm,2026-01-29,5,\n');
+});
+
+test("doubtful rain keeps its value, comes last and makes no headline", () => {
+  const rows = ev.parseYear(`id,variable,values\na,rain,${year(365, ["-", "298?", "3"])}\nb,rain,${year(365, ["-", "50", "2"])}\nc,tmin,${year(365, ["-3.5"])}\n`, 2019);
+  assert.deepEqual(rows[0].values.slice(0, 3), [null, 298, 3]);
+  assert.equal(rows[2].values[0], -3.5);
+  const got = ev.fromYears(rows, "2019-01-01", "2019-01-02").rain;
+  assert.deepEqual(ev.sorted(got, "rain").map((r) => [r.id, r.best, !!r.doubt]), [["b", 50, false], ["a", 298, true]]);
 });

@@ -23,6 +23,10 @@ if (-not (Test-Path (Join-Path $clone ".git"))) {
 git -C $clone push -q --dry-run origin HEAD:main
 if ($LASTEXITCODE) { throw "Git cannot push to the repository: sign in first" }
 
+if (-not (git -C $clone config user.name) -or -not (git -C $clone config user.email)) {
+    throw "Git does not know who makes the commits. Set them for this folder and run again: git -C `"$clone`" config user.name NAME, and user.email with the noreply address of GitHub (Settings > Emails)"
+}
+
 $script = Join-Path $clone "scripts\snirh.py"
 $action = New-ScheduledTaskAction -Execute $pythonw -Argument "-X utf8 `"$script`" update" -WorkingDirectory $clone
 $trigger = New-ScheduledTaskTrigger -Daily -At $Time

@@ -78,7 +78,7 @@ def load(folder: Path) -> tuple[list[dict], dict[str, np.ndarray], np.ndarray]:
                 for v in VARIABLES[1:]:
                     if r.get(v):
                         out[v][i, y - FIRST, m - 1] = float(r[v])
-                if r["rain"]:
+                if r["rain"] and not r.get("doubt"):  # doubtful months are estimated as if missing
                     if int(r["days_rain"]) >= size(y, m):
                         out["rain"][i, y - FIRST, m - 1] = float(r["rain"])
                     else:

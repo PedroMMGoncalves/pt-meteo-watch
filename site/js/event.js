@@ -36,22 +36,23 @@ export function problem({ area, from, to }, now) {
 
 // -------------------------------------------------------------------- SNIRH
 
-/** Rows of a file years/<area>/<year>.csv: [{id, variable, year, values}], with wind in km/h. */
+/** Rows of a file years/<area>/<year>.csv: [{id, variable, year, values, doubt}], with wind in km/h.
+ *  A "?" after a value says that the stations nearby contradict it. */
 export const parseYear = (text, year) => parseCsv(text).map((r) => ({ id: r.id, variable: r.variable, year,
-  values: r.values.split(" ").map((v) => (v === "-" ? null : r.variable === "wind_max" ? v * KMH : +v)) }));
+  values: r.values.split(" ").map((v) => (v === "-" ? null : parseFloat(v) * (r.variable === "wind_max" ? KMH : 1))), doubt: r.values.includes("?") ? r.values.split(" ").map((v) => v.endsWith("?")) : null }));
 /** SNIRH dates the rain by the reading at 09:00, so the rain of a day is mostly in the row of the next. */
 export const SHIFT = { rain: 1, wind_max: 0, tmin: 0, tmax: 0 };
 /** {variable: [{id, values: one for each day, sum, max, min, day of the extreme, n}]} */
 export function fromYears(rows, from, to) {
   const out = {};
   for (const variable of Object.keys(SHIFT)) {
-    const days = daysOf(plus(from, SHIFT[variable]), plus(to, SHIFT[variable])), by = new Map();
+    const days = daysOf(plus(from, SHIFT[variable]), plus(to, SHIFT[variable])), by = new Map(), doubt = new Set();
     for (const r of rows) {
       if (r.variable !== variable) continue;
       if (!by.has(r.id)) by.set(r.id, days.map(() => null));
-      days.forEach((d, i) => { if (+d.slice(0, 4) === r.year) by.get(r.id)[i] = r.values[Math.round((Date.parse(d) - Date.UTC(r.year, 0)) / DAY)] ?? null; });
+      days.forEach((d, i) => { if (+d.slice(0, 4) === r.year) { const k = Math.round((Date.parse(d) - Date.UTC(r.year, 0)) / DAY); by.get(r.id)[i] = r.values[k] ?? null; if (r.doubt?.[k]) doubt.add(r.id); } });
     }
-    out[variable] = [...by].map(([id, values]) => row(id, values, days, variable)).filter(Boolean);
+    out[variable] = [...by].map(([id, values]) => { const r = row(id, values, days, variable); return r && doubt.has(id) ? { ...r, doubt: true } : r; }).filter(Boolean);
   }
   return out;
 }
@@ -82,7 +83,8 @@ export function fromDays(files, wanted) {
   }
   return out;
 }
-export const sorted = (list, variable) => [...list].sort((a, b) => (variable === "rain" ? b.sum - a.sum : variable === "tmin" ? a.best - b.best : b.best - a.best));
+/** From the most extreme. The doubtful ones come last. */
+export const sorted = (list, variable) => [...list].sort((a, b) => !!a.doubt - !!b.doubt || (variable === "rain" ? b.sum - a.sum : variable === "tmin" ? a.best - b.best : b.best - a.best));
 
 // ----------------------------------------------------------- warnings and other files
 
@@ -130,8 +132,8 @@ function tableHtml(list, variable, days, names, records) {
   const rain = variable === "rain", many = days.length > 7, unit = UNIT[variable], f = (v) => (v === null ? "–" : fmt(v, digits(variable)));
   const line = (r) => {
     const s = names.get(r.id), old = records?.get(r.id), record = old && old.day === r.day && old.years >= 10;
-    return `<tr><td>${s?.href ? `<a href="${s.href}">${esc(s.name)}</a>` : esc(s?.name ?? r.id)}${s?.area ? `<small>${esc(areaName(s.area))}</small>` : ""}${record ? `<small>${variable === "tmin" ? "o mais baixo" : "o mais alto"} da série, desde ${old.since}</small>` : ""}</td>
-      ${rain ? `<td class="n"><strong>${r.whole ? "" : "≥ "}${f(r.sum)}</strong></td>` : ""}${many ? `<td class="n">${rain ? f(r.best) : `<strong>${f(r.best)}</strong>`}</td><td>${short(r.day)}</td>` : r.values.map((v) => `<td class="n">${!rain && v === r.best ? `<strong>${f(v)}</strong>` : f(v)}</td>`).join("")}</tr>`;
+    return `<tr><td>${s?.href ? `<a href="${s.href}">${esc(s.name)}</a>` : esc(s?.name ?? r.id)}${s?.area ? `<small>${esc(areaName(s.area))}</small>` : ""}${r.doubt ? "<small>Valor duvidoso: não bate certo com as estações vizinhas</small>" : ""}${record ? `<small>${variable === "tmin" ? "o mais baixo" : "o mais alto"} da série, desde ${old.since}</small>` : ""}</td>
+      ${rain ? `<td class="n"><strong>${r.whole ? "" : "≥ "}${f(r.sum)}${r.doubt ? " ?" : ""}</strong></td>` : ""}${many ? `<td class="n">${rain ? f(r.best) : `<strong>${f(r.best)}</strong>`}</td><td>${short(r.day)}</td>` : r.values.map((v) => `<td class="n">${!rain && v === r.best ? `<strong>${f(v)}</strong>` : f(v)}</td>`).join("")}</tr>`;
   };
   const head = `<thead><tr><th>Estação</th>${rain ? `<th class="n">Total, ${unit}</th>` : ""}${many ? `<th class="n">${rain ? "Dia com mais" : { tmin: "Mais baixa", tmax: "Mais alta" }[variable] ?? "Mais alto"}, ${unit}</th><th>Dia</th>` : days.map((d) => `<th class="n">${short(d)}${rain ? "" : `, ${unit}`}</th>`).join("")}</tr></thead>`;
   const table = (rows) => `<div class="scroll" tabindex="0" role="group" aria-label="Tabela"><table class="stats">${head}<tbody>${rows.map(line).join("")}</tbody></table></div>`;
@@ -148,12 +150,12 @@ export function variableHtml(variable, d) {
     return `<h4>${source === "snirh" ? "SNIRH" : "IPMA"}: ${list.length} ${list.length === 1 ? "estação" : "estações"}</h4>${tableHtml(list, variable, days, d.names, source === "snirh" ? d.records[variable] : null)}<p class="muted">${note}</p>`;
   };
   const html = part("ipma", { rain: "Dias das 0 às 23 h UTC.", wind_max: "Hora com o vento médio mais forte. O IPMA não publica as rajadas das estações.", tmax: "Médias horárias: o extremo real é mais acentuado.", tmin: "Médias horárias: o extremo real é mais acentuado." }[variable])
-    + part("snirh", { rain: "Cada data é a das 24 h até às 9:00 desse dia, por isso os valores vão do dia seguinte ao primeiro até ao dia seguinte ao último.", wind_max: "Vento máximo registado pela estação numa hora do dia. Numa tempestade uma estação pode falhar antes do pior: um traço quer dizer que não há valor.", tmax: "Valores do dia.", tmin: "Valores do dia." }[variable]);
+    + part("snirh", { rain: "Cada data é a das 24 h até às 9:00 desse dia, por isso os valores vão do dia seguinte ao primeiro até ao dia seguinte ao último. Um ? marca chuva duvidosa, que as estações vizinhas não confirmam. Fica no fim da lista.", wind_max: "Vento máximo registado pela estação numa hora do dia. Numa tempestade uma estação pode falhar antes do pior: um traço quer dizer que não há valor.", tmax: "Valores do dia.", tmin: "Valores do dia." }[variable]);
   const gusts = variable === "wind_max" && d.gusts?.length ? `<h4>Rajadas comunicadas pelos aeródromos</h4><ul>${d.gusts.map((g) => `<li>${g.name}: ${g.gust === null ? "nenhuma comunicada" : `<strong>${fmt(g.gust, 0)} km/h</strong>, ${when(g.t)}`}</li>`).join("")}</ul>` : "";
   return `<section><h3>${say[0]}</h3>${variable === "rain" ? d.map ?? "" : ""}${html + gusts || `<p>Sem medições de ${say[1]} neste local e período.</p>`}</section>`;
 }
 
-const best = (d, variable) => ["snirh", "ipma"].flatMap((s) => (d[s]?.[variable] ?? []).map((r) => ({ ...r, source: s }))).reduce((a, r) => (!a || (variable === "tmin" ? r.best < a.best : r.best > a.best) ? r : a), null);
+const best = (d, variable) => ["snirh", "ipma"].flatMap((s) => (d[s]?.[variable] ?? []).filter((r) => !r.doubt).map((r) => ({ ...r, source: s }))).reduce((a, r) => (!a || (variable === "tmin" ? r.best < a.best : r.best > a.best) ? r : a), null);
 export function summaryHtml(d) {
   const card = (title, value, note) => `<div class="stat"><span>${title}</span><strong>${value}</strong><small>${note}</small></div>`;
   const extreme = (variable, title) => { const r = best(d, variable); return r ? card(title, `${fmt(r.best, digits(variable))}\u00a0${UNIT[variable]}`, `${esc(d.names.get(r.id)?.name ?? r.id)}, ${short(r.day)} (${r.source.toUpperCase()})`) : ""; };
@@ -180,10 +182,10 @@ export function occurrencesHtml(d) {
 
 /** The values of the tables, for a spreadsheet. */
 export function csvOf(d) {
-  const cell = (v) => (/[",\n]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v), out = [["rede", "estacao", "variavel", "unidade", "data", "valor"].join()];
+  const cell = (v) => (/[",\n]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v), out = [["rede", "estacao", "variavel", "unidade", "data", "valor", "duvidoso"].join()];
   for (const source of ["ipma", "snirh"]) for (const variable of Object.keys(SHIFT)) {
     const from = plus(d.from, source === "snirh" ? SHIFT[variable] : 0), name = { rain: "chuva", wind_max: source === "ipma" ? "vento medio, hora mais forte" : "vento maximo", tmin: "temperatura minima", tmax: "temperatura maxima" }[variable];
-    for (const r of d[source]?.[variable] ?? []) r.values.forEach((v, i) => { if (v !== null) out.push([source.toUpperCase(), d.names.get(r.id)?.name ?? r.id, name, UNIT[variable], plus(from, i), String(+v.toFixed(1))].map(cell).join()); });
+    for (const r of d[source]?.[variable] ?? []) r.values.forEach((v, i) => { if (v !== null) out.push([source.toUpperCase(), d.names.get(r.id)?.name ?? r.id, name, UNIT[variable], plus(from, i), String(+v.toFixed(1)), r.doubt ? "sim" : ""].map(cell).join()); });
   }
   return `${out.join("\n")}\n`;
 }

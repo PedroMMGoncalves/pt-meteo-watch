@@ -28,7 +28,7 @@ export function warningText(warnings, now) {
   for (const [state, note] of [["on", ""], ["future", " mais tarde"]]) {
     const top = new Map();
     for (const w of warnings) if (stateAt(w, now) === state && !(LEVELS[top.get(w.type)] >= LEVELS[w.level])) top.set(w.type, w.level);
-    if (top.size) return `${[...top].sort((a, b) => LEVELS[b[1]] - LEVELS[a[1]]).map(([t, l]) => `${typeShort(t)}, ${LEVEL_NAME[l]}`).join("; ")}${note}`;
+    if (top.size) return `${[...top].sort((a, b) => LEVELS[b[1]] - LEVELS[a[1]]).map(([t, l]) => `${esc(typeShort(t))}, ${LEVEL_NAME[l]}`).join("; ")}${note}`;
   }
   return "Nenhum";
 }

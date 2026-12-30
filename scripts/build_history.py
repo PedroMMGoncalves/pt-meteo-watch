@@ -83,6 +83,11 @@ CLIMATE = (4, 2, 90)     # times the quartile range (at least 2 °C) from the me
 DRY = 60                 # mm in a month at the neighbours, with zero at the station
 ALONE = {"rain": (100, 10), "wind_max": (30, 10)}   # mm or m/s in a day, and the most at the neighbours around it
 NEAR_KM, LEAST, MOST = 30, 3, 8
+# Doubtful rain, which stays in the files with a mark: mm, times what is expected from the neighbours
+# (their median times the usual ratio of the station to them), times the most at any of them
+DAY_FAR = (60, 5, 2)     # one day, with the neighbours on the day before and after as well
+SUM_FAR = (100, 3, 1.5)  # five days, because a gauge can count too much for days
+LOW = (80, 0.1, 0.33)    # five days with 80 mm expected and less than a tenth: a blocked gauge
 
 DAY = ("date", "rain", "temp", "tmin", "tmax", "wind", "wind_max", "humidity", "radiation", "evaporation")
 MEAN = tuple(k for k in DAY[2:] if k != "wind_max")   # the rain is a sum
@@ -92,10 +97,10 @@ WHOLE = 0.95             # share of the days of a year needed to count
 LIMITS = {"humidity": (5, 100), "evaporation": (0, 20)}   # %, mm in a day
 SAME = 10                # days with the same humidity
 MONTH = ("period", "rain", "days_rain", "temp", "tmin", "tmax", "days_temp", "wind", "days_wind", "wind_max",
-         "humidity", "radiation", "evaporation", "et0")
+         "humidity", "radiation", "evaporation", "et0", "doubt")
 STATION = ("id", "source", "code", "name", "area", "lat", "lon", "altitude", "status", "now", "from", "to", "days_rain", "days_temp", "days_wind",
            "rain_year", "years", "rain_max", "rain_max_day", "wind_max", "wind_max_day", "tmax", "tmax_day", "tmin", "tmin_day", "excluded", "daily",
-           "rain_from", "wind_max_from", "tmax_from", "tmin_from")
+           "rain_from", "wind_max_from", "tmax_from", "tmin_from", "doubt")
 RECENT = ("id", "name", "lat", "lon", "from", "to", "rain", "rain_day", "wind_max", "wind_max_day", "temp", "tmin", "tmax", "temp_day")
 EVENT = ("rain", "wind_max", "tmin", "tmax")   # variables of the report of an event
 LATEST = 30              # days after which a last value is not written for the map
@@ -480,6 +485,48 @@ def middle(v: list[float]) -> float | None:
     return statistics.median(v) if len(v) >= LEAST else None
 
 
+def doubtful(days: dict[int, dict], near: list[dict[int, dict]]) -> dict[int, str]:
+    """{day: test} of the rain that the neighbours contradict. A thunderstorm can fall on one gauge only,
+    so these values are marked and never removed."""
+    own = {d: r["rain"] for d, r in days.items() if "rain" in r}
+    others = [{d: r["rain"] for d, r in o.items() if "rain" in r} for o in near]
+    others = [o for o in others if o]
+    if len(others) < LEAST:
+        return {}
+    around = {}   # rain of the closest neighbours of each day
+    for d in own:
+        v = []
+        for o in others:
+            if d in o:
+                v.append(o[d])
+                if len(v) == MOST:
+                    break
+        around[d] = v
+    ratio = [own[d] / m for d, v in around.items() if len(v) >= LEAST and (m := statistics.median(v)) >= 10]
+    usual = max(1, statistics.median(ratio)) if len(ratio) >= 30 else 1
+    out: dict[int, str] = {}
+    for d, x in own.items():
+        if x >= DAY_FAR[0]:
+            v = [max(k) for o in others if (k := [o[e] for e in (d - 1, d, d + 1) if e in o])][:MOST]
+            if len(v) >= LEAST and x >= DAY_FAR[1] * max(5, usual * statistics.median(v)) and x >= DAY_FAR[2] * max(v):
+                out[d] = "far"
+        five = range(d, d + 5)
+        if not all(e in own for e in five):
+            continue
+        total = sum(own[e] for e in five)
+        if total < SUM_FAR[0] and sum(max(around[e], default=0) for e in five) < LOW[0]:
+            continue
+        v = [sum(o[e] for e in five) for o in others if all(e in o for e in five)][:MOST]
+        if len(v) < LEAST:
+            continue
+        expected = usual * statistics.median(v)
+        if total >= SUM_FAR[0] and total >= SUM_FAR[1] * max(15, expected) and total >= SUM_FAR[2] * max(v):
+            out |= {e: "far" for e in five if own[e] >= 10 and own[e] >= 2 * usual * (middle(around[e]) or 0)}
+        elif statistics.median(v) >= LOW[0] and total <= LOW[1] * statistics.median(v) and total <= LOW[2] * min(v):
+            out |= {e: "low" for e in five if (middle(around[e]) or 0) >= 1 and own[e] <= 0.33 * middle(around[e])}
+    return out
+
+
 def compare(days: dict[int, dict], near: list[tuple[dict[int, dict], float | None]], height: float | None) -> list[tuple]:
     """Tests against the neighbours, all with values as they came: (variable, from, to, values, test, action)."""
     out = []
@@ -505,18 +552,24 @@ def compare(days: dict[int, dict], near: list[tuple[dict[int, dict], float | Non
             sums = [sum(o[d]["rain"] for d in list_ if "rain" in o.get(d, ())) for o, _ in near if sum("rain" in o.get(d, ()) for d in list_) >= 25][:MOST]
             if (middle(sums) or 0) >= DRY:
                 out.append(("rain", min(list_), max(list_), len(list_), "dry", "excluded"))
+    gone = {d for name, a, b, *_ in out if name == "rain" for d in range(a, b + 1)}
+    doubt = {d: t for d, t in doubtful(days, [o for o, _ in near]).items() if d not in gone}
+    for test in ("far", "low"):
+        out += [("rain", a, b, b - a + 1, test, "suspect") for a, b in runs(sorted(d for d, t in doubt.items() if t == test))]
     return out
 
 
 # --------------------------------------------------------------------- write
 
-def summary(days: dict[int, dict], lat: float | None = None) -> list[tuple]:
+def summary(days: dict[int, dict], lat: float | None = None, doubt=frozenset()) -> list[tuple]:
     """Months and years. Rain is the sum of the days with a value, with their number. A monthly
-    mean or maximum of the wind needs at most 10 missing days, and an annual one its 12 months."""
+    mean or maximum of the wind needs at most 10 missing days, and an annual one its 12 months.
+    The last column is the number of days with doubtful rain, which is part of the sum."""
     groups: dict[str, list[dict]] = {}
     for d, row in sorted(days.items()):
         groups.setdefault(dt.date.fromordinal(d).isoformat()[:7], []).append(row)
     out, years = [], {}
+    marked = collections.Counter(k for d in doubt for k in (dt.date.fromordinal(d).isoformat()[:7], dt.date.fromordinal(d).isoformat()[:4]))
     for month, rows in groups.items():
         y, m = map(int, month.split("-"))
         size = (dt.date(y + m // 12, m % 12 + 1, 1) - dt.date(y, m, 1)).days
@@ -537,7 +590,7 @@ def summary(days: dict[int, dict], lat: float | None = None) -> list[tuple]:
         most = [m["wind_max"] for *_, m in list_ if m["wind_max"] is not None]
         mean["wind_max"] = max(most) if len(most) == 12 else None
         out.append(line(year, sum(r for r, *_ in list_), [sum(n[i] for _, n, _ in list_) for i in range(3)], mean))
-    return out
+    return [(*r[:-1], marked[r[0]] or "") for r in out]
 
 
 def text(v, digits=1) -> str:
@@ -546,27 +599,27 @@ def text(v, digits=1) -> str:
 
 def line(period, rain, n, mean) -> tuple:
     return (period, text(rain) if n[0] else "", n[0], text(mean["temp"]), text(mean["tmin"]), text(mean["tmax"]), n[1], text(mean["wind"]), n[2], text(mean.get("wind_max")),
-            *(text(mean.get(k)) for k in ("humidity", "radiation", "evaporation")), text(mean.get("et0"), 0))
+            *(text(mean.get(k)) for k in ("humidity", "radiation", "evaporation")), text(mean.get("et0"), 0), "")
 
 
-def facts(days: dict[int, dict], periods: list[tuple]) -> dict:
-    """What the list of stations says about a series."""
+def facts(days: dict[int, dict], periods: list[tuple], doubt=frozenset()) -> dict:
+    """What the list of stations says about a series. Doubtful rain makes no record and no usual year."""
     iso = lambda d: dt.date.fromordinal(d).isoformat()
-    whole = [float(r[1]) for r in periods if len(r[0]) == 4 and r[2] >= 365]
+    whole = [float(r[1]) for r in periods if len(r[0]) == 4 and r[2] >= 365 and not r[-1]]
     out = {"from": iso(min(days)), "to": iso(max(days)), "years": len(whole), "rain_year": text(statistics.fmean(whole), 0) if len(whole) >= 10 else ""}
     for k in ("rain", "temp", "wind"):
         out[f"days_{k}"] = sum(k in r or (k == "temp" and "tmin" in r) for r in days.values())
     for name, key, pick in (("rain_max", "rain", max), ("wind_max", "wind_max", max), ("tmax", "tmax", max), ("tmin", "tmin", min)):
-        got = [(r[key], -d if pick is max else d) for d, r in days.items() if key in r]
+        got = [(r[key], -d if pick is max else d) for d, r in days.items() if key in r and not (key == "rain" and d in doubt)]
         if got:
             v, d = pick(got)
             out |= {name: text(v), f"{name}_day": iso(abs(d)), f"{key}_from": iso(min(d for d, r in days.items() if key in r))}
     return out
 
 
-def year_rows(id_: str, days: dict[int, dict]) -> dict[int, list[tuple]]:
+def year_rows(id_: str, days: dict[int, dict], doubt=frozenset()) -> dict[int, list[tuple]]:
     """{year: [(id, variable, values)]}: a value for each day of the year separated by spaces, "-" where
-    nothing was measured. The report of an event reads one of these files instead of every station."""
+    nothing was measured and "?" after doubtful rain. The report of an event reads one of these files instead of every station."""
     years: dict[int, dict[int, dict]] = {}
     for d, row in days.items():
         years.setdefault(dt.date.fromordinal(d).year, {})[d] = row
@@ -575,7 +628,7 @@ def year_rows(id_: str, days: dict[int, dict]) -> dict[int, list[tuple]]:
         first, last = dt.date(y, 1, 1).toordinal(), dt.date(y, 12, 31).toordinal()
         for k in EVENT:
             if any(k in r for r in rows.values()):
-                out.setdefault(y, []).append((id_, k, " ".join(text(rows.get(d, {}).get(k)) or "-" for d in range(first, last + 1))))
+                out.setdefault(y, []).append((id_, k, " ".join((text(rows.get(d, {}).get(k)) or "-") + ("?" if k == "rain" and d in doubt else "") for d in range(first, last + 1))))
     return out
 
 
@@ -594,8 +647,8 @@ def write(path: Path, header, rows) -> None:
     path.write_bytes(to_csv(header, rows))
 
 
-def day_rows(days: dict[int, dict]):
-    return [(dt.date.fromordinal(d).isoformat(), *(text(days[d].get(k)) for k in DAY[1:])) for d in sorted(days) if days[d]]
+def day_rows(days: dict[int, dict], doubt=frozenset()):
+    return [(dt.date.fromordinal(d).isoformat(), *(text(days[d].get(k)) for k in DAY[1:]), "rain" if d in doubt else "") for d in sorted(days) if days[d]]
 
 
 # ---------------------------------------------------------------------- IPMA
@@ -668,14 +721,19 @@ def _days(args):
     return days, flags + other_days(raw, s, days)
 
 
+def certain(days: dict[int, dict], doubt) -> dict[int, dict]:
+    """The days without the doubtful rain."""
+    return {d: {k: v for k, v in r.items() if k != "rain"} if d in doubt else r for d, r in days.items()}
+
+
 def _write(args):
-    out, id_, days, lat = args
-    periods = summary(days, lat)
-    if rows := counts(days):
+    out, id_, days, lat, doubt = args
+    periods = summary(days, lat, doubt)
+    if rows := counts(certain(days, doubt)):
         write(out / f"counts/{id_}.csv", COUNTS, rows)
-    write(out / f"days/{id_}.csv", DAY, day_rows(days))
+    write(out / f"days/{id_}.csv", (*DAY, "doubt"), day_rows(days, doubt))
     write(out / f"months/{id_}.csv", MONTH, periods)
-    return facts(days, periods)
+    return facts(days, periods, doubt)
 
 
 def _compare(args):
@@ -694,18 +752,19 @@ def build(raw: Path, out: Path) -> None:
             jobs.append((got[s["uid"]][0], near, s["altitude"]))
         for s, more in zip(some, pool.map(_compare, jobs, chunksize=2)):
             days, own = got[s["uid"]]
-            for name, a, b, *_ in more:
-                for d in range(a, b + 1):
+            s["doubt"] = {d for name, a, b, *_, action in more if action == "suspect" for d in range(a, b + 1)}
+            for name, a, b, *_, action in more:
+                for d in range(a, b + 1) if action == "excluded" else ():
                     for k in ("temp", "tmin", "tmax") if name == "temp" else (name,):
                         days.get(d, {}).pop(k, None)
             s["flags"] = own + more
             s["days"] = {d: r for d, r in days.items() if r}
         some = [s for s in some if s["days"]]
-        for s, f in zip(some, pool.map(_write, [(out, f"snirh-{s['uid']}", s["days"], s["lat"]) for s in some], chunksize=4)):
+        for s, f in zip(some, pool.map(_write, [(out, f"snirh-{s['uid']}", s["days"], s["lat"], s["doubt"]) for s in some], chunksize=4)):
             id_ = f"snirh-{s['uid']}"
             iso = lambda d: dt.date.fromordinal(d).isoformat()
             flags += [(id_, n, iso(a), iso(b), *rest) for n, a, b, *rest in sorted(s["flags"])]
-            listed.append(f | {"id": id_, "source": "SNIRH", "now": "", "daily": 1, "excluded": sum(x[3] for x in s["flags"]), **{k: s[k] for k in ("code", "name", "lat", "lon", "altitude", "status")}})
+            listed.append(f | {"id": id_, "source": "SNIRH", "now": "", "daily": 1, "excluded": sum(x[3] for x in s["flags"] if x[-1] == "excluded"), "doubt": len(s["doubt"]) or "", **{k: s[k] for k in ("code", "name", "lat", "lon", "altitude", "status")}})
     for code, (name, lat, lon, height, now) in LONG.items():
         id_ = f"ipma-{code}"
         periods = long_months(raw / (f"{code}-tx-tn-prec.xlsx" if code != "535" else "535-tx-tn-prec-press-hom.xlsx"))
@@ -716,7 +775,7 @@ def build(raw: Path, out: Path) -> None:
                "years": len(whole), "rain_year": text(statistics.fmean(whole), 0) if len(whole) >= 10 else ""}
         if code == "535":
             days = lisbon(raw)
-            write(out / f"days/{id_}.csv", DAY, day_rows(days))
+            write(out / f"days/{id_}.csv", (*DAY, "doubt"), day_rows(days))
             write(out / f"counts/{id_}.csv", COUNTS, counts(days))
             f = facts(days, [])
             row |= {k: v for k, v in f.items() if re.match(r"rain_max|tm", k)} | {"daily": 1}
@@ -731,7 +790,7 @@ def build(raw: Path, out: Path) -> None:
     for s in some:
         id_ = f"snirh-{s['uid']}"
         if area[id_]:
-            for y, rows in year_rows(id_, s["days"]).items():
+            for y, rows in year_rows(id_, s["days"], s["doubt"]).items():
                 files.setdefault((area[id_], y), []).extend(rows)
     for (code, y), rows in files.items():
         write(out / f"years/{code}/{y}.csv", ("id", "variable", "values"), sorted(rows))
@@ -740,9 +799,9 @@ def build(raw: Path, out: Path) -> None:
     today = dt.date.today().toordinal()
     write(out / "recent.csv", RECENT, [tuple(text(row[k], 4) if k in ("lat", "lon") else row.get(k, "") for k in RECENT) for s in some if s["lat"] is not None
                                        for row in [{"id": f"snirh-{s['uid']}", "name": s["name"].replace(",", ""), "lat": s["lat"], "lon": s["lon"], "from": dt.date.fromordinal(min(s["days"])).year,
-                                                    "to": dt.date.fromordinal(max(s["days"])).year} | recent(s["days"], today)]])
+                                                    "to": dt.date.fromordinal(max(s["days"])).year} | recent(certain(s["days"], s["doubt"]), today)]])
     (out / "index.json").write_text(json.dumps({"made": dt.date.today().isoformat(), "last": max(r["to"] for r in listed if r["source"] == "SNIRH"), "stations": len(listed)}) + "\n", encoding="utf-8")
-    print(f"ok history: {len(listed)} series, {sum(r['excluded'] for r in listed)} values left out")
+    print(f"ok history: {len(listed)} series, {sum(r['excluded'] for r in listed)} values left out, {sum(f[4] for f in flags if f[-1] == 'suspect')} doubtful")
 
 
 def main(argv=None) -> int:
