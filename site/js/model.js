@@ -435,3 +435,19 @@ export function areaAt(point, features, strict = false) {
   }
   return best;
 }
+
+/** Coast and national border: the sides of the areas that belong to one area only. */
+export function outerLines(features) {
+  const rings = features.flatMap((f) => (f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates).flat());
+  const key = (a, b) => [a.join(), b.join()].sort().join("|"), times = new Map(), lines = [];
+  for (const r of rings) for (let i = 1; i < r.length; i++) { const k = key(r[i - 1], r[i]); times.set(k, (times.get(k) ?? 0) + 1); }
+  for (const r of rings) {
+    let line = null;
+    for (let i = 1; i < r.length; i++) {
+      if (times.get(key(r[i - 1], r[i])) > 1) line = null;
+      else if (line) line.push(r[i]);
+      else lines.push(line = [r[i - 1], r[i]]);
+    }
+  }
+  return lines;
+}

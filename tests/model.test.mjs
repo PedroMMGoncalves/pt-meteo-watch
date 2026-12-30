@@ -168,3 +168,10 @@ test("the headline names each rise in level, in order", () => {
   assert.deepEqual(say([w("yellow", 14), w("orange", 20)], 1), ["Laranja: amanhã, a partir das 09:00"]);
   assert.deepEqual(say([w("yellow", 14)], 2), []);
 });
+
+test("outerLines keeps the outline and drops the sides shared by two areas", () => {
+  const area = (r) => ({ geometry: { type: "Polygon", coordinates: [r] } });
+  const lines = m.outerLines([area([[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]]), area([[1, 0], [2, 0], [2, 1], [1, 1], [1, 0]])]);
+  assert.equal(lines.reduce((n, l) => n + l.length - 1, 0), 6);
+  assert.ok(!lines.some((l) => l.some((p, i) => i && p[0] === 1 && l[i - 1][0] === 1)));
+});

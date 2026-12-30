@@ -91,6 +91,7 @@ const slots = []; // [main, inset, inset]: {map, image, areas, region}
 
 function createMaps() {
   const boxes = [$("map"), ...document.querySelectorAll(".insetmap")];
+  const outside = state.areas.features.flatMap((f) => (f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates).map((p) => p[0].map(([x, y]) => [y, x])));
   boxes.forEach((el, i) => {
     const main = i === 0;
     const map = L.map(el, {
@@ -108,10 +109,18 @@ function createMaps() {
     map.createPane("fronts").style.zIndex = 214;
     map.createPane("lines").style.zIndex = 211;
     map.createPane("plates").style.zIndex = 214;
+    map.createPane("shade").style.zIndex = 210; // over the satellite only
     map.createPane("casing").style.zIndex = 390; // dark edge under the limits, above every layer
     map.createPane("names").style.zIndex = 610;
-    // White lines on white clouds cannot be seen: each one goes over a wider dark line
-    L.geoJSON(state.areas, { pane: "casing", interactive: false, style: { fill: false, color: "#0B1216", weight: main ? 4.5 : 3, opacity: 0.8 } }).addTo(map);
+    // White lines on white clouds cannot be seen: each one goes over a wider dark line, the sea and
+    // the neighbours are darkened, and the coast and the border are heavier than the districts
+    const k = unit(), outer = m.outerLines(state.areas.features).map((l) => l.map(([x, y]) => [y, x])), edge = { pane: "casing", interactive: false };
+    L.layerGroup([
+      L.polygon([[[-85, -400], [-85, 400], [85, 400], [85, -400]], ...outside], { ...edge, pane: "shade", stroke: false, fillColor: "#060B0E", fillOpacity: 0.28 }),
+      L.geoJSON(state.areas, { ...edge, style: { fill: false, color: "#0B1216", weight: (main ? 3.2 : 2.2) * k, opacity: 0.7 } }),
+      L.polyline(outer, { ...edge, color: "#060B0E", weight: (!main ? 4.5 : small() ? 5.5 : 8) * k, opacity: 0.85 }),
+      L.polyline(outer, { ...edge, color: "#fff", weight: (!main ? 1.8 : small() ? 2.2 : 3.4) * k }),
+    ]).addTo(map);
     const areas = L.geoJSON(state.areas, {
       onEachFeature: (f, layer) => layer.on("click", (e) => pickArea(i, f.properties.code, e)),
     });
@@ -290,7 +299,7 @@ function drawAreas() {
       const tiny = on && m.regionOf(code) !== "c" && (inset || wide(slot.region));
       layer.setStyle({
         color: sel && !tiny ? "#fff" : none ? (calm ? COLOR.green : "#fff") : COLOR[s.level],
-        weight: none ? (sel ? 3 : inset ? 1.1 : 1.6) : tiny ? 7 * unit() : sel || s.level === "red" ? 3 : 2,
+        weight: none ? (sel ? 3 : inset ? 0.7 : 1.1) : tiny ? 7 * unit() : sel || s.level === "red" ? 3 : 2,
         opacity: 1,
         fillColor: on ? COLOR[s.level] : "#fff",
         fillOpacity: ["incendio", "terreno"].includes(state.extra) && m.regionOf(code) === "c" ? 0 : on ? { yellow: 0.28, orange: 0.42, red: 0.62 }[s.level] : sel ? 0.14 : 0,
@@ -672,7 +681,8 @@ function drawDots() {
     const inset = slot !== slots[0], extent = L.latLngBounds(sat.bounds(slot.region)), radius = dotRadius(slot, inset);
     for (const p of points) {
       if (!extent.contains([p.lat, p.lon])) continue;
-      addMark(slot.dots, { ...p, look: p.look || "other" }, radius, { selected: p.id === state.station, interactive: !(inset && small()) }).on("click", () => openStation(p.id));
+      addMark(slot.dots, { ...p, look: p.look || "other" }, p.lon < -12 && (inset || ["a", "p"].includes(slot.region)) ? radius * 0.62 : radius, // the circles hid the islands
+        { selected: p.id === state.station, interactive: !(inset && small()) }).on("click", () => openStation(p.id));
     }
   }
   state.points = points;
