@@ -6,9 +6,10 @@ The stations of IPMA publish only the hourly mean wind. Aerodromes report gusts.
 Usage:
     python scripts/metar.py [--data DIR]                         # reports since the last run
     python scripts/metar.py [--data DIR] --past LPPT 2025-03-19T22:00 2025-03-20T06:00
+    python scripts/metar.py [--data DIR] --past all 2018-10-13T00:00 2018-10-15T01:00
 
 Source: Aviation Weather Center (NOAA), which keeps 30 days. With --past, one request to the
-Iowa Environmental Mesonet for one aerodrome. It refuses frequent requests: do not loop.
+Iowa Environmental Mesonet, for one aerodrome or for all. It refuses frequent requests: do not loop.
 
 Design rules
 - The raw report is kept, and the wind read from it is beside it, in knots as reported.
@@ -17,6 +18,8 @@ Design rules
 
 - data/metar/days.csv has one row per aerodrome and UTC day, made again from the reports of the
   days that changed: highest mean wind, highest gust and its time, and the number of reports.
+- data/metar/past.json lists the days from before the archive that were added with --past, so that
+  the page knows which files exist.
 
 Methodological limits
 - A gust is reported only when it exceeds the mean wind by a margin (10 kt in the ICAO rules).
@@ -55,6 +58,7 @@ USER_AGENT = "weather-observations-archive/1.0"
 TIMEOUT = 15             # seconds for each request
 PATIENCE = 35            # seconds after which no new request starts: the workflow step has 1 min
 FIRST, LONGEST = 24, 96  # hours asked for in the first run, and at most after a pause
+FIRST_DAY = "2026-12-28"  # the archive has every day from here on
 ROWS_MAX = 400           # an answer of the source stops here without saying so
 ROWS_ASKED = 300
 
@@ -151,8 +155,8 @@ def hours_due(data: Path, now: dt.datetime) -> int:
     return min(LONGEST, max(3, math.ceil(gone) + 2))
 
 
-def fetch(url: str) -> bytes:
-    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": USER_AGENT}), timeout=TIMEOUT) as r:
+def fetch(url: str, timeout: int = TIMEOUT) -> bytes:
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": USER_AGENT}), timeout=timeout) as r:
         return r.read()
 
 
@@ -190,23 +194,26 @@ def update(data: Path, now: dt.datetime, get=fetch) -> list[str]:
     return problems
 
 
-def past(data: Path, station: str, start: str, end: str, get=fetch) -> int:
-    """Add old reports of one aerodrome, with one request."""
-    query = urllib.parse.urlencode({"station": station, "data": "metar", "sts": start + "Z", "ets": end + "Z", "tz": "UTC",
+def past(data: Path, station: str, start: str, end: str, get=lambda url: fetch(url, 100)) -> int:
+    """Add old reports of one aerodrome, or of all, with one request."""
+    query = urllib.parse.urlencode({"station": STATIONS if station == "all" else station, "data": "metar", "sts": start + "Z", "ets": end + "Z", "tz": "UTC",
                                     "format": "onlycomma", "report_type": [3, 4]}, doseq=True)
     table = csv.DictReader(io.StringIO(get(f"{IEM}?{query}").decode()))
     if table.fieldnames != ["station", "valid", "metar"]:
         raise ValueError(f"unknown answer: {str(table.fieldnames)[:200]}")
-    return store(data, [row(r["metar"], dt.datetime.fromisoformat(r["valid"]), "iem") for r in table if r["metar"] not in ("", "M")])
+    added = store(data, [row(r["metar"], dt.datetime.fromisoformat(r["valid"]), "iem") for r in table if r["metar"] not in ("", "M")])
+    days = sorted(f.stem for f in (data / "metar").glob("[0-9]*/*.csv") if f.stem < FIRST_DAY)
+    write_atomic(data / "metar" / "past.json", (json.dumps(days, indent=1) + "\n").encode())
+    return added
 
 
 def main(argv=None, now=None, get=fetch) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--data", type=Path, default=Path("data"))
-    ap.add_argument("--past", nargs=3, metavar=("STATION", "FROM", "TO"), help="old reports of one aerodrome, UTC times")
+    ap.add_argument("--past", nargs=3, metavar=("STATION", "FROM", "TO"), help="old reports of one aerodrome or of all, UTC times")
     a = ap.parse_args(argv)
     if a.past:
-        print(f"metar: {past(a.data, *a.past, get)} old reports added")
+        print(f"metar: {past(a.data, *a.past, *(() if get is fetch else (get,)))} old reports added")
         summarise(a.data)
         return 0
     problems = update(a.data, now or dt.datetime.now(dt.timezone.utc), get)

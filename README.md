@@ -45,6 +45,9 @@ what was warned can be compared with what was measured.
 | `data/fronts/YYYY-MM.jsonl` | History of the fronts: one line per chart, by month of publication | when a chart is new |
 | `data/criteria/<time>.txt` | Text of IPMA's warning criteria, one file per version | read daily, on change |
 | `data/fire/YYYY.csv` | IPMA's fire risk class of the 278 mainland municipalities | read every 6 h, one row per day |
+| `data/fire/tomorrow-YYYY.csv` | The same class, forecast on the day before | read every 6 h, one row per day |
+| `data/forecasts/cities-YYYY-MM.csv`, `sea-YYYY-MM.csv` | IPMA's forecasts for the cities and the coast, today and the next two days: one row per change | read every 3 h |
+| `data/municipal/YYYY-MM.csv` | IPMA's daily rain and temperature of the 278 mainland municipalities, since 9 December 2026 | twice a day |
 | `pressure.gz` in branch `model` | Sea level pressure of the newest ICON run, without history | when a run is new |
 | `data/spain/latest.json` | Warnings of AEMET for the zones of Spain near Portugal, without history | hourly |
 | `data/burnt/latest.json` | Burnt areas of the last 12 months, 10 ha or more, simplified, without history | daily |
@@ -66,6 +69,15 @@ available: a total over few hours is not a daily total.
 
 These sources replace their data and keep no public history that we know of, so an hour or
 a day that is not read is lost. `data/runs` also records each reading of the radar, criteria and fire risk.
+
+**Forecasts** (`scripts/forecasts.py`): IPMA replaces them several times a day. A row is added only
+when the forecast for a place and day changes, so the forecast in force at some time is the last row
+published before it. They are kept to compare them with what happened.
+
+**Values by municipality** (`scripts/municipal.py`): IPMA publishes only the last 20 days. They are
+estimates made by IPMA from its stations, by inverse distance, and are kept as published. One broken
+gauge spreads to its neighbours: on 17 December 2026 Matosinhos has 251 mm with a rate of 816. A
+`rate_max` above 300 says that the rain of that row is doubtful.
 
 **Radar rain** (`scripts/radar_rain.py`): the 1 h total (ACRR) of the EUMETNET OPERA composite,
 in the 2 km pixel of each of the 177 mainland stations. It is an estimate, not a measurement

@@ -112,7 +112,7 @@ class Fire(Folder):
     def test_one_row_per_day_and_a_row_for_a_revision(self):
         self.run_it("fire", lambda url: fire())
         self.run_it("fire", lambda url: fire(), NOW + 6 * HOUR)
-        self.assertEqual(len(self.rows()), 1)
+        self.assertEqual((len(self.rows()), len(self.rows("tomorrow-2026.csv"))), (1, 1))
         self.assertEqual((self.rows()[0]["date"], self.rows()[0]["fetched_at"], self.rows()[0]["1824"]),
                          ("2026-12-29", "2026-12-29T14:11:00Z", "5"))
         self.run_it("fire", lambda url: fire(classes=(1, 3, 5)), NOW + 7 * HOUR, "--force")

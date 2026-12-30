@@ -10,6 +10,7 @@ Writes
     DIR/fronts/YYYY-MM.jsonl    one line for each chart, by month of publication
     DIR/criteria/<time>.txt     text of IPMA's page of warning criteria, one file per version
     DIR/fire/YYYY.csv           IPMA's fire risk class of each mainland municipality, one row per day
+    DIR/fire/tomorrow-YYYY.csv  the same, forecast on the day before
 
 Nothing is written when nothing is new. Each reading of IPMA is recorded in DIR/runs, so
 "no change" can be told from "not read".
@@ -38,7 +39,7 @@ from archive import (BASE, ERRORS, USER_AGENT, SourceError, append_csv, describe
                      read_csv, write_atomic)
 
 CRITERIA_URL = "https://www.ipma.pt/pt/enciclopedia/otempo/sam/index.html?page=criterios.xml"
-FIRE_URL = BASE + "forecast/meteorology/rcm/rcm-d0.json"
+FIRE_URL = BASE + "forecast/meteorology/rcm/rcm-d{}.json"  # 0 today, 1 tomorrow
 # A little less than 24 h and 6 h, so that a run that starts slightly early is not skipped.
 INTERVAL = {"criteria": dt.timedelta(hours=23, minutes=30), "fire": dt.timedelta(hours=5, minutes=30)}
 TOLERANCE = 0.02  # degrees
@@ -218,14 +219,20 @@ def fire_classes(payload: object) -> tuple[tuple, dict[str, str]]:
 
 
 def keep_fire(data: Path, now: dt.datetime, get) -> tuple[int, int]:
-    """Append the classes of day 0. A revision by IPMA adds a row with a later fetched_at."""
-    (day, run, file_date), values = fire_classes(json.loads(get(FIRE_URL)))
+    """Today and tomorrow. Tomorrow comes last: if it fails, today is already saved."""
+    parts = [keep_fire_day(data, now, get, *k) for k in ((0, ""), (1, "tomorrow-"))]
+    return parts[0][0], sum(added for _, added in parts)
+
+
+def keep_fire_day(data: Path, now: dt.datetime, get, ahead: int, name: str) -> tuple[int, int]:
+    """Append the classes of one day. A revision by IPMA adds a row with a later fetched_at."""
+    (day, run, file_date), values = fire_classes(json.loads(get(FIRE_URL.format(ahead))))
     folder = data / "fire"
     codes = sorted(values)
     # A new municipality needs another header, and old files are never rewritten.
-    path = next((folder / f"{day[:4]}{tail}.csv" for tail in ("", *(f"-{n}" for n in range(2, 100)))
-                 if not (folder / f"{day[:4]}{tail}.csv").exists()
-                 or set(codes) <= set(read_header(folder / f"{day[:4]}{tail}.csv"))))
+    path = next((folder / f"{name}{day[:4]}{tail}.csv" for tail in ("", *(f"-{n}" for n in range(2, 100)))
+                 if not (folder / f"{name}{day[:4]}{tail}.csv").exists()
+                 or set(codes) <= set(read_header(folder / f"{name}{day[:4]}{tail}.csv"))))
     if path.exists() and len(codes) < len(read_header(path)) - len(FIRE_HEADER) - 28:
         raise SourceError(f"fire: only {len(codes)} municipalities")
     header = (*FIRE_HEADER, *codes) if not path.exists() else tuple(read_header(path))
@@ -244,11 +251,11 @@ def read_header(path: Path) -> list[str]:
 
 # ------------------------------------------------------------------------ main
 
-def due(data: Path, dataset: str, now: dt.datetime) -> bool:
+def due(data: Path, dataset: str, now: dt.datetime, interval: dt.timedelta | None = None) -> bool:
     """The last reading without error is older than the interval."""
     last = max((r["fetched_at"] for path in sorted((data / "runs").glob("*.csv"))[-2:] for r in read_csv(path)
                 if r["dataset"] == dataset and r["status"] == "ok"), default=None)
-    return last is None or now - dt.datetime.fromisoformat(last) >= INTERVAL[dataset]
+    return last is None or now - dt.datetime.fromisoformat(last) >= (interval or INTERVAL[dataset])
 
 
 def main(argv=None, now=None, get=fetch) -> int:

@@ -20,7 +20,7 @@ jobs:
     permissions:
       contents: write
     runs-on: ubuntu-latest
-    timeout-minutes: 20 # more than the limits of all steps together
+    timeout-minutes: 22 # more than the limits of all steps together
     steps:
       - uses: actions/checkout@v7
         with:
@@ -73,6 +73,19 @@ jobs:
         continue-on-error: true
         timeout-minutes: 1
         run: python3 scripts/keep.py fire
+
+      # Forecasts for cities and coast, and daily values by municipality: IPMA keeps neither
+      - name: Forecasts
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 1
+        run: python3 scripts/forecasts.py
+
+      - name: Municipalities
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 1
+        run: python3 scripts/municipal.py
 
       # Rain of the last 7 and 30 days for the map, made from the data above.
       - name: Rain totals
