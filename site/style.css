@@ -61,10 +61,10 @@ header>.mark{margin-right:-.5rem;padding:0;border-radius:0;width:2.125rem;height
 #notice{position:fixed;left:50%;bottom:1.25rem;z-index:3000;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 1.75rem);padding:.625rem 1rem;border-radius:.375rem;background:#EDF3F5;color:#0B1216;font-weight:600}
 #problem,.noscript{padding:.625rem 1.25rem;background:#4A2A12;color:#fff}
 
-/* Wide: map and side panel fill the window, and the timeline shows below them. */
-main{--side:clamp(26.5rem,28vw,38rem);--bar:4.375rem;--maph:max(32rem,100svh - 18rem);
+/* Wide: all in one screen. The side panel has the whole height, beside the map and the timeline. */
+main{--side:clamp(26.5rem,28vw,38rem);--bar:4.375rem;--time:clamp(12.75rem,26svh,23rem);--maph:max(28rem,100svh - 3.5rem - var(--time));min-height:calc(100svh - 3.5rem);
 display:grid;grid-template-columns:minmax(0,1fr) var(--side);grid-template-rows:auto minmax(0,1fr) auto;
-grid-template-areas:"map head" "map side" "time time"}
+grid-template-areas:"map head" "map side" "time side"}
 #headline{grid-area:head;padding:.25rem 1.25rem .5rem 1.125rem}
 /* The bar has the colour of the highest warning in force. */
 #status{padding-left:.75rem;border-left:.3125rem solid var(--c,#6E8088);border-radius:.1875rem}
@@ -78,7 +78,8 @@ grid-template-areas:"map head" "map side" "time time"}
 #place select:disabled{border-color:var(--line);color:#8FA3AB}
 #mapbox{grid-area:map;position:relative;height:var(--maph);overflow:hidden;background:#14202A;container-type:size}
 aside{grid-area:side;display:flex;flex-direction:column;padding:0 1.25rem 0 1.125rem;height:0;min-height:100%}
-#timeline{grid-area:time;padding:.5rem 1.25rem 0}
+#timeline{grid-area:time;display:flex;flex-direction:column;box-sizing:border-box;max-height:var(--time);padding:.5rem 1.25rem 0}
+#timeline>*{flex:none}
 
 /* map */
 #map,.insetmap{position:absolute;inset:0;background:#14202A;font:inherit}
@@ -381,7 +382,7 @@ aside #station{border-color:var(--accent);background:var(--raised)}
 #slider::-moz-range-track{height:.375rem;border-radius:.1875rem;background:linear-gradient(90deg,#5CC3EA 15%,#3A4E5A 15%)}
 #slider::-webkit-slider-thumb{-webkit-appearance:none;width:1.125rem;height:1.125rem;margin-top:-.375rem;border:3px solid var(--accent);border-radius:50%;background:#fff}
 #slider::-moz-range-thumb{width:1.125rem;height:1.125rem;border:3px solid var(--accent);border-radius:50%;background:#fff}
-#rows{max-height:25.75rem;overflow-y:auto;border-top:1px solid #33444C;scrollbar-gutter:auto}
+#timeline>#rows{flex:0 1 auto;min-height:0;overflow-y:auto;border-top:1px solid #33444C;scrollbar-gutter:auto}
 .rowsin{position:relative}
 .row{width:100%;border-radius:3px;align-items:center;position:relative}
 .row+.row{box-shadow:0 -1px #FFFFFF14}
@@ -424,6 +425,8 @@ footer>div{max-width:95rem}
 @media (min-width:110em){
   .tool{flex-direction:row;gap:.5rem;padding:0 .75rem;font-size:.875rem}
 }
+/* Beside a tall panel the bar of the timeline has no room for the hint. */
+@media (max-width:99.9375em){.hint{display:none}}
 /* The panel fades at the bottom where there is more to scroll to. */
 @media (min-width:80em){
   #panes{padding-bottom:1.5rem;-webkit-mask:linear-gradient(#000 calc(100% - 1.5rem),#0000);mask:linear-gradient(#000 calc(100% - 1.5rem),#0000)}
@@ -431,10 +434,13 @@ footer>div{max-width:95rem}
 /* Very wide monitors: the side panel has room for two columns. */
 @media (min-width:137.5em) and (min-aspect-ratio:2/1){
   main{--side:clamp(52rem,40vw,72rem)}
+  /* The summary leaves half of it empty, so the warnings are beside it. */
+  #panes:has(>#p-resumo:not([hidden])){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 .875rem;align-items:start}
+  #panes:has(>#p-resumo:not([hidden]))>:is(#p-resumo,#p-avisos){display:block!important;columns:auto}
 }
 /* Portrait monitors and tablets: one column, and the side panel in two when it fits. */
 @media (max-width:79.9375em){
-  main{--maph:clamp(36rem,64svh,80rem);grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-template-areas:"head" "map" "time" "side"}
+  main{--time:none;--maph:clamp(36rem,64svh,80rem);min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-template-areas:"head" "map" "time" "side"}
   aside{height:auto;padding:1.125rem .875rem 0}
   #panes{flex:none;overflow:visible}
   #headline{padding:0 .875rem .625rem}
@@ -451,7 +457,6 @@ footer>div{max-width:95rem}
   #layersbtn[aria-expanded=false]+#controls{display:none}
   #mapnow button,#legendtoggle,#clearlayers,#stationlist .link,.scalebox summary,.scalebox button,.bar button{min-height:2.75rem}
   .scale{height:4rem}
-  #rows{max-height:none}
   #quick{display:flex;align-items:center;gap:.75rem;margin:.25rem .875rem 0}
   #quick #cursor{flex:none;min-width:8.5rem;font-size:.875rem}
   #slider,#quick #slider{height:2.75rem}

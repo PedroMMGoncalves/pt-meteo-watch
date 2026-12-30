@@ -513,12 +513,12 @@ function drawTimeline() {
     const l = m.local(n), p = m.toPos(n, t0);
     return p < (small() ? 24 : 17.5) || p > 97 ? "" : `<span style="left:${p}%">${m.typeName(l.week)}<span class="d" style="position:static;padding:0"> ${l.day}</span></span>`;
   }).join("")}`;
-  const lane = (small() ? 30 : 26) / 16, chosen = selectedAreas(), mine = starred();
+  const lane = (small() ? 30 : 26) / 16, chosen = selectedAreas(), mine = starred(), width = $("rows").clientWidth - 150 * unit();
   const rows = m.areaRows(shown() ?? []).sort((a, b) => mine.includes(b.area) - mine.includes(a.area)).map((r) => {
     const at = m.lanes(r.warnings), count = Math.max(...at) + 1;
     const bars = r.warnings.map((w, i) => {
       const a = m.toPos(w.start, t0), b = m.toPos(w.end, t0);
-      return `<i class="${w.level} ${m.stateAt(w, t)}" style="left:${a}%;width:${Math.max(b - a, 0.5)}%;top:${at[i] * lane + 0.1875}rem">${esc(`${m.typeShort(w.type)}, ${m.LEVEL_NAME[w.level]}`)}</i>`;
+      return `<i class="${w.level} ${m.stateAt(w, t)}" style="left:${a}%;width:${Math.max(b - a, 0.5)}%;top:${at[i] * lane + 0.1875}rem">${esc(((b - a) / 100) * width < 80 * unit() ? m.typeShort(w.type) : `${m.typeShort(w.type)}, ${m.LEVEL_NAME[w.level]}`)}</i>`;
     }).join("") + Array.from({ length: count }, (_, i) => {
       // On a phone the bars are too short for text: one name for each lane, beside its bars.
       const own = r.warnings.filter((w, j) => at[j] === i), a = m.toPos(own[0].start, t0), b = m.toPos(own.at(-1).end, t0);
@@ -532,7 +532,7 @@ function drawTimeline() {
   }).join("");
   const guides = nights.map((n) => `<u style="left:${m.toPos(n, t0)}%"></u>`).join("");
   const empty = shown() ? doubt() ? "Avisos por confirmar." : "Nenhuma área com avisos nos próximos 3 dias." : state.warningsError ? "Avisos indisponíveis." : "";
-  $("rows").innerHTML = rows ? `<div class="rowsin"><div class="guides"><s></s>${guides}<u class="cur" style="left:${pos}%"></u></div>${rows}</div>` : `<p class="muted legend">${empty}</p>`;
+  $("rows").innerHTML = rows ? `<div class="rowsin"><div class="guides"><s></s>${guides}<u class="cur" style="left:${pos}%"></u></div>${rows}</div><p class="muted legend">Preenchido: em vigor no momento escolhido. Só contorno: por começar. Horas de Portugal continental (nos Açores, menos 1 h).</p>` : `<p class="muted legend">${empty}</p>`;
 }
 
 function select(next) {
