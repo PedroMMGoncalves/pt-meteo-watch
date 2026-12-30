@@ -57,6 +57,9 @@ jobs:
       - name: Marks of the rain gauges
         run: python3 scripts/build_marks.py out
 
+      - name: Climate normals
+        run: python3 scripts/build_climate.py out
+
       - name: Last value of each series
         run: python3 scripts/snirh.py state raw out/snirh.json
 

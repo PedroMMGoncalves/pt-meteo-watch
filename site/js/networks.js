@@ -64,17 +64,24 @@ export function icon(net, look = "full", color = "#6FD3B5") {
 
 const plain = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const km = ([a, b], s) => 111.2 * Math.hypot(a - s.lat, (b - s.lon) * Math.cos((a * Math.PI) / 180));
+/** Name of the municipality of a station, from data/places.json and data/towns.json. */
+export function towns(places, list) {
+  const names = new Map((list ?? []).map((t) => [t.code, t.name]));
+  return (s) => names.get(places?.[s.id]) ?? "";
+}
 /** Stations for the list: of a network and with words that start as the text. Those with that
- *  very name come first, then those with a recent value, the nearest first when a point is given.
- *  `also` has the other names of a station, such as the code of an aerodrome. */
+ *  very name come first, then those with the words in the name, before those with them in the
+ *  municipality; then those with a recent value, the nearest first when a point is given.
+ *  `also` has the other names of a station, such as the code of an aerodrome, and `town` its municipality. */
 export function pick(stations, { net = "T", text = "", at = null }) {
   const split = (s) => plain(s).split(/[^a-z0-9]+/).filter(Boolean), words = split(text), whole = words.join(" ");
   const same = (s) => whole !== "" && split(s.name).join(" ") === whole;
+  const inName = (s) => { const names = split(`${s.name} ${s.also ?? ""}`); return words.every((w) => names.some((x) => x.startsWith(w))); };
   return stations.filter((s) => {
     if (net !== "T" && s.net !== net) return false;
-    const names = words.length ? split(`${s.name} ${s.also ?? ""}`) : [];
+    const names = words.length ? split(`${s.name} ${s.also ?? ""} ${s.town ?? ""}`) : [];
     return words.every((w) => names.some((x) => x.startsWith(w)));
   })
     .map((s) => ({ ...s, km: at ? km(at, s) : null }))
-    .sort((a, b) => same(b) - same(a) || !a.value - !b.value || (at ? a.km - b.km : a.name.localeCompare(b.name, "pt")));
+    .sort((a, b) => same(b) - same(a) || (words.length ? inName(b) - inName(a) : 0) || !a.value - !b.value || (at ? a.km - b.km : a.name.localeCompare(b.name, "pt")));
 }

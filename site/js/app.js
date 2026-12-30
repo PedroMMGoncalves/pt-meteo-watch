@@ -901,11 +901,11 @@ const LIST = 8;
 function drawList() {
   if (state.tab !== "tempo") return;
   const mine = myAreas(), town = townNow();
-  const all = allStations(), text = $("find").value.trim(), at = town?.at, here = all.filter((s) => { if (!mine) return true; if (!areaOfStation.has(s.id)) areaOfStation.set(s.id, s.area ?? m.areaAt([s.lon, s.lat], state.areas.features)); return mine.includes(areaOfStation.get(s.id)); });
+  const townOf = nt.towns(state.places, state.towns), all = allStations().map((s) => ({ ...s, town: townOf(s) })), text = $("find").value.trim(), at = town?.at, here = all.filter((s) => { if (!mine) return true; if (!areaOfStation.has(s.id)) areaOfStation.set(s.id, s.area ?? m.areaAt([s.lon, s.lat], state.areas.features)); return mine.includes(areaOfStation.get(s.id)); });
   const local = nt.pick(here, { net: state.listNet, text, at }), away = Boolean(mine && text && !local.length);
   const found = away ? nt.pick(all, { net: state.listNet, text, at }) : local, shown = found.slice(0, state.listAll ? 60 : LIST);
   $("listnets").innerHTML = ["T", "I", "A", "S"].map((net) => `<button type="button" data-listnet="${net}" aria-pressed="${net === state.listNet}">${nt.NETS[net]}</button>`).join("");
-  $("stationlist").innerHTML = (shown.length ? `${away ? `<p class="muted">Nenhuma em ${esc(pl.nameOf({ ...state.place, town: "" }, state.towns))}. No resto do país:</p>` : ""}<ul class="facts">${shown.map((s) => `<li>${s.silent ? `<span>${esc(s.name)}</span>` : `<button type="button" class="link" data-station="${esc(s.id)}">${esc(s.name)}</button>`}<strong>${s.value || "–"}</strong><small>${nt.icon(s.net, "open")} ${s.net === "A" ? "Aeródromo" : nt.NETS[s.net]}, ${s.note}${s.km === null ? "" : `, a ${fmt(s.km, 0)} km`}</small></li>`).join("")}</ul>` : "<p>Nenhuma estação com este nome.</p>")
+  $("stationlist").innerHTML = (shown.length ? `${away ? `<p class="muted">Nenhuma em ${esc(pl.nameOf({ ...state.place, town: "" }, state.towns))}. No resto do país:</p>` : ""}<ul class="facts">${shown.map((s) => `<li>${s.silent ? `<span>${esc(s.name)}</span>` : `<button type="button" class="link" data-station="${esc(s.id)}">${esc(s.name)}</button>`}<strong>${s.value || "–"}</strong><small>${nt.icon(s.net, "open")} ${s.net === "A" ? "Aeródromo" : nt.NETS[s.net]}${s.town ? `, ${esc(s.town)}` : ""}, ${s.note}${s.km === null ? "" : `, a ${fmt(s.km, 0)} km`}</small></li>`).join("")}</ul>` : "<p>Nenhuma estação com este nome ou município.</p>")
     + (found.length > LIST ? `<button type="button" class="link" id="listall" aria-expanded="${state.listAll}">${state.listAll ? "Mostrar menos" : `Mostrar mais (${found.length})`}</button>` : "")
     + (state.listAll && found.length > 60 ? '<p class="muted">São mostradas as primeiras 60. Procure pelo nome ou escolha um local.</p>' : "")
     + (!state.snirh || !state.reports ? `<p class="muted">${state.failed.has("snirh") || state.failed.has("gust") ? "Dados dos aeródromos ou do SNIRH indisponíveis. Nova tentativa em breve." : "A ler os aeródromos e o SNIRH…"}</p>` : "");
@@ -2118,6 +2118,8 @@ tg.setup({ redraw: drawTown });
 hm.setup({ archive: ARCHIVE, slots, state, cursor, now, isWide: wide, small, reload: loadExtra });
 [state.areas, state.towns] = await Promise.all([sat.get("data/areas.json").then((r) => r.json()), tw.loadTowns().catch((e) => { console.error(e); state.townsError = true; return []; })]);
 state.place = savedPlace();
+// Only for the search and the list of stations, which work without it
+sat.get("data/places.json").then((r) => r.json()).then((p) => { state.places = p; drawList(); }).catch((e) => console.error(e));
 if (small()) state.main = "c"; // the whole country would be a strip beside the ocean
 openLink();
 placePlay();

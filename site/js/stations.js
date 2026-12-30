@@ -24,20 +24,22 @@ export function join(today, old, silent = []) {
       has: [["chuva", s.days_rain], ["temperatura", s.days_temp], ["vento", s.days_wind]].filter(([, n]) => n).map(([n, d]) => `${n}, ${years(d)}`).join("; ") }))];
 }
 
+/** "Vila Nova de Gaia (Porto)", or one name when both are the same or there is no municipality. */
+const placeOf = (town, area) => (town && town !== area ? `${town} (${area})` : area);
 /** The list of a place, with its map. */
-export function listHtml(all, { area, net }, features) {
+export function listHtml(all, { area, net }, features, townOf = () => "") {
   const placed = all.map((s) => ({ ...s, area: s.area || (s.net === "A" ? areaAt([s.lon, s.lat], features) : "") })), here = hs.inPlace(placed, area);
   const list = here.filter((s) => net === "T" || s.net === net).sort((a, b) => a.name.localeCompare(b.name, "pt") || a.net.localeCompare(b.net)), mean = all.find((s) => s.id === "ipma-PT100");
   const count = (k) => (k === "T" ? here.length : here.filter((s) => s.net === k).length);
   return `<div class="statbar"><label>Local<select id="stationarea">${areaOptions(area)}</select></label>
       <div class="kinds" role="group" aria-label="Rede">${["T", "I", "A", "S"].map((k) => `<a href="${listLink(area, k)}"${k === net ? ' aria-current="true"' : ""}>${NETS[k]}</a>`).join("")}</div>
-      <label>Procurar<input id="stationfind" type="search" autocomplete="off" placeholder="Nome da estação"></label></div>
+      <label>Procurar<input id="stationfind" type="search" autocomplete="off" placeholder="Estação ou município"></label></div>
     <section><h3>${placeName(area)}: <span id="stationcount">${list.length} ${list.length === 1 ? "estação" : "estações"}</span></h3>
       ${list.length ? hs.map(list, area, features) : ""}
       <ul class="keys2">${[["I", "full", "#fff"], ["A", "open", ""], ["S", "full", "#3E9FCF"]].map(([k, look, color]) => `<li>${icon(k, look, color)} ${NETS[k]} (${count(k)})</li>`).join("")}</ul>
       ${area === "c" && mean && net !== "S" && net !== "A" ? `<p><a href="${mean.href}">Média de Portugal continental desde 1931</a> (IPMA)</p>` : ""}
       ${list.length ? `<div class="scroll tall" tabindex="0" role="group" aria-label="Tabela das estações"><table class="stats"><thead><tr><th scope="col">Estação</th><th scope="col">Período</th><th scope="col">Valores</th></tr></thead>
-      <tbody>${list.map((s) => `<tr data-name="${esc(plain(s.name))}"><td><a href="${s.href}">${esc(s.name)}</a><small>${icon(s.net, "open")} ${s.net === "A" ? "Aeródromo" : NETS[s.net]}, ${esc(areaName(s.area))}</small></td><td>${s.gap ? `${s.from} a ${s.gap} e desde ${FIRST}` : s.from === s.to ? s.from : `${s.from} a ${s.to}`}</td><td>${s.has || "–"}</td></tr>`).join("")}</tbody></table></div>` : `<p>Sem estações desta rede neste local.</p>`}
+      <tbody>${list.map((s) => `<tr data-name="${esc(plain(`${s.name} ${townOf(s)}`))}"><td><a href="${s.href}">${esc(s.name)}</a><small>${icon(s.net, "open")} ${s.net === "A" ? "Aeródromo" : NETS[s.net]}, ${esc(placeOf(townOf(s), areaName(s.area)))}</small></td><td>${s.gap ? `${s.from} a ${s.gap} e desde ${FIRST}` : s.from === s.to ? s.from : `${s.from} a ${s.to}`}</td><td>${s.has || "–"}</td></tr>`).join("")}</tbody></table></div>` : `<p>Sem estações desta rede neste local.</p>`}
       <p class="muted">Os anos do SNIRH são a soma dos dias com valores: quase todas as séries têm falhas. O arquivo das estações do IPMA e dos aeródromos começou em dezembro de 2026.</p></section>`;
 }
 
@@ -69,7 +71,7 @@ export function ipmaHtml(s, record, at, long, silent, older = null, asked = "") 
   const none = [["temp", "temperatura"], ["rain", "chuva"], ["wind", "vento"]].filter(([k]) => (s[k] ?? null) === null && !days.some((r) => (r[k] ?? null) !== null)).map(([, name]) => name);
   const n = days.filter((r) => !r.part || (r.temp ?? null) !== null).length, few = n < FEW, choice = few ? { have: [], show: "" } : hs.pick(at.length === 7 ? days : periods, at, asked), { show } = choice; // a day with some hours only is not counted
   const intro = `<p><a href="#estacoes">Todas as estações</a>${at.length === 7 && !few ? ` › <a href="${link(s.id, year, show)}">${year}</a>` : ""}</p>
-    <p class="muted">Estação do IPMA, ${esc(areaName(s.area))}. ${n ? `${fmt(n, 0)} ${n === 1 ? "dia" : "dias"} de dados, desde ${periodName(days[0].date)}.` : ""}</p>${long ? `<div class="tostats"><a class="cta" href="${hs.link(long.id)}">Série longa, de ${long.from.slice(0, 4)} a ${long.to.slice(0, 4)}</a></div>` : older ? `<div class="tostats"><a class="cta" href="${hs.link(older.s.id)}">Histórico de ${esc(older.s.name)}, de ${older.s.from.slice(0, 4)} a ${older.s.to.slice(0, 4)}</a><small>Estação do ${older.s.source === "IPMA" ? "IPMA" : "SNIRH"} a ${Math.max(1, Math.round(older.km))} km. ${notSame(older.s)}: os valores podem ser diferentes.</small></div>` : ""}${silent ? `<p>Esta estação está ${esc(silent)}.</p>` : n && none.length ? `<p>Sem valores desta estação no ficheiro do IPMA: ${none.join(", ")}.</p>` : ""}`;
+    <p class="muted">Estação do IPMA, ${esc(areaName(s.area))}. ${n ? `${fmt(n, 0)} ${n === 1 ? "dia" : "dias"} de dados, desde ${periodName(days[0].date)}.` : ""}${s.normals ? ` <a href="${s.normals}">Normais climatológicas</a>` : ""}</p>${long ? `<div class="tostats"><a class="cta" href="${hs.link(long.id)}">Série longa, de ${long.from.slice(0, 4)} a ${long.to.slice(0, 4)}</a></div>` : older ? `<div class="tostats"><a class="cta" href="${hs.link(older.s.id)}">Histórico de ${esc(older.s.name)}, de ${older.s.from.slice(0, 4)} a ${older.s.to.slice(0, 4)}</a><small>Estação do ${older.s.source === "IPMA" ? "IPMA" : "SNIRH"} a ${Math.max(1, Math.round(older.km))} km. ${notSame(older.s)}: os valores podem ser diferentes.</small></div>` : ""}${silent ? `<p>Esta estação está ${esc(silent)}.</p>` : n && none.length ? `<p>Sem valores desta estação no ficheiro do IPMA: ${none.join(", ")}.</p>` : ""}`;
   if (!days.length) return `${intro}<section><p>O arquivo ainda não tem dias com valores desta estação.</p></section>`;
   const card = (title, r, k, unit, digits = 1) => (r ? `<div class="stat"><span>${title}</span><strong>${fmt(r[k], digits)}\u00a0${unit}</strong><small>${periodName(r.date)}</small></div>` : "");
   const list = at.length === 7 ? days.filter((r) => r.date.startsWith(at)) : periods.filter((r) => r.period.length === 7 && r.period.startsWith(at));

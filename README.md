@@ -550,6 +550,14 @@ value. The rules and limits are at the top of the script. Results of 30 December
 - Rare days: 331 gauges with 30 years or more. The highest day measured passes the 1 in 50 value in 69 % of the
   series, and 67 % was expected from their length.
 
+**Climate normals** ([`#normais`](https://pedrommgoncalves.github.io/pt-meteo-watch/episodios.html#normais)).
+`python scripts/build_climate.py` calculates the mean of each month in 1961-1990, 1971-2000, 1981-2010 and 1991-2020,
+for rain and temperature. A normal needs 24 of the 30 years in every month. A month counts with every day of rain, or with
+5 days of temperature missing at most. Months with doubts and estimated months are left out. The result is `normals.csv`: 1155 normals
+of 404 series on 30 December 2026. IPMA's own normals of 1991-2020 (`site/data/normals.json`, 24 stations) take the place of the calculated ones.
+In the 7 stations with both, the year differs by 0.4 °C and 5 % of the rain at most. The page marks the
+normals after 2001 of the gauges that lost rain, or may have lost it.
+
 **Estimated months.** `python scripts/build_completed.py` fills gaps of temperature and monthly
 rain from other stations of the same history, never from a model. The page shows them only on
 request, as outlines and with the sign ≈. For the same month of the year, with the stations x
@@ -642,6 +650,9 @@ The pictures are read by the browser from their source and nothing is stored (`s
   network. The same is true of the files read from `raw.githubusercontent.com`.
 - There are no fronts and no radar of past days. The public archive of the European radar composite was still
   empty on 30 December 2026.
+
+**Search by municipality.** `site/data/places.json` has the municipality of each station (limits: CAOP 2025, DGT), so that
+"Gaia" finds Porto, Serra do Pilar. It is made by hand with `scripts/build_places.py` when there are new stations.
 
 **Hour by hour** (`site/js/hourly.js`): rain, temperature and gust estimated at the place of the chosen station, from ERA5 and
 ERA5-Land since 1940, and from ICON for the last 6 days. They are never joined to the measured values. The page shows
