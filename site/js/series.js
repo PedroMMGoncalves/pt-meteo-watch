@@ -106,7 +106,7 @@ export function summary(list, variable, period, usual, source) {
 const BLUE = "#3E9FCF", GREY = "#B4C4CC", BACK = "#182631";
 const W = 380, H = 170, LEFT = 34, RIGHT = 8, TOP = 10, BASE = H - 22;
 export const slotAt = (x, n) => Math.min(n - 1, Math.max(0, Math.floor(((x - LEFT) / (W - LEFT - RIGHT)) * n)));
-export const slotX = (i, n) => LEFT + ((i + 0.5) * (W - LEFT - RIGHT)) / n;
+export const slotX = (i, n, width = W) => LEFT + ((i + 0.5) * (width - LEFT - RIGHT)) / n;
 export const CHART_W = W;
 
 const mark = {
@@ -116,17 +116,19 @@ const mark = {
 const HATCH = `<pattern id="atleast" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.800" height="4" fill="${BLUE}"/></pattern>`;
 const USUAL = `stroke="${GREY}" stroke-width="1.5" stroke-dasharray="6 4"`;
 
-export function chart(list, variable, label) {
+/** `size` is the width and height of a chart larger than those of the panel. */
+export function chart(list, variable, label, size = [380, 170]) {
+  const [W, H] = size, BASE = H - 22;
   const n = list.length, slot = (W - LEFT - RIGHT) / n, bars = variable === "rain", { unit } = VARIABLES[variable];
   const all = list.flatMap((s) => [s.measured?.v, s.measured?.lo, s.measured?.hi, s.usual]).filter((v) => v !== null && v !== undefined);
   if (!all.length) return "";
   let lo = variable === "temp" ? Math.min(...all) : 0, hi = Math.max(...all);
   const step = [0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500].find((s) => s >= (hi - lo) / 4) ?? 1000;
   lo = Math.floor(lo / step) * step; hi = Math.max(Math.ceil(hi / step) * step, lo + step * 2);
-  const x = (i) => +slotX(i, n).toFixed(1), y = (v) => +(BASE - ((v - lo) / (hi - lo)) * (BASE - TOP)).toFixed(1), r = n > 60 ? 1.2 : n > 12 ? 2.5 : 4;
+  const x = (i) => +slotX(i, n, W).toFixed(1), y = (v) => +(BASE - ((v - lo) / (hi - lo)) * (BASE - TOP)).toFixed(1), r = n > 60 ? 1.2 : n > 12 ? 2.5 : 4;
   let out = "";
   for (let v = lo; v <= hi + 1e-9; v += step) out += `<line x1="${LEFT}" x2="${W - RIGHT}" y1="${y(v)}" y2="${y(v)}" stroke="#33444C"/><text x="${LEFT - 5}" y="${y(v) + 4}" text-anchor="end">${fmt(v)}</text>`;
-  const every = Math.ceil(n / (n > 12 ? 5 : 12));
+  const every = Math.ceil(n / (n > 12 ? (W > 500 ? 10 : 5) : 12));
   list.forEach((s, i) => { if ((n - 1 - i) % every === 0) out += `<text x="${Math.min(x(i), W - 18)}" y="${H - 5}" text-anchor="middle">${s.label}</text>`; });
   /** Joined line; a missing value breaks it. */
   const line = (value) => { let d = "", pen = false; list.forEach((s, i) => { const v = value(s); if (v === null || v === undefined) pen = false; else { d += `${pen ? "L" : "M"}${x(i)} ${y(v)}`; pen = true; } }); return d; };

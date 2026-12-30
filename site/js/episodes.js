@@ -125,6 +125,7 @@ function eventOf(q) {
 /** Address after "#": the list, one episode, a monthly report or the comparisons. */
 export function route(hash) {
   const q = new URLSearchParams(hash.replace(/^#/, ""));
+  const show = /^(rain|temp|wind|other)$/.test(q.get("ver") ?? "") ? { show: q.get("ver") } : {}; // variable of the sheet of a station
   const id = q.get("episodio"), month = /^\d{4}-(0[1-9]|1[0-2])$/;
   const date = id?.match(/^[A-Z]{3}-[a-z0-9-]+-(\d{4})(0[1-9]|1[0-2])\d{2}T\d{4}(-\d+)?$/);
   if (date) return { view: "episode", id, month: `${date[1]}-${date[2]}` };
@@ -141,11 +142,11 @@ export function route(hash) {
   if (q.has("estado")) return { view: "state" };
   if (/^(\d{4,12}|LP[A-Z]{2})$/.test(q.get("estacao") ?? "")) {
     const at = q.get("em") ?? "";
-    return { view: "station", id: q.get("estacao"), at: /^\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?)?$/.test(at) ? at : "" };
+    return { view: "station", id: q.get("estacao"), at: /^\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?)?$/.test(at) ? at : "", ...show };
   }
   if (q.has("historico")) {
     const id = q.get("historico"), at = q.get("em"), area = q.get("area");
-    return { view: "history", id: /^(snirh-\d+|ipma-\w+)$/.test(id) ? id : null, at: /^\d{4}(-(0[1-9]|1[0-2]))?$/.test(at ?? "") ? at : "", area: /^([A-Z]{3}|[cma])$/.test(area ?? "") ? area : "c", full: q.get("completa") === "1" };
+    return { view: "history", id: /^(snirh-\d+|ipma-\w+)$/.test(id) ? id : null, at: /^\d{4}(-(0[1-9]|1[0-2]))?$/.test(at ?? "") ? at : "", area: /^([A-Z]{3}|[cma])$/.test(area ?? "") ? area : "c", full: q.get("completa") === "1", ...show };
   }
   if (q.has("estatisticas")) {
     const period = q.get("estatisticas"), area = q.get("area");

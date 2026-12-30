@@ -288,7 +288,7 @@ async function stationsView(_, { area, net }) {
     <p class="caption">Listas: ${link("stats/stations.csv", "IPMA")} e <a href="${HISTORY}stations.csv">SNIRH e séries longas</a> (CSV). Fontes: IPMA; <a href="https://snirh.apambiente.pt/">SNIRH, Agência Portuguesa do Ambiente</a>; <a href="https://aviationweather.gov/">NOAA, Aviation Weather Center</a>.</p>`;
 }
 /** Sheet of a station of IPMA, or of an aerodrome, with everything kept since December 2026. */
-async function stationView(index, { id, at }, now) {
+async function stationView(index, { id, at, show }, now) {
   if (id in mt.AERODROMES) {
     const days = (await read("metar/days.csv", mt.parseDays))?.filter((r) => r.station === id) ?? [], day = days.some((r) => r.date === at) ? at : days.at(-1)?.date;
     const reports = day && mt.parseReports(...(await Promise.all([ev.plus(day, -1), day].map((d) => read(`metar/${d.slice(0, 4)}/${d}.csv`, (t) => t)))).filter(Boolean)).get(id);
@@ -300,7 +300,7 @@ async function stationView(index, { id, at }, now) {
   if (!s) return `${heading("Estação desconhecida")}<p>Essa estação não existe. <a href="#estacoes">Ver todas as estações</a></p>`;
   const years = stats?.years ?? [], [periods, open, ...daily] = await Promise.all([read(`series/periods/${id}.csv`, parseTable), read("series/open.csv", parseTable), ...years.map((y) => read(`series/daily/${y}/${id}.csv`, parseTable))]);
   const record = sx.recordOf(daily.flatMap((d) => d ?? []), (open ?? []).filter((r) => r.idEstacao === id), periods ?? []), when = sx.periodOf(record, at);
-  return `${heading(s.name)}${sx.ipmaHtml(s, record, when, long?.find((r) => r.now === id), st.silent(list).includes(s) ? st.since(s.last) : "", long?.some((r) => r.now === id) ? null : longRecord(s, long ?? []))}
+  return `${heading(s.name)}${sx.ipmaHtml(s, record, when, long?.find((r) => r.now === id), st.silent(list).includes(s) ? st.since(s.last) : "", long?.some((r) => r.now === id) ? null : longRecord(s, long ?? []), show)}
     <p class="caption">Dados: ${[...record.files].map((y) => link(`series/daily/${y}/${id}.csv`, `dias de ${y}`)).concat(periods ? [link(`series/periods/${id}.csv`, "meses e anos")] : []).join(", ")}${record.files.size || periods ? " (CSV, vento em m/s). " : ""}<a href="https://api.ipma.pt/">Fonte: IPMA</a></p>`;
 }
 async function stateView() {
@@ -330,7 +330,7 @@ async function stateView() {
 
 // -------------------------------------------------------------------- history
 
-async function history(_, { id, at, area, full }) {
+async function history(_, { id, at, area, full, show }) {
   if (!id) return stationsView(_, { area, net: "T" }); // address of the old list
   const old = (path, parse) => read(path, parse, HISTORY), [list, made, features] = await Promise.all([old("stations.csv", hs.parseRows), old("index.json", JSON.parse), local$("data/areas.json")]);
   const source = `<p class="caption">Fontes: <a href="https://snirh.apambiente.pt/">SNIRH, Agência Portuguesa do Ambiente</a>, e <a href="https://api.ipma.pt/">IPMA</a>. ${made ? `Valores do SNIRH até ${st.periodName(made.last ?? made.made)}, atualizados uma vez por dia. As séries longas do IPMA são ficheiros fechados. ` : ""}`;
@@ -340,7 +340,7 @@ async function history(_, { id, at, area, full }) {
   const periods = (await old(`months/${s.id}.csv`, hs.parseRows)) ?? [], years = periods.filter((r) => r.period.length === 4).map((r) => r.period).sort(), when = years.includes(at.slice(0, 4)) && (at.length === 4 || s.daily) ? at : "";
   const [loss, shift, rare] = await Promise.all(["loss", "shift", "rare"].map((k) => old(`${k}.csv`, hs.parseRows))), mine = (list) => (list ?? []).filter((r) => r.id === s.id);
   const [methods, drought, counts] = await Promise.all([old("completed/methods.csv", hs.parseRows), when ? null : old(`drought/${s.id}.csv`, hs.parseRows), when || !s.daily ? null : old(`counts/${s.id}.csv`, hs.parseRows)]);
-  const method = (methods ?? []).filter((r) => r.id === s.id && r.accepted && r.estimated), extra = { full: full && method.length > 0, method, drought: drought ?? [], counts: counts ?? [], loss: loss && mine(loss)[0], shift: mine(shift), rare: mine(rare)[0] };
+  const method = (methods ?? []).filter((r) => r.id === s.id && r.accepted && r.estimated), extra = { full: full && method.length > 0, method, drought: drought ?? [], counts: counts ?? [], loss: loss && mine(loss)[0], shift: mine(shift), rare: mine(rare)[0], show, periods };
   const rows = when.length === 7 ? (await old(`days/${s.id}.csv`, hs.parseRows)) ?? [] : extra.full ? hs.complete(periods, (await old(`completed/${s.id}.csv`, hs.parseRows)) ?? []) : periods;
   return `${heading(s.name)}${hs.stationHtml(s, rows, when, years, extra)}${source}<a href="${HISTORY}months/${s.id}.csv">Meses e anos</a>${s.daily ? ` e <a href="${HISTORY}days/${s.id}.csv">dias</a>` : ""}${method.length ? ` e <a href="${HISTORY}completed/${s.id}.csv">série completada</a>` : ""} em CSV, com o vento em m/s.</p>`;
 }
@@ -479,7 +479,7 @@ view.addEventListener("change", (e) => {
   const now = x.route(location.hash);
   if (e.target.id === "period") location.hash = statsLink(e.target.value, now.area);
   if (e.target.id === "stationarea") location.hash = sx.listLink(e.target.value, now.net);
-  if (e.target.id === "histyear") location.hash = /^(snirh|ipma)-/.test(e.target.dataset.id) ? hs.link(e.target.dataset.id, e.target.value) : sx.link(e.target.dataset.id, e.target.value);
+  if (e.target.id === "histyear") location.hash = /^(snirh|ipma)-/.test(e.target.dataset.id) ? hs.link(e.target.dataset.id, e.target.value, now.full, now.show) : sx.link(e.target.dataset.id, e.target.value, now.show);
   if (e.target.id === "evarea") local$("data/towns.json").then((towns) => { document.getElementById("evtown").innerHTML = ev.townOptions(e.target.value, "", towns); });
   if (e.target.id === "metarday") location.hash = sx.link(now.id, e.target.value);
   if (e.target.id === "statarea") location.hash = statsLink(document.getElementById("period").value, e.target.value);
@@ -489,6 +489,9 @@ view.addEventListener("change", (e) => {
 });
 view.addEventListener("click", (e) => {
   if (e.target.closest(".print:not([id])")) print();
+  // Another variable of the same station: the page stays where it is
+  const other = e.target.closest("a[data-show]");
+  if (other && !(e.ctrlKey || e.metaKey || e.shiftKey)) { e.preventDefault(); window.history.pushState(null, "", other.getAttribute("href")); redraw(`[data-show=${other.dataset.show}]`); }
   const by = e.target.closest("[data-sort]")?.dataset.sort;
   if (by) { Object.assign(sort, { up: sort.column === by ? !sort.up : by === "tmin", column: by }); redraw(`[data-sort=${by}]`); }
   if (e.target.closest("#again")) { e.preventDefault(); draw(true); }

@@ -97,7 +97,7 @@ test("doubtful rain has a mark in the table and its value stays", () => {
   const rows = h.parseRows("date,rain,temp,doubt\n2019-12-20,297.5,,rain\n2019-12-21,3,,\n");
   const html = h.periodHtml({ id: "snirh-1", daily: 1 }, rows, "2019-12", ["2019"], []);
   assert.match(html, /297,5 \?/);
-  assert.match(html, />3</);
+  assert.match(html, />3,0</);
   assert.match(html, /valor duvidoso/);
 });
 
@@ -122,4 +122,33 @@ test("the sheet separates a gauge that cannot be compared from a file that was n
   const s = { ...leiria, to: "2020-01-01", days_rain: 9000 };
   assert.match(h.stationHtml(s, [], "", [], { loss: undefined }), /Sem anos suficientes/);
   assert.match(h.stationHtml(s, [], "", [], { loss: null }), /Não foi possível verificar/);
+});
+
+test("the sheet shows one group of variables, and the comparison opens with the station", () => {
+  const years = ["2001", "2003", "2004"], s = { ...leiria, tmax: 41, tmax_day: "2003-08-01", days_temp: 365 };
+  assert.deepEqual(h.pick(rows, "", "temp"), { have: ["rain", "temp", "wind"], show: "temp", missing: "" });
+  assert.deepEqual(h.pick(rows, "2004", "temp"), { have: [], show: "", missing: "" }); // no month of 2004
+  assert.equal(h.pick(rows, "2001", "other").missing, "other");
+  const rain = h.stationHtml(s, rows, "", years), temp = h.stationHtml(s, rows, "", years, { show: "temp" });
+  assert.match(rain, /Chuva, mm<\/th>/);
+  assert.doesNotMatch(rain, /Média, °C<\/th>|41\u00a0°C/);
+  assert.match(temp, /Média, °C<\/th>.*41|41[^]*Média, °C<\/th>/);
+  assert.doesNotMatch(temp, /Chuva, mm<\/th>|24 h que terminam/);
+  assert.match(temp, /em=2003&ver=temp/);
+  assert.equal(h.compareLink(s, rows, "rain"), "#comparar=snirh-1:2003"); // 2004 has days missing
+  assert.equal(h.compareLink(s, rows, "wind"), "");
+  assert.deepEqual(route("#historico=snirh-1&ver=temp"), { view: "history", id: "snirh-1", at: "", area: "c", full: false, show: "temp" });
+  assert.equal("show" in route("#historico=snirh-1&ver=<b>"), false);
+});
+
+test("a chart starts in the first year with values, and gaps inside it stay", () => {
+  const list = [null, 1, null, 2, null].map((v) => ({ measured: v && { v } }));
+  assert.equal(h.trim(list).length, 3);
+  assert.equal(h.trim(list, "2001").length, 5);
+});
+
+test("the quality of the data is one line that opens", () => {
+  const html = h.qualityHtml({ state: "less", change: -28, from: "2002", to: "2018", years: 14, references: 3 }, true, []);
+  assert.match(html, /<summary>.*cerca de 28 % menos chuva desde 2001.*<\/summary>.*3 séries longas/);
+  assert.equal(h.qualityHtml(undefined, false, []), "");
 });

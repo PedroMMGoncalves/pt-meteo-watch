@@ -4,10 +4,10 @@
 import * as hs from "./history.js";
 import { areaAt, areaName, dayClock, esc, fmt } from "./model.js";
 import { AERODROMES, chart, wire } from "./metar.js";
-import { icon, longText, NETS } from "./networks.js";
+import { icon, NETS } from "./networks.js";
 import { areaOptions, periodName, placeName } from "./stats.js";
 
-export const link = (id, at = "") => `#estacao=${id}${at ? `&em=${at}` : ""}`;
+export const link = (id, at = "", show = "") => `#estacao=${id}${at ? `&em=${at}` : ""}${show ? `&ver=${show}` : ""}`;
 export const listLink = (area, net = "T") => `#estacoes&area=${area}${net === "T" ? "" : `&rede=${net}`}`;
 const FIRST = "2026"; // the archive began in December 2026
 const plain = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -56,22 +56,26 @@ export function recordOf(daily, open, periods) {
   }).sort((a, b) => a.period.localeCompare(b.period));
   return { days: rows, periods: sums, files: new Set(daily.map((r) => r.date.slice(0, 4))) };
 }
+/** With fewer days than these there are no charts nor extremes, only the table. */
+const FEW = 10;
 /** Period to show: the one asked for, or the newest month. There is no list of years while there is only one. */
 export function periodOf({ periods }, at) {
   const has = periods.map((r) => r.period);
   return has.includes(at) ? at : has.findLast((p) => p.length === 7) ?? "";
 }
 const best = (days, k, low) => days.filter((r) => (r[k] ?? null) !== null).reduce((a, r) => (!a || (low ? r[k] < a[k] : r[k] > a[k]) ? r : a), null);
-export function ipmaHtml(s, record, at, long, silent, older = null) {
+export function ipmaHtml(s, record, at, long, silent, older = null, asked = "") {
   const { days, periods } = record, [hot, cold, wet, wind] = [best(days, "tmax"), best(days, "tmin", true), best(days, "rain"), best(days, "wind_max")], year = at.slice(0, 4), years = [...new Set(periods.map((r) => r.period.slice(0, 4)))];
-  const intro = `<p><a href="#estacoes">Todas as estações</a>${at.length === 7 ? ` › <a href="${link(s.id, year)}">${year}</a>` : ""}</p>
-    <p class="muted">Estação do IPMA, ${esc(areaName(s.area))}. ${days.length ? `Valores deste arquivo desde ${periodName(days[0].date)}.` : ""}${long ? ` <a href="${hs.link(long.id)}">Série longa, de ${long.from.slice(0, 4)} a ${long.to.slice(0, 4)}</a>` : ""}</p>${older ? `<p>${longText(older, hs.link(older.s.id))}</p>` : ""}${silent ? `<p>Esta estação está ${esc(silent)}.</p>` : ""}`;
+  const few = days.length < FEW, choice = few ? { have: [], show: "" } : hs.pick(at.length === 7 ? days : periods, at, asked), { show } = choice, n = days.length;
+  const intro = `<p><a href="#estacoes">Todas as estações</a>${at.length === 7 && !few ? ` › <a href="${link(s.id, year, show)}">${year}</a>` : ""}</p>
+    <p class="muted">Estação do IPMA, ${esc(areaName(s.area))}. ${n ? `${fmt(n, 0)} ${n === 1 ? "dia" : "dias"} de dados, desde ${periodName(days[0].date)}.` : ""}</p>${long ? `<div class="tostats"><a class="cta" href="${hs.link(long.id)}">Série longa, de ${long.from.slice(0, 4)} a ${long.to.slice(0, 4)}</a></div>` : older ? `<div class="tostats"><a class="cta" href="${hs.link(older.s.id)}">Histórico de ${esc(older.s.name)}, de ${older.s.from.slice(0, 4)} a ${older.s.to.slice(0, 4)}</a><small>Estação do ${older.s.source === "IPMA" ? "IPMA" : "SNIRH"} a ${Math.max(1, Math.round(older.km))} km. É outra estação: os valores podem ser diferentes.</small></div>` : ""}${silent ? `<p>Esta estação está ${esc(silent)}.</p>` : ""}`;
   if (!days.length) return `${intro}<section><p>O arquivo ainda não tem dias com valores desta estação.</p></section>`;
   const card = (title, r, k, unit, digits = 1) => (r ? `<div class="stat"><span>${title}</span><strong>${fmt(r[k], digits)}\u00a0${unit}</strong><small>${periodName(r.date)}</small></div>` : "");
   const list = at.length === 7 ? days.filter((r) => r.date.startsWith(at)) : periods.filter((r) => r.period.length === 7 && r.period.startsWith(at));
   const months = periods.filter((r) => r.period.length === 7).map((r) => r.period), i = months.indexOf(at), near = at.length === 7 ? [months[i - 1], months[i + 1]] : [years[years.indexOf(year) - 1], years[years.indexOf(year) + 1]];
-  return `${intro}<section><h3>Extremos de todo o arquivo</h3><div class="cards">${card("Mais alta", hot, "tmax", "°C")}${card("Mais baixa", cold, "tmin", "°C")}${card("Dia com mais chuva", wet?.rain > 0 ? wet : null, "rain", "mm")}${card("Hora com o vento médio mais forte", wind, "wind_max", "km/h", 0)}</div></section>
-    ${hs.periodHtml({ id: s.id, daily: 1 }, list, at, years, near, (key) => link(s.id, key))}
+  const cards = { rain: card("Dia com mais chuva", wet?.rain > 0 ? wet : null, "rain", "mm"), temp: card("Mais alta", hot, "tmax", "°C") + card("Mais baixa", cold, "tmin", "°C"), wind: card("Hora com o vento médio mais forte", wind, "wind_max", "km/h", 0) }[show] ?? "";
+  return `${intro}${hs.pickerHtml(choice, (g) => link(s.id, at, g))}${cards ? `<section><h3>Extremos desde ${periodName(days[0].date)}</h3><div class="cards">${cards}</div></section>` : ""}
+    ${hs.periodHtml({ id: s.id, daily: 1 }, list, at, years, near, (key) => link(s.id, key, show), { show, charted: !few })}
     <p class="muted">Depois do controlo de qualidade desta página. Dias em horas UTC. As temperaturas são médias horárias: os extremos reais são mais acentuados. A média de um mês só é calculada quando faltam poucos dias.</p>`;
 }
 

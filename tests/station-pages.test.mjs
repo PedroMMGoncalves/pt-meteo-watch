@@ -58,3 +58,14 @@ test("the days of an aerodrome never show a missing gust as zero", () => {
   assert.doesNotMatch(html, /undefined|NaN/);
   assert.throws(() => mt.parseDays("<html>"));
 });
+
+test("with few days there is only the table, and with more a chart of one variable", () => {
+  const day = (d) => ({ date: `2027-01-${String(d).padStart(2, "0")}`, rain: d, n_rain: 24, temp: 10, tmin: 5, tmax: 15, wind: 3, wind_max: 20 });
+  const show = (n, asked) => sx.ipmaHtml(today[0], sx.recordOf(Array.from({ length: n }, (_, i) => day(i + 1)), [], []), "2027-01", null, "", { s: old[1], km: 4.2 }, asked);
+  assert.match(show(2), /2 dias de dados/);
+  assert.doesNotMatch(show(2), /<svg|Extremos|data-show/);
+  assert.match(show(2), /Chuva, mm<\/th>.*Média, °C<\/th>/);
+  assert.match(show(2), /Estação do SNIRH a 4 km/);
+  assert.match(show(12, "temp"), /<svg/);
+  assert.doesNotMatch(show(12, "temp"), /Chuva, mm<\/th>|undefined|NaN/);
+});
