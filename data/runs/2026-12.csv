@@ -104,3 +104,8 @@ fetched_at,dataset,status,source_last_modified,n_records,n_kept,changed,message
 2026-12-30T10:19:28Z,forecasts,ok,"Wed, 30 Dec 2026 09:31:02 GMT",117,106,1,
 2026-12-30T10:19:33Z,metar,ok,,103,35,1,
 2026-12-30T10:19:40Z,occurrences,ok,,4,1,1,
+2026-12-30T11:15:23Z,warnings,ok,"Wed, 30 Dec 2026 10:15:01 GMT",226,26,0,
+2026-12-30T11:15:29Z,ground,ok,,278,278,1,
+2026-12-30T11:15:31Z,notices,ok,,6,0,1,
+2026-12-30T11:15:32Z,metar,ok,,106,35,1,
+2026-12-30T11:15:43Z,occurrences,ok,,7,3,1,

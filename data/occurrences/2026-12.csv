@@ -37,3 +37,6 @@ seen_at,event,number,code,type,municipality,started_at
 2026-12-30T00:40:17Z,closed,20261833967,3301,Queda de Árvore,Arcos de Valdevez,2026-12-29T22:36:00Z
 2026-12-30T01:22:03Z,closed,20261834032,3103,Mato,Almada,2026-12-29T23:20:00Z
 2026-12-30T10:19:40Z,open,20261835350,3301,Queda de Árvore,Macedo de Cavaleiros,2026-12-30T10:09:00Z
+2026-12-30T11:15:43Z,open,20261835378,3329,Queda de estruturas temporárias ou móveis,Guarda,2026-12-30T10:15:00Z
+2026-12-30T11:15:43Z,open,20261835520,3301,Queda de Árvore,Aljezur,2026-12-30T10:37:00Z
+2026-12-30T11:15:43Z,open,20261835608,3301,Queda de Árvore,Ourém,2026-12-30T11:05:00Z
