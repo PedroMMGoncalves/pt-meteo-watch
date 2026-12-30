@@ -1,6 +1,6 @@
-period,rain,days_rain,temp,tmin,tmax,days_temp,wind,days_wind,wind_max,humidity,radiation,evaporation,et0
-2026-09,0,4,,,,5,,0,,,,,
-2026-10,1.8,31,19.6,16.2,23.7,30,,0,,,,,72
-2026-11,71.8,30,17,14.5,19.8,30,,0,,,,,40
-2026-12,27.4,22,14.1,11.3,17.4,22,,0,,,,,35
-2026,101,87,,,,87,,0,,,,,
+period,rain,days_rain,temp,tmin,tmax,days_temp,wind,days_wind,wind_max,humidity,radiation,evaporation,et0,doubt
+2026-09,0,4,,,,5,,0,,,,,,
+2026-10,1.8,31,19.6,16.2,23.7,30,,0,,,,,72,
+2026-11,71.8,30,17,14.5,19.8,30,,0,,,,,40,
+2026-12,27.4,22,14.1,11.3,17.4,22,,0,,,,,35,
+2026,101,87,,,,87,,0,,,,,,
