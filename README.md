@@ -52,7 +52,7 @@ what was warned can be compared with what was measured.
 | `data/spain/latest.json` | Warnings of AEMET for the zones of Spain near Portugal, without history | hourly |
 | `data/burnt/latest.json` | Burnt areas of the last 12 months, 10 ha or more, simplified, without history | daily |
 | `data/ground/latest.json` | By mainland municipality: forecast rain of each 3 h, rain of the last 7 and 30 days, burnt area of 12 months | replaced every 3 h |
-| `data/notices/notices.csv`, `latest.json` | Title, date and address of the notices to the population of civil protection (ANEPC) | read every 3 h |
+| `data/notices/notices.csv`, `latest*.json` | Title, date and address of the notices to the population of civil protection: ANEPC, Azores and Madeira | read every 3 h |
 | `data/population.csv` | Residents of the 308 municipalities (INE, estimate at the end of the year) | once a year |
 | `data/occurrences/YYYY-MM.csv` | Civil protection occurrences of natural hazards on the mainland: opened, changed, closed, by municipality | every run |
 | `data/runs/YYYY-MM.csv` | Log of every run, failures included | every run |
@@ -85,6 +85,9 @@ choose what the list and the dots show. A sum with a rate above 300 mm/h is mark
 
 **Notices of civil protection** (`scripts/notices.py`): only title, date and address, never the text.
 The list of ANEPC cuts long titles, and it keeps old notices as "Ativo", so that state is not used.
+The notices of the Azores come from the feed of alerts of SRPCBA, with its seismic bulletins. Those of Madeira are the
+posts of its site that are notices, by category or title. That site is new and did not keep the notices
+of 2026 of the old one. The page shows those with less than 90 days.
 
 **Residents** (`scripts/population.py`, workflow Population, every July): INE, indicator 0012918. The
 event report shows them for a municipality or for all those of a district.
@@ -314,7 +317,7 @@ comes from `data/warnings`.
 
 - Dust and PM10: CAMS global model (about 45 km), hourly, at up to 100 points per view, read by the
   browser from Open-Meteo. PM10 includes sea salt and smoke, not only dust.
-- Open occurrences: ANEPC, mainland only, read by the browser from the service of ANEPC's own page
+- Open occurrences: no public list was found for the Azores and Madeira, and the page says so. ANEPC, mainland only, read by the browser from the service of ANEPC's own page
   every 5 min, for the numbers of the panel and the layer. `data/occurrences` keeps when each one opened and closed, seen about once an hour. Only natural hazards are asked
   for (floods, landslides, falls of trees or structures, wind, snow, rural fires), with type, start and
   municipality, and the archive also keeps the number of the occurrence: no address, locality or coordinates. The mark is at the municipality. The cause is not
@@ -753,7 +756,7 @@ python -m http.server -d site   # dashboard at http://localhost:8000
 
 Warnings, observations, criteria and fire risk: Instituto Português do Mar e da Atmosfera (IPMA),
 <https://api.ipma.pt> and <https://www.ipma.pt>, under IPMA's terms of use. Residents: INE.
-Notices to the population: ANEPC (title, date and link). Radar: EUMETNET OPERA, CC BY 4.0;
+Notices to the population: ANEPC, SRPCBA (Azores) and SRPC, IP-RAM (Madeira): title, date and link. Radar: EUMETNET OPERA, CC BY 4.0;
 `data/radar` holds values extracted from its composites. Fronts: Deutscher Wetterdienst, CC BY 4.0 (analyses, lines
 extracted from the images), and NOAA Ocean Prediction Center, public domain (forecasts). Satellite: contains modified
 EUMETSAT Meteosat data and Copernicus Sentinel data. Flood zones: Agência Portuguesa

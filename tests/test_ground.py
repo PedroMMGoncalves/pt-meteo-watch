@@ -69,6 +69,14 @@ def item(path, day, title, quote='"'):
 class Notices(unittest.TestCase):
     PAGE = item("aviso-23", "18.12.2026", "Aviso 23 | Agita&#xE7;&#xE3;o Mar&#xED;tima, Precipita&#xE7;&#xE3;o, Queda de Neve e ", "") + item("aviso-22", "20.11.2026", "Aviso 22 | Chuva persistente")
 
+    FEED = """<rss><channel><title>SRPCBA</title><item><title>Comunicado Sismológico 47/2026</title>
+        <link>https://www.prociv.azores.gov.pt/alertas/ver.php?id=3647</link><pubDate>Mon, 28 Dec 2026 19:39:00 +0000</pubDate></item></channel></rss>"""
+    POSTS = json.dumps([{"date": "2026-12-28T18:24:53", "title": {"rendered": "Concurso externo"}, "link": "https://procivmadeira.pt/a/", "categories": [15]},
+                        {"date": "2026-08-08T14:25:00", "title": {"rendered": "Tempo quente &#8211; Medidas preventivas"}, "link": "https://procivmadeira.pt/b/", "categories": [15]}])
+
+    def answer(self, url):
+        return self.FEED if "azores" in url else self.POSTS if "madeira" in url else self.PAGE
+
     def test_list(self):
         first, second = notices.listed(self.PAGE)
         self.assertEqual(first, ("2026-12-18", "Aviso 23 | Agitação Marítima, Precipitação, Queda de Neve e…", "https://prociv.gov.pt/pt/avisos-a-populacao/aviso-23/"))
@@ -80,11 +88,26 @@ class Notices(unittest.TestCase):
 
     def test_a_notice_is_stored_once_and_a_failure_keeps_the_last(self):
         with tempfile.TemporaryDirectory() as d:
-            codes = [notices.main(["--data", d, "--force"], NOW, lambda url: self.PAGE) for _ in range(2)]
+            codes = [notices.main(["--data", d, "--force"], NOW, self.answer) for _ in range(2)]
             codes.append(notices.main(["--data", d, "--force"], NOW, lambda url: "refused"))
             self.assertEqual(codes, [0, 0, 1])
-            self.assertEqual(len(read_csv(Path(d) / "notices" / "notices.csv")), 2)
+            self.assertEqual(len(read_csv(Path(d) / "notices" / "notices.csv")), 4)
             self.assertEqual(len(json.loads((Path(d) / "notices" / "latest.json").read_text("utf-8"))["notices"]), 2)
+            self.assertEqual(json.loads((Path(d) / "notices" / "latest-a.json").read_text("utf-8"))["notices"][0]["title"], "Comunicado Sismológico 47/2026")
+            self.assertEqual(notices.main(["--data", d], NOW + dt.timedelta(hours=1), self.fail), 0)  # none is due
+
+    def test_one_source_that_fails_does_not_stop_the_others(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(notices.main(["--data", d, "--force"], NOW, lambda url: "refused" if url == notices.LIST else self.answer(url)), 1)
+            self.assertEqual({p.name for p in (Path(d) / "notices").glob("*.json")}, {"latest-a.json", "latest-m.json"})
+
+    def test_islands(self):
+        self.assertEqual(notices.azores(self.FEED), [("2026-12-28", "Comunicado Sismológico 47/2026", "https://www.prociv.azores.gov.pt/alertas/ver.php?id=3647")])
+        self.assertEqual(notices.azores("<title>SRPCBA</title></rss>"), [])
+        self.assertEqual([n[1] for n in notices.madeira(self.POSTS)], ["Tempo quente – Medidas preventivas"])
+        for read, page in ((notices.azores, "<html>"), (notices.madeira, "[]"), (notices.azores, self.FEED.replace("www.prociv", "example"))):
+            with self.assertRaises(SourceError):
+                read(page)
 
 
 if __name__ == "__main__":

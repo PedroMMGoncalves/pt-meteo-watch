@@ -286,6 +286,8 @@ optgroup{color:var(--accent);font-weight:600}
 .go::after{content:"";width:.5rem;height:.5rem;border:solid var(--accent);border-width:0 2px 2px 0;transform:rotate(-45deg)}
 .facts,.links{margin:0;padding:0;list-style:none;font-size:var(--fs-3)}
 .facts li{align-items:baseline;display:grid;grid-template-columns:1fr auto;gap:0 .75rem;padding:.4375rem 0}
+#notices h3{margin-top:.875rem;padding-top:.75rem;border-top:1px solid var(--line);font-size:var(--fs-3)}
+#notices h3:first-child{margin-top:.25rem;padding-top:0;border:0}
 .links li{padding:.375rem 0}
 .facts li+li,.links li+li{border-top:1px solid var(--line)}
 .facts small,.links small{grid-column:1/-1;color:var(--muted);font-size:var(--fs-2)}

@@ -5,7 +5,7 @@ globalThis.window = { innerWidth: 1440 };
 globalThis.devicePixelRatio = 1;
 const hz = await import("../site/js/hazards.js");
 const { peopleOf } = await import("../site/js/event.js");
-const { noticesHtml } = await import("../site/js/panel.js");
+const { noticesHtml, noOccurrences, noFireIndex } = await import("../site/js/panel.js");
 const T = Date.parse("2026-12-30T03:00Z"), H = 3600e3;
 const file = (towns) => hz.parseGround({ read_at: "2026-12-30T04:00Z", from: "2026-12-30T03:00Z", step: 3, fallen_to: "2026-12-29", burnt_since: "2025-12-29", towns });
 const town = (v, more = {}) => ({ rain: Array(33).fill(v), d7: 60, n7: 7, d30: 90, n30: 21, ...more });
@@ -43,10 +43,22 @@ test("residents are only added up when all the municipalities are known", () => 
   assert.equal(peopleOf(rows, ["1", "3"]), null);
   assert.equal(peopleOf(null, ["1"]), null);
 });
-test("notices: the newest first, only addresses of ANEPC, titles escaped", () => {
+test("notices: the newest first, only addresses of the service, titles escaped", () => {
   const n = (date, title, url = "https://prociv.gov.pt/x/") => ({ date, title, url });
-  const html = noticesHtml({ read_at: "2026-12-30T04:00Z", notices: [n("2026-11-01", "antigo"), n("2026-12-18", "<b>novo"), n("2026-12-20", "outro", "https://example.org/")] }, T + 2 * H);
-  assert.ok(html.indexOf("&lt;b&gt;novo") < html.indexOf("antigo") && !html.includes("example.org"));
-  assert.match(noticesHtml(null, T), /Não foi possível/);
-  assert.match(noticesHtml({ read_at: "2026-12-28T04:00Z", notices: [] }, T), /mais de um dia/);
+  const c = { read_at: "2026-12-30T04:00Z", notices: [n("2026-11-01", "antigo"), n("2026-12-18", "<b>novo"), n("2026-12-20", "outro", "https://example.org/"), n("2026-07-01", "passado")] };
+  const html = noticesHtml({ c }, T + 2 * H, "c");
+  assert.ok(html.indexOf("&lt;b&gt;novo") < html.indexOf("antigo") && !html.includes("example.org") && !html.includes("passado"));
+  assert.match(noticesHtml({}, T, "a"), /Não foi possível/);
+  assert.match(noticesHtml({ c: { read_at: "2026-12-28T04:00Z", notices: [] } }, T, "c"), /mais de um dia/);
+  const m = { read_at: "2026-12-30T04:00Z", notices: [n("2025-10-03", "ano passado", "https://procivmadeira.pt/x/")] };
+  assert.match(noticesHtml({ m }, T, "m"), /Nenhum aviso com menos de 90 dias/);
+  const az = (k) => n("2026-12-28", `Comunicado ${k}`, "https://www.prociv.azores.gov.pt/alertas/x"), day = noticesHtml({ a: { read_at: "2026-12-30T04:00Z", notices: [az(47), az(46)] } }, T, "a");
+  assert.ok(day.indexOf("Comunicado 47") < day.indexOf("Comunicado 46")); // same day: the order of the source
+  const all = noticesHtml({ c, m, a: null }, T);
+  assert.ok(["ANEPC", "Açores", "Madeira", "novo", "Nenhum aviso", "Não foi possível"].every((x) => all.includes(x)));
+});
+test("the islands: no data is not said as no occurrences", () => {
+  for (const r of ["a", "m"]) assert.match(noOccurrences(r), /Sem dados públicos.*Não quer dizer/);
+  assert.match(noFireIndex("m"), /rcm\.md/);
+  assert.doesNotMatch(noFireIndex("a"), /rcm\.md/);
 });

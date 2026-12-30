@@ -20,7 +20,8 @@ from pathlib import Path
 from archive import read_csv
 
 # Hours without a good reading, in the log of the runs
-RUNS = {"warnings": 12, "stations": 18, "metar": 24, "occurrences": 24, "radar": 36, "fire": 72, "forecasts": 24, "municipal": 60, "ground": 24, "notices": 72}
+RUNS = {"warnings": 12, "stations": 18, "metar": 24, "occurrences": 24, "radar": 36, "fire": 72, "forecasts": 24, "municipal": 60, "ground": 24, "notices": 72,
+        "notices_azores": 72, "notices_madeira": 72}
 FROZEN = 48              # hours since IPMA changed its file of warnings
 # Tables made from the data: the last closed day is two days ago
 TABLES = {"series/days.csv": 4, "comparison/days.csv": 5}

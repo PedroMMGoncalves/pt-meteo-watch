@@ -5,13 +5,28 @@ import { AREAS, areaList, dayClock, esc, fmt, HOUR, LEVEL_NAME, LEVELS, local, s
 import { KINDS } from "./occurrences.js";
 import { dryText, plausible } from "./extremes.js";
 
-/** Last notices of civil protection. The date is that of publication: the list of ANEPC does not say when they end. */
-export function noticesHtml(file, now) {
-  if (!file) return '<p class="muted">Não foi possível ler os avisos. Consulte a página da ANEPC.</p>';
-  const list = file.notices.filter((n) => /^\d{4}-\d\d-\d\d$/.test(n.date) && n.url.startsWith("https://prociv.gov.pt/")).sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 3), read = Date.parse(file.read_at);
-  return `${now - read > 864e5 ? "<p><strong>Leitura com mais de um dia.</strong> Pode haver avisos mais recentes.</p>" : ""}<ul class="links">${list.map((n) => `<li><a href="${esc(n.url)}">${esc(n.title)}</a><small>Publicado a ${n.date.split("-").reverse().join("/")}</small></li>`).join("")}</ul>
-    <p class="muted">Os 3 mais recentes, lidos ${dayClock(read)}. Um aviso pode já ter terminado: confirme o período no texto.</p>`;
+/** Civil protection of each region: name, start of the address of a notice, page with all, file of the archive. */
+export const CIVIL = { c: ["ANEPC", "https://prociv.gov.pt/", "https://prociv.gov.pt/pt/avisos-a-populacao/", "latest"],
+  a: ["SRPCBA, Açores", "https://www.prociv.azores.gov.pt/", "https://www.prociv.azores.gov.pt/alertas/", "latest-a"],
+  m: ["SRPC, Madeira", "https://procivmadeira.pt/", "https://procivmadeira.pt/noticias/", "latest-m"] };
+/** Days that a notice stays on the page: the lists do not say in a fixed way when it ends. */
+const KEEP = 90;
+/** Last notices of civil protection, of one region or, with none chosen, of the three. `files` by region:
+ *  null when it could not be read. The date is that of publication. */
+export function noticesHtml(files, now, region = "") {
+  const n = region ? 3 : 2;
+  return Object.entries(CIVIL).filter(([r]) => !region || r === region).map(([r, [name, host, all]]) => {
+    const file = files[r], more = `<a href="${all}">Ver todos na página ${r === "c" ? "da ANEPC" : "do serviço regional"}</a>`, title = region ? "" : `<h3>${name}</h3>`;
+    if (!file) return `${title}<p class="muted">Não foi possível ler os avisos. ${more}</p>`;
+    const read = Date.parse(file.read_at), list = file.notices.filter((x) => /^\d{4}-\d\d-\d\d$/.test(x.date) && x.url.startsWith(host) && now - Date.parse(x.date) < KEEP * 864e5).sort((a, b) => b.date.localeCompare(a.date)).slice(0, n);
+    return `${title}${now - read > 864e5 ? "<p><strong>Leitura com mais de um dia.</strong> Pode haver avisos mais recentes.</p>" : ""}${list.length ? `<ul class="links">${list.map((x) => `<li><a href="${esc(x.url)}">${esc(x.title)}</a><small>Publicado a ${x.date.split("-").reverse().join("/")}</small></li>`).join("")}</ul>` : `<p>Nenhum aviso com menos de ${KEEP} dias na página deste serviço.${r === "m" ? " O site é novo e pode não ter todos." : ""}</p>`}
+    <p class="muted">Lido ${dayClock(read)}. ${more}</p>`;
+  }).join("");
 }
+/** What to say where there is no public list of occurrences: no data is not the same as no occurrences. */
+export const noOccurrences = (region) => `<p><strong>Sem dados públicos de ocorrências ${region === "a" ? "nos Açores" : "na Madeira"}.</strong> Não quer dizer que não haja ocorrências.</p>
+  <p class="muted">A ANEPC só cobre o continente. Aqui responde ${region === "a" ? 'o <a href="https://www.prociv.azores.gov.pt/">Serviço Regional de Proteção Civil e Bombeiros dos Açores</a>' : 'o <a href="https://procivmadeira.pt/">Serviço Regional de Proteção Civil da Madeira</a>'}.</p>`;
+export const noFireIndex = (region) => (region === "m" ? '<p>O IPMA publica este índice para a Madeira só em mapa, sem valores por município. <a href="https://www.ipma.pt/pt/riscoincendio/rcm.md/index.jsp">Ver o mapa no IPMA</a></p>' : '<p class="muted">Não encontrámos este índice do IPMA para os Açores.</p>');
 export const TABS = ["resumo", "avisos", "protecao", "tempo", "mar", "arquivo"];
 
 /** Age from which the occurrences are said to be old. */

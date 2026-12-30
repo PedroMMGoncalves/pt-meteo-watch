@@ -532,7 +532,7 @@ function drawTimeline() {
     // One row is at least the size of a finger on a phone, with its bars in the middle
     const height = small() ? Math.max(2.75, count * lane) : count * lane, off = (height - count * lane) / 2;
     const names = more && more.list.map((x) => m.areaName(x.area)).join(", "), name = more?.open ? `${more.list.length} áreas` : names || m.areaName(r.area);
-    return `<button type="button" class="row${more ? " many" : ""}" ${more ? `data-same="${esc(more.key)}" aria-expanded="${more.open}" title="${esc(names)}"` : `data-area="${esc(r.area)}" aria-pressed="${chosen.includes(r.area)}"`} aria-label="${esc(`${more ? `${more.list.length} áreas, ${names}` : m.areaName(r.area)}: ${spoken}`)}" style="height:${height}rem"><span><span>${mine.includes(r.area) ? "★ " : ""}${esc(name)}</span>${more && !more.open ? `<em>+${more.list.length - 1}</em>` : ""}</span><span class="lanes"${off ? ` style="height:${count * lane}rem"` : ""}>${bars}</span></button>`;
+    return `<button type="button" class="row${more ? " many" : ""}" ${more ? `data-same="${esc(more.key)}" aria-expanded="${more.open}" title="${esc(names)}"` : `data-area="${esc(r.area)}" aria-pressed="${chosen.includes(r.area)}"`} aria-label="${esc(`${more ? `${names}, ${more.list.length} áreas` : m.areaName(r.area)}: ${spoken}`)}" style="height:${height}rem"><span><span>${mine.includes(r.area) ? "★ " : ""}${esc(name)}</span>${more && !more.open ? `<em aria-hidden="true">+${more.list.length - 1}</em>` : ""}</span><span class="lanes" aria-hidden="true"${off ? ` style="height:${count * lane}rem"` : ""}>${bars}</span></button>`;
   };
   const rows = pn.together(m.areaRows(shown() ?? []).sort((a, b) => mine.includes(b.area) - mine.includes(a.area)), mine).map(({ key, rows: list }) => {
     if (list.length === 1) return rowOf(list[0]);
@@ -1554,7 +1554,7 @@ async function loadCivil(more = false) {
   const quakes = more && (old || !state.quakes);
   await Promise.all([
     old && hm.load("ocorrencias").then(() => { state.civilError = false; }).catch((e) => { console.error(e); state.civilError = true; }),
-    old && fetch(`${ARCHIVE}notices/latest.json`, { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((file) => { state.notices = file ?? state.notices ?? null; }),
+    old && Promise.all(Object.entries(pn.CIVIL).map(async ([r, [, , , name]]) => [r, await fetch(`${ARCHIVE}notices/${name}.json`, { cache: "no-cache" }).then((x) => (x.ok ? x.json() : null)).catch(() => null) ?? state.notices?.[r] ?? null])).then((all) => { state.notices = Object.fromEntries(all); }),
     old && ex.loadFire().then((days) => { state.fire = days; }).catch(console.error),
     quakes && ex.loadQuakes().then((list) => { state.quakes = list; state.quakesError = false; }).catch((e) => { console.error(e); state.quakesError = true; })]);
   drawCivil(); drawSummary();
@@ -1565,13 +1565,13 @@ function drawCivil() {
   const islands = state.towns.length && !mainland.length;
   $("b-protecao").hidden = !list.length || state.civilError;
   $("b-protecao").innerHTML = `${list.length}<span class="vh"> ${list.length === 1 ? "ocorrência em aberto" : "ocorrências em aberto"}</span>`;
-  $("open").innerHTML = islands ? "<p>A fonte só tem ocorrências do continente.</p>" : !open ? `<p class="muted">${state.civilError ? "Não foi possível ler as ocorrências." : "A ler as ocorrências…"}</p>`
-    : `${state.civilError ? '<p class="muted">A última leitura falhou. Valores da leitura anterior.</p>' : ""}${open.dataAt && now() - open.dataAt > pn.OLD ? "<p><strong>Dados antigos.</strong> A fonte não os atualiza há mais de 3 h.</p>" : ""}${pn.openHtml(list)}<p class="muted">${open.dataAt ? `Dados de ${m.dayClock(open.dataAt)}` : `Lido ${m.dayClock(open.readAt)}`}. Só perigos naturais, no continente. Fonte: <a href="https://prociv.gov.pt/">ANEPC</a></p>${show("ocorrencias")}`;
+  $("open").innerHTML = islands ? pn.noOccurrences(state.place.region) : !open ? `<p class="muted">${state.civilError ? "Não foi possível ler as ocorrências." : "A ler as ocorrências…"}</p>`
+    : `${state.civilError ? '<p class="muted">A última leitura falhou. Valores da leitura anterior.</p>' : ""}${open.dataAt && now() - open.dataAt > pn.OLD ? "<p><strong>Dados antigos.</strong> A fonte não os atualiza há mais de 3 h.</p>" : ""}${pn.openHtml(list)}<p class="muted">${open.dataAt ? `Dados de ${m.dayClock(open.dataAt)}` : `Lido ${m.dayClock(open.readAt)}`}. Só perigos naturais, no continente. Fonte: <a href="https://prociv.gov.pt/">ANEPC</a>${state.place.region ? "" : ". Açores e Madeira: sem dados públicos de ocorrências."}</p>${show("ocorrencias")}`;
   const days = ["Hoje", "Amanhã"].map((name, d) => [name, pn.fireText(state.fire, d ? m.midnights(now())[0] + 12 * m.HOUR : now(), towns)]).filter(([, v]) => v);
   $("fire").innerHTML = (days.length ? `<ul class="facts">${days.map(([n, v]) => pn.row(n, v)).join("")}</ul>${towns.length > 1 ? '<p class="muted">A classe mais alta entre os municípios do local escolhido.</p>' : ""}`
-    : `<p class="muted">${islands ? "O IPMA só publica este índice para o continente." : state.fire ? "Sem valor para este local." : "Sem dados."}</p>`) + (islands ? "" : show("incendio"));
+    : islands ? pn.noFireIndex(state.place.region) : `<p class="muted">${state.fire ? "Sem valor para este local." : "Sem dados."}</p>`) + (islands ? "" : show("incendio"));
   const recent = state.quakes ? ex.recentQuakes(state.quakes, now()).filter((q) => now() - q.t < 168 * m.HOUR) : [], strong = recent.filter((q) => q.mag !== null).at(-1);
-  $("notices").innerHTML = state.notices === undefined ? '<p class="muted">A ler os avisos…</p>' : pn.noticesHtml(state.notices, now());
+  $("notices").innerHTML = state.notices === undefined ? '<p class="muted">A ler os avisos…</p>' : pn.noticesHtml(state.notices, now(), state.place.region);
   $("moredata").innerHTML = `<ul class="facts">${pn.row("Chuva e terreno", "", `Chuva prevista, chuva caída e áreas ardidas, por município. ${show("terreno")}`)}${pn.row("Sismos, 7 dias", state.quakes ? recent.length : state.quakesError ? "Indisponível" : "–", `${strong ? `Maior: magnitude ${fmt(strong.mag)}, ${m.dayClock(strong.t)}. ` : ""}${show("sismos")}`)}${
     pn.row("Área ardida, 12 meses", "", `Perímetros dos fogos com 10 ha ou mais. ${show("ardida")}`)}${pn.row("Zonas inundáveis", "", `Cheia com período de retorno de 100 anos. ${show("inundacao")}`)}</ul>`;
 }

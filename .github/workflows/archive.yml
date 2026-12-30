@@ -101,7 +101,7 @@ jobs:
         timeout-minutes: 2
         run: python3 scripts/ground.py
 
-      # Title, date and address of the notices of civil protection. The page has a link when this fails.
+      # Title, date and address of the notices of civil protection, in three requests. The page has a link when this fails.
       - name: Civil protection notices
         if: ${{ !cancelled() }}
         continue-on-error: true
