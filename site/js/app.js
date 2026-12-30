@@ -208,9 +208,9 @@ function drawLines(slot) {
   slot.lines?.remove();
   const main = slot === slots[0], style = { pane: "lines", interactive: false, color: "#DCE8EC" };
   slot.lines = L.layerGroup([
-    ...[state.lines.coast, state.lines.borders].map((l) => L.polyline(l, { ...style, color: "#0B1216", weight: main ? 3.5 : 2.2, opacity: 0.55 })),
-    L.polyline(state.lines.coast, { ...style, weight: main ? 1.3 : 0.8, opacity: 0.9 }),
-    L.polyline(state.lines.borders, { ...style, weight: main ? 1.4 : 0.8, opacity: 0.9, dashArray: "6 3 1.5 3" }),
+    ...[state.lines.coast, state.lines.borders].map((l) => L.polyline(l, { ...style, color: "#0B1216", weight: (main ? (small() ? 3.6 : 5) : 2.6) * unit(), opacity: 0.7 })),
+    L.polyline(state.lines.coast, { ...style, weight: (main ? (small() ? 1.4 : 2) : 1) * unit(), opacity: 1 }),
+    L.polyline(state.lines.borders, { ...style, weight: (main ? (small() ? 1.5 : 2.1) : 1) * unit(), opacity: 1, dashArray: "8 4 2 4" }),
     ...(main ? (wide(slot.region) ? ARCHIPELAGOS : ISLANDS[slot.region] ?? []).map(([name, lat, lon]) => L.marker([lat, lon], { pane: "names", interactive: false, keyboard: false, icon: L.divIcon({ className: "country island", iconSize: [0, 0], html: `<span>${name}</span>` }) })) : []),
     ...(main ? COUNTRIES.map(([name, lat, lon]) => L.marker([lat, lon], { pane: "lines", interactive: false, keyboard: false, icon: L.divIcon({ className: "country", iconSize: [0, 0], html: `<span>${name}</span>` }) })) : []),
   ]).addTo(slot.map);
