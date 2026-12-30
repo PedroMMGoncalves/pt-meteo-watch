@@ -1,0 +1,163 @@
+{
+ "id": "kristin",
+ "name": "Kristin",
+ "from": "2026-01-27",
+ "to": "2026-01-28",
+ "accessed": "2026-12-30",
+ "note": "Cada rede mede com as suas estações, por isso há mais do que um valor máximo de rajada.",
+ "facts": [
+  {
+   "title": "Rajada mais forte da rede do IPMA",
+   "value": "172,4 km/h",
+   "note": "Ansião, 28 de janeiro, às 05:40 UTC. Boletim de janeiro de 2026, IPMA",
+   "source": "https://www.ipma.pt/resources.www/docs/im.publicacoes/edicoes.online/20260313/FvTHXCNlkkXzTHuuxaHk/cli_20260101_20260131_pcl_mm_co_pt.pdf"
+  },
+  {
+   "title": "Rajada na Base Aérea de Monte Real",
+   "value": "178 km/h",
+   "note": "28 de janeiro, pouco depois das 05:00. A estação ficou destruída a seguir. Segundo o IPMA, na Renascença",
+   "source": "https://arquivo.pt/wayback/20260129195558/https://rr.pt/noticia/pais/2026/01/28/base-aerea-de-monte-real-registou-rajada-de-vento-de-178-kmh/457124/"
+  },
+  {
+   "title": "Rajada nas Degracias, Soure",
+   "value": "208,8 km/h",
+   "note": "28 de janeiro, às 05:40. Estação da Comunidade Intermunicipal da Região de Coimbra, fora da rede do IPMA. Lusa, na Renascença",
+   "source": "https://arquivo.pt/wayback/20260130225356/https://rr.pt/noticia/pais/2026/01/29/rajada-de-maior-intensidade-foi-de-208-kmhora-em-soure-durante-tempestade-kristin/457312/"
+  },
+  {
+   "title": "Ocorrências",
+   "value": "mais de 5 400",
+   "note": "28 de janeiro, das 00:00 às 22:00, segundo a ANEPC. Lusa, na SIC Notícias",
+   "source": "https://arquivo.pt/wayback/20260210200413/https://sicnoticias.pt/meteorologia/2026-01-28-depressao-kristin-provocou-mais-de-5.400-ocorrencias-ate-as-2200-0988b707"
+  },
+  {
+   "title": "Clientes sem eletricidade",
+   "value": "cerca de 1 milhão",
+   "note": "Máximo, às 06:00 de 28 de janeiro, em Portugal continental, segundo a E-REDES. Lusa, na SIC Notícias",
+   "source": "https://arquivo.pt/wayback/20260414194320/https://sicnoticias.pt/meteorologia/2026-01-29-depressao-kristin-deixa-rasto-de-destruicao-beb621d0"
+  }
+ ],
+ "photos": [
+  {
+   "town": "1009",
+   "parish": "",
+   "title": "Avião do Parque do Avião esmagado por uma árvore",
+   "credit": "Hugo Amaral, ECO",
+   "publisher": "ECO",
+   "archived": "2026-06-01",
+   "page": "https://arquivo.pt/wayback/20260601000353/https://eco.sapo.pt/reportagem/kristin-com-lisboa-alheada-centro-do-pais-sente-se-isolado-na-tragedia/",
+   "image": "https://arquivo.pt/wayback/20260601011500im_/https://ecoonline.s3.amazonaws.com/uploads/2026/01/kristin-leiria23.jpg",
+   "place_from": "caption"
+  },
+  {
+   "town": "1009",
+   "parish": "",
+   "title": "Árvores arrancadas e partidas no centro da cidade",
+   "credit": "Hugo Amaral, ECO",
+   "publisher": "ECO",
+   "archived": "2026-06-01",
+   "page": "https://arquivo.pt/wayback/20260601000353/https://eco.sapo.pt/reportagem/kristin-com-lisboa-alheada-centro-do-pais-sente-se-isolado-na-tragedia/",
+   "image": "https://arquivo.pt/wayback/20260601011508im_/https://ecoonline.s3.amazonaws.com/uploads/2026/01/kristin-leiria06.jpg",
+   "place_from": "caption"
+  },
+  {
+   "town": "1010",
+   "parish": "",
+   "title": "Árvores e ramos caídos numa rua",
+   "credit": "",
+   "publisher": "Renascença",
+   "archived": "2026-01-28",
+   "page": "https://arquivo.pt/wayback/20260128180134/https://rr.pt/noticia/pais/2026/01/28/um-cenario-de-guerra-depressao-kristin-causa-danos-na-marinha-grande/457059/",
+   "image": "https://arquivo.pt/wayback/20260128193258im_/https://images.rr.pt/9c6cfb44-101c-4137-a753-f5a68b76c3981056fbafdefaultlarge_1024.jpg",
+   "place_from": "caption"
+  },
+  {
+   "town": "1001",
+   "parish": "",
+   "title": "Pinheiro caído sobre uma casa",
+   "credit": "João Porfírio, Observador",
+   "publisher": "Observador",
+   "archived": "2026-01-28",
+   "page": "https://arquivo.pt/wayback/20260128180844/https://observador.pt/2026/01/28/uma-roda-gigante-tombada-avioes-irrecuperaveis-arvores-caidas-e-linhas-de-comboio-cortadas-as-fotos-dos-estragos-causados-pela-kristin/",
+   "image": "https://arquivo.pt/wayback/20260128180632im_/https://s3.observador.pt/wp-content/uploads/2026/01/28121055/whatsapp-image-2026-01-28-at-120657.jpeg",
+   "place_from": "caption"
+  },
+  {
+   "town": "1006",
+   "parish": "",
+   "title": "Árvore caída sobre a linha do Oeste",
+   "credit": "Carlos Barroso, Lusa",
+   "publisher": "Observador",
+   "archived": "2026-01-28",
+   "page": "https://arquivo.pt/wayback/20260128180844/https://observador.pt/2026/01/28/uma-roda-gigante-tombada-avioes-irrecuperaveis-arvores-caidas-e-linhas-de-comboio-cortadas-as-fotos-dos-estragos-causados-pela-kristin/",
+   "image": "https://arquivo.pt/wayback/20260209181016im_/https://s3.observador.pt/wp-content/uploads/2026/01/28100642/46440506.jpg",
+   "place_from": "caption"
+  },
+  {
+   "town": "0605",
+   "parish": "",
+   "title": "Roda gigante derrubada pelo vento",
+   "credit": "Jaime Dantas, Renascença",
+   "publisher": "Renascença",
+   "archived": "2026-01-29",
+   "page": "https://arquivo.pt/wayback/20260129180525/https://rr.pt/noticia/pais/2026/01/29/10-minutos-de-pesadelo-tempestade-levantou-memorias-do-passado-na-figueira-da-foz/457219/",
+   "image": "https://arquivo.pt/wayback/20260129183533im_/https://images.rr.pt/img-04201252612f_base.jpeg",
+   "place_from": "caption"
+  },
+  {
+   "town": "0603",
+   "parish": "",
+   "title": "Hangar destruído e aviões danificados no aeródromo municipal",
+   "credit": "Paulo Novais, Lusa",
+   "publisher": "Renascença",
+   "archived": "2026-01-29",
+   "page": "https://arquivo.pt/wayback/20260129195558/https://rr.pt/noticia/pais/2026/01/28/base-aerea-de-monte-real-registou-rajada-de-vento-de-178-kmh/457124/",
+   "image": "https://arquivo.pt/wayback/20260129200038im_/https://images.rr.pt/46442304122907959656defaultlarge_1024.jpg",
+   "place_from": "caption"
+  },
+  {
+   "town": "0604",
+   "parish": "",
+   "title": "Painéis solares arrancados na cobertura do quartel dos bombeiros",
+   "credit": "",
+   "publisher": "Notícias de Coimbra",
+   "archived": "2026-01-29",
+   "page": "https://arquivo.pt/wayback/20260129180734/https://www.noticiasdecoimbra.pt/quartel-dos-bombeiros-de-condeixa-fustigado-pelo-mau-tempo/",
+   "image": "https://arquivo.pt/wayback/20260129194922im_/https://www.noticiasdecoimbra.pt/wp-content/uploads/2026/01/Quartel-bombeiros-condeixa-dr-1024x768.jpg",
+   "place_from": "text"
+  },
+  {
+   "town": "1421",
+   "parish": "Fátima",
+   "title": "Árvores arrancadas no Santuário de Fátima",
+   "credit": "Santuário de Fátima",
+   "publisher": "Renascença",
+   "archived": "2026-01-28",
+   "page": "https://arquivo.pt/wayback/20260128180120/https://rr.pt/noticia/pais/2026/01/28/vento-forte-provoca-queda-de-dezenas-de-arvores-no-santuario-de-fatima/457069/",
+   "image": "https://arquivo.pt/wayback/20260128174947im_/https://images.rr.pt/temporal564297c24_base.jpg",
+   "place_from": "caption"
+  },
+  {
+   "town": "0502",
+   "parish": "",
+   "title": "Bancada destruída num campo de jogos da zona de lazer",
+   "credit": "Reconquista",
+   "publisher": "Reconquista",
+   "archived": "2026-01-28",
+   "page": "https://arquivo.pt/wayback/20260128181100/https://www.reconquista.pt/articles/tempestade-equipamentos-desportivos-com-enorme-prejuizo",
+   "image": "https://arquivo.pt/wayback/20260128181111im_/https://www.reconquista.pt/thumb/&w=500&h=300&zc=1&q=95&src=/Imgs/articles/article_75010/32e94d84-cce4-4311-bf9e-cbb497b6f6c9_f5.jpg",
+   "place_from": "text"
+  },
+  {
+   "town": "0509",
+   "parish": "Cernache do Bonjardim",
+   "title": "Teto caído num quarto do seminário",
+   "credit": "",
+   "publisher": "Reconquista",
+   "archived": "2026-02-04",
+   "page": "https://arquivo.pt/wayback/20260204165511/https://www.reconquista.pt/articles/tempestade-seminario-de-cernache-entre-os-mais-afetados-",
+   "image": "https://arquivo.pt/wayback/20260204181704im_/https://www.reconquista.pt/thumb/&w=500&h=300&zc=1&q=95&src=/Imgs/articles/article_75066/estragos-seminario_f5.jpg",
+   "place_from": "text"
+  }
+ ]
+}
