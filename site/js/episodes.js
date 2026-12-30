@@ -131,7 +131,10 @@ export function route(hash) {
   if (q.has("relatorio")) return { view: "report", month: month.test(q.get("relatorio")) ? q.get("relatorio") : null };
   if (q.has("evento")) return { view: "event", ...eventOf(q) };
   if (q.has("tempestades")) return { view: "storms" };
-  if (/^[a-z][a-z0-9-]{1,40}$/.test(q.get("tempestade") ?? "")) return { view: "storm", id: q.get("tempestade") };
+  const shown = { at: isDay(q.get("dia")) ? q.get("dia") : "", measure: /^(rain|wind_max|tmax|tmin)$/.test(q.get("ver") ?? "") ? q.get("ver") : "rain", station: /^(snirh-\d+|\d{4,12})$/.test(q.get("em") ?? "") ? q.get("em") : "" };
+  if (/^[a-z][a-z0-9-]{1,40}$/.test(q.get("tempestade") ?? "")) return { view: "storm", id: q.get("tempestade"), ...shown };
+  if (q.has("dia")) return { view: "day", ...shown };
+  if (q.has("comparar")) return { view: "side", list: q.get("comparar"), measure: /^(rain|temp|tmax|tmin|humidity|wind_max|radiation)$/.test(q.get("ver") ?? "") ? q.get("ver") : "rain" };
   if (q.has("comparacao")) return { view: "compare" };
   const place = (v) => (/^([A-Z]{3}|[cma])$/.test(v ?? "") ? v : "c"), net = q.get("rede");
   if (q.has("estacoes")) return { view: "stations", area: place(q.get("area")), net: /^[ISA]$/.test(net ?? "") ? net : "T" };

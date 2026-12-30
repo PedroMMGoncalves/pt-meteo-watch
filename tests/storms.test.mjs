@@ -11,7 +11,7 @@ const json = (path) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta
 const photo = { town: "0605", parish: "", title: "Muro <b>", credit: "", publisher: "Jornal", archived: "2018-10-14", page: "https://arquivo.pt/wayback/1/x", image: "https://arquivo.pt/wayback/1im_/x", place_from: "text" };
 
 test("addresses of the storms", () => {
-  assert.deepEqual(route("#tempestade=leslie"), { view: "storm", id: "leslie" });
+  assert.deepEqual(route("#tempestade=leslie"), { view: "storm", id: "leslie", at: "", measure: "rain", station: "" });
   assert.equal(route("#tempestades").view, "storms");
   assert.equal(route("#tempestade=../x").view, "list");
 });

@@ -586,6 +586,37 @@ improves on the mean, and rain was too rare in those hours to test. One day of f
 not all weather: repeat it in other seasons. Altitudes are in `site/data/elevation.json`, made by
 `scripts/build_elevation.py`; run it again when IPMA adds stations, because one without altitude is not used.
 
+## Any day, and stations side by side
+
+**Any day** ([`#dia`](https://pedrommgoncalves.github.io/pt-meteo-watch/episodios.html#dia), `site/js/day.js` and
+`dayview.js`): rain, highest wind and temperature of every station on a chosen day, from the files of the branch
+`history` and of `data/stats`. SNIRH and IPMA are never joined. The card of a station says the place of the value
+among all its measured days, and marks the highest day of each year with at least 300 days. The pages of
+the storms use the same parts. `shown` in the file of a storm sets other days than its own.
+
+The pictures are read by the browser from their source and nothing is stored (`site/js/pictures.js`):
+
+| Layer | Source | Since |
+|---|---|---|
+| Clouds, one picture a day | MODIS on Terra and Aqua, NASA GIBS | 24 February 2000 |
+| Clouds at 00, 06, 12 and 18 UTC | Meteosat infrared, EUMETSAT | October 2020 |
+| Rain rate, each hour | IMERG, about 10 km, NASA GIBS | 1998 |
+| Sea level pressure | ERA5, through Open-Meteo | 1940 |
+
+- IMERG is an estimate from satellites, not radar. Its colours are changed to the rain scale of the page.
+- The pressure is asked for at 269 points: every 4° over the Atlantic and Europe and every 1.5° around Iberia.
+  With 3° alone, the centre of storm Kristin passed between the points. The value of a centre is approximate.
+- Open-Meteo counts each point as a request, for up to 14 days, and allows 600 a minute and 10 000 a day. The page
+  asks for fixed blocks of 14 days, so moving from day to day repeats few requests.
+- There are no fronts and no radar of past days. The public archive of the European radar composite was still
+  empty on 30 December 2026.
+
+**Side by side** ([`#comparar`](https://pedrommgoncalves.github.io/pt-meteo-watch/episodios.html#comparar), `site/js/compare.js` and
+`compareview.js`): up to three series, each one a station in a year. A month needs every day for rain and at most 5
+missing for the other variables. The usual value is the mean of the same station in 1981-2010. It is called a
+normal only with 24 of the 30 years in every month, and is not shown with fewer than 10. The page warns when a gauge
+measures less rain than before 2001, or when that could not be checked.
+
 ## Storms
 
 The page [Storms](https://pedrommgoncalves.github.io/pt-meteo-watch/episodios.html#tempestades) joins the
