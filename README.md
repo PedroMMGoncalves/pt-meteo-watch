@@ -710,7 +710,8 @@ python -m http.server -d site   # dashboard at http://localhost:8000
 ## Sources and licence
 
 Warnings, observations, criteria and fire risk: Instituto Português do Mar e da Atmosfera (IPMA),
-<https://api.ipma.pt> and <https://www.ipma.pt>, under IPMA's terms of use. Radar: EUMETNET OPERA, CC BY 4.0; Residents: INE. Notices to the population: ANEPC (title, date and link).
+<https://api.ipma.pt> and <https://www.ipma.pt>, under IPMA's terms of use. Residents: INE.
+Notices to the population: ANEPC (title, date and link). Radar: EUMETNET OPERA, CC BY 4.0;
 `data/radar` holds values extracted from its composites. Fronts: Deutscher Wetterdienst, CC BY 4.0 (analyses, lines
 extracted from the images), and NOAA Ocean Prediction Center, public domain (forecasts). Satellite: contains modified
 EUMETSAT Meteosat data and Copernicus Sentinel data. Flood zones: Agência Portuguesa
