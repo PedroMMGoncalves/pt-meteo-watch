@@ -336,7 +336,7 @@ async function history(_, { id, at, area, full }) {
   const periods = (await old(`months/${s.id}.csv`, hs.parseRows)) ?? [], years = periods.filter((r) => r.period.length === 4).map((r) => r.period).sort(), when = years.includes(at.slice(0, 4)) && (at.length === 4 || s.daily) ? at : "";
   const [loss, shift, rare] = await Promise.all(["loss", "shift", "rare"].map((k) => old(`${k}.csv`, hs.parseRows))), mine = (list) => (list ?? []).filter((r) => r.id === s.id);
   const [methods, drought, counts] = await Promise.all([old("completed/methods.csv", hs.parseRows), when ? null : old(`drought/${s.id}.csv`, hs.parseRows), when || !s.daily ? null : old(`counts/${s.id}.csv`, hs.parseRows)]);
-  const method = (methods ?? []).filter((r) => r.id === s.id && r.accepted && r.estimated), extra = { full: full && method.length > 0, method, drought: drought ?? [], counts: counts ?? [], loss: mine(loss)[0], shift: mine(shift), rare: mine(rare)[0] };
+  const method = (methods ?? []).filter((r) => r.id === s.id && r.accepted && r.estimated), extra = { full: full && method.length > 0, method, drought: drought ?? [], counts: counts ?? [], loss: loss && mine(loss)[0], shift: mine(shift), rare: mine(rare)[0] };
   const rows = when.length === 7 ? (await old(`days/${s.id}.csv`, hs.parseRows)) ?? [] : extra.full ? hs.complete(periods, (await old(`completed/${s.id}.csv`, hs.parseRows)) ?? []) : periods;
   return `${heading(s.name)}${hs.stationHtml(s, rows, when, years, extra)}${source}<a href="${HISTORY}months/${s.id}.csv">Meses e anos</a>${s.daily ? ` e <a href="${HISTORY}days/${s.id}.csv">dias</a>` : ""}${method.length ? ` e <a href="${HISTORY}completed/${s.id}.csv">série completada</a>` : ""} em CSV, com o vento em m/s.</p>`;
 }

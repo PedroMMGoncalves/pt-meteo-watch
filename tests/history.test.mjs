@@ -76,6 +76,7 @@ test("what is known about a gauge: lost rain, shifted dates and rare days", () =
   assert.match(h.lossHtml({ ...loss, state: "steady", change: 3, references: 1 }), /Sem perda.*uma série longa/);
   assert.match(h.lossHtml({ ...loss, state: "unsure", change: -12 }), /pode medir menos.*12 %/);
   assert.match(h.lossHtml(undefined), /não tem anos suficientes/);
+  assert.match(h.lossHtml(null), /Não foi possível ler/);
   const half = (from, to, days) => ({ from, to, days });
   assert.deepEqual(h.joinShifts([half("1934-01-01", "1934-06-30", 1), half("1933-07-01", "1933-12-31", 1), half("1934-07-01", "1934-12-31", -1)]),
     [half("1933-07-01", "1934-06-30", 1), half("1934-07-01", "1934-12-31", -1)]);

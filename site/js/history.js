@@ -125,9 +125,10 @@ export function droughtHtml(rows, less = false) {
     <p class="muted">Compara a chuva de 12 meses com a dos mesmos meses de todos os anos desta estação. Abaixo de −1 é seca moderada, de −1,5 severa e de −2 extrema. O valor mais baixo, ${fmt(dry.spi12)}, foi em ${last(dry.period)}${doubt && +dry.period.slice(0, 4) >= LESS_RAIN ? ", já nos anos em que o udómetro pode medir a menos" : ""}. ${rows.some((r) => r.estimated_12 > 0) ? "Inclui meses de chuva estimados a partir de estações próximas." : "Só com chuva medida."}</p>${doubt ? `<p><strong>A partir de ${LESS_RAIN}, o índice pode mostrar mais seca do que houve.</strong> Desde então, muitos udómetros do SNIRH registam menos chuva do que antes.</p>` : ""}</section>`;
 }
 
-/** What the comparison with the long series of IPMA says about this gauge, from scripts/build_marks.py. */
+/** What the comparison with the long series of IPMA says about this gauge, from scripts/build_marks.py:
+ *  undefined when it could not be compared, null when the file could not be read. */
 export function lossHtml(loss) {
-  if (!loss) return `<p><strong>Cuidado ao comparar a chuva antes e depois de ${LESS_RAIN}.</strong> Desde então, muitos udómetros do SNIRH registam menos chuva do que antes. Esta estação não tem anos suficientes, ou uma série do IPMA por perto, para saber se é um deles.</p>`;
+  if (!loss) return `<p><strong>Cuidado ao comparar a chuva antes e depois de ${LESS_RAIN}.</strong> Desde então, muitos udómetros do SNIRH registam menos chuva do que antes. ${loss === null ? "Não foi possível ler se esta estação é um deles." : "Esta estação não tem anos suficientes, ou uma série do IPMA por perto, para saber se é um deles."}</p>`;
   const n = loss.references, how = `Comparação com ${n === 1 ? "uma série longa" : `${n} séries longas`} do IPMA a menos de 80 km, em ${loss.years} anos entre ${loss.from} e ${loss.to}`;
   if (loss.state === "less") return `<p><strong>Esta estação mede menos chuva desde ${LESS_RAIN}: cerca de ${-loss.change} % a menos.</strong> ${how}. A descida não aparece nas séries do IPMA, por isso não deve ser do clima. Não sabemos a causa.</p>`;
   if (loss.state === "steady") return `<p><strong>Sem perda de chuva detetada depois de ${LESS_RAIN}</strong>, ao contrário de muitos udómetros do SNIRH. ${how}. Para os anos seguintes não há com que comparar.</p>`;
