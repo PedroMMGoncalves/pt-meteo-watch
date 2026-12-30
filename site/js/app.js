@@ -54,7 +54,7 @@ const state = {
   snapshots: [], runs: [], // from the archive
   stations: new Map(), stationsError: false, station: null, observations: null, series: new Map(), top3: false, observationsError: false, areaStations: new Map(), chart: "temp",
   areas: null, playing: false, playingAhead: false, notes: {}, nearAll: false,
-  place: pl.NONE, tab: "resumo", others: false, auto: { dots: true, extra: true }, // auto: layers that a tab may change
+  place: pl.NONE, tab: "resumo", others: false, openRows: new Set(), auto: { dots: true, extra: true }, // auto: layers that a tab may change
   civilAt: 0, civilError: false, riversError: false,
   forecast: "", isobars: false, autoIsobars: false, fieldError: false,
   fronts: false, autoFronts: false, frontCharts: null, frontError: false, pressureError: false, grid: null, forecastRun: null, forecastError: false,
@@ -206,8 +206,8 @@ function fit(slot) {
   slot.map.setMinZoom(0);
   slot.map.fitBounds(FIT[slot.region], {
     animate: false,
-    paddingTopLeft: inset ? [4, (small() ? 30 : 38) * k] : [left, small() ? 10 : 60 * k],
-    paddingBottomRight: inset ? [4, 4] : [right, 10],
+    paddingTopLeft: inset ? [4, (small() ? 30 : 38) * k] : [left, small() ? 10 : 84 * k],
+    paddingBottomRight: inset ? [4, 4] : [right, small() ? 10 : 60 * k],
   });
   if (!inset) {
     // On wide windows the image would end before the edge of the map: zoom in until it fills it.
@@ -328,6 +328,7 @@ function drawMapNow(warnings) {
   const next = warnings && m.nextStart(inPlace(warnings), t), where = myAreas() ? "aqui" : "no país";
   const html = `<strong>${live ? "Agora" : m.fullClock(t)}</strong>${live ? "" : '<button type="button" data-goto="now">Voltar a agora</button>'}${key || `<span>${warnings ? (doubt() ? "avisos por confirmar" : "sem avisos") : state.warningsError ? "avisos indisponíveis" : "a ler os avisos…"}</span>`}`
     + (next ? `<button type="button" data-goto="${next}">${active || !live ? "Aviso seguinte" : "Próximo aviso"} ${where}: ${m.dayClock(next)}</button>` : "");
+  el.hidden = !key && !(small() && !live); // the headline already says that there is none
   if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }
 }
 
@@ -391,7 +392,7 @@ function drawHeadline() {
       mine?.some((a) => m.regionOf(a) === "a") && "Horas do continente, nos Açores é 1 h mais cedo", note].filter(Boolean).join(". ");
   }
   const worst = warnings && m.summary(inPlace(warnings), t);
-  $("status").className = !warnings ? "" : worst.state === "on" ? worst.level : worst.state === "future" || doubt() ? "" : "green";
+  $("status").className = !warnings ? "" : worst.state === "on" ? worst.level : worst.state === "future" ? `${worst.level} future` : doubt() ? "" : "green";
   $("read").textContent = state.readAt ? state.warningsFile?.dated ? `Avisos do IPMA ${m.local(state.warningsFile.at).date === m.local(now()).date ? `das ${m.clock(state.warningsFile.at)}` : `de ${m.fullClock(state.warningsFile.at)}`}` : `Avisos lidos às ${m.clock(state.readAt)}` : "";
   $("read").title = state.readAt ? `Lidos às ${m.clock(state.readAt)}` : "";
   const problems = [];
@@ -515,8 +516,8 @@ function drawTimeline() {
     const l = m.local(n), p = m.toPos(n, t0);
     return p < (small() ? 24 : 17.5) || p > (small() ? 90 : 97) ? "" : `<span style="left:${p}%">${m.typeName(l.week)}<span class="d" style="position:static;padding:0"> ${l.day}</span></span>`;
   }).join("")}`;
-  const lane = (small() ? 30 : 26) / 16, chosen = selectedAreas(), mine = starred(), width = $("rows").clientWidth - 150 * unit();
-  const rows = m.areaRows(shown() ?? []).sort((a, b) => mine.includes(b.area) - mine.includes(a.area)).map((r) => {
+  const lane = (small() ? 30 : 26) / 16, chosen = selectedAreas(), mine = starred(), width = $("rows").clientWidth - 180 * unit();
+  const rowOf = (r, more = "") => {
     const at = m.lanes(r.warnings), count = Math.max(...at) + 1;
     const bars = r.warnings.map((w, i) => {
       const a = m.toPos(w.start, t0), b = m.toPos(w.end, t0);
@@ -530,7 +531,13 @@ function drawTimeline() {
     const spoken = r.warnings.map((w) => `${m.typeName(w.type)} ${m.LEVEL_NAME[w.level]}, de ${m.dayClock(w.start)} a ${m.dayClock(w.end)}`).join("; ");
     // One row is at least the size of a finger on a phone, with its bars in the middle
     const height = small() ? Math.max(2.75, count * lane) : count * lane, off = (height - count * lane) / 2;
-    return `<button type="button" class="row" data-area="${esc(r.area)}" aria-pressed="${chosen.includes(r.area)}" aria-label="${esc(`${m.areaName(r.area)}: ${spoken}`)}" style="height:${height}rem"><span>${mine.includes(r.area) ? "★ " : ""}${esc(m.areaName(r.area))}</span><span class="lanes"${off ? ` style="height:${count * lane}rem"` : ""}>${bars}</span></button>`;
+    const names = more && more.list.map((x) => m.areaName(x.area)).join(", ");
+    return `<button type="button" class="row${more ? " many" : ""}" ${more ? `data-same="${esc(more.key)}" aria-expanded="${more.open}" title="${esc(names)}"` : `data-area="${esc(r.area)}" aria-pressed="${chosen.includes(r.area)}"`} aria-label="${esc(`${more ? `${more.list.length} áreas, ${names}` : m.areaName(r.area)}: ${spoken}`)}" style="height:${height}rem"><span><span>${mine.includes(r.area) ? "★ " : ""}${esc(m.areaName(r.area))}</span>${more ? `<em>+${more.list.length - 1}</em>` : ""}</span><span class="lanes"${off ? ` style="height:${count * lane}rem"` : ""}>${bars}</span></button>`;
+  };
+  const rows = pn.together(m.areaRows(shown() ?? []).sort((a, b) => mine.includes(b.area) - mine.includes(a.area)), mine).map(({ key, rows: list }) => {
+    if (list.length === 1) return rowOf(list[0]);
+    const open = state.openRows.has(key) || list.some((r) => chosen.includes(r.area));
+    return rowOf(list[0], { key, list, open }) + (open ? `<div class="same">${list.map((r) => rowOf(r)).join("")}</div>` : "");
   }).join("");
   const guides = nights.map((n) => `<u style="left:${m.toPos(n, t0)}%"></u>`).join("");
   const empty = shown() ? doubt() ? "Avisos por confirmar." : "Nenhuma área com avisos nos próximos 3 dias." : state.warningsError ? "Avisos indisponíveis." : "";
@@ -1391,7 +1398,7 @@ function saveLegends() {
 function foldLegends(closed) {
   $("legends").classList.toggle("closed", closed);
   $("legendtoggle").setAttribute("aria-expanded", String(!closed));
-  $("legendtoggle").textContent = small() ? (closed ? "Legendas completas" : "Resumir legendas") : closed ? "Mostrar legendas" : "Ocultar legendas";
+  $("legendtoggle").textContent = closed ? "Legenda e opções" : "Reduzir";
 }
 
 /** Circles of the map, at their real size, for the magnitudes of the scale. */
@@ -1522,9 +1529,9 @@ async function showReady() {
 
 function drawSummary() {
   const el = $("summary"), towns = pl.townsOf(state.place, state.towns), mainland = towns.filter((x) => x.code < "31"), day = state.town && pn.fireText(state.fire, now(), towns);
-  $("h-summary").textContent = pl.nameOf(state.place, state.towns);
+  $("h-summary").textContent = `${myAreas() || wide(state.main) ? pl.nameOf(state.place, state.towns) : REGION[state.main]}, últimas 24 h`;
   const top = state.observations && state.stations.size ? extremes(stationsHere(), now()) : null;
-  el.innerHTML = pn.summaryHtml({ warnings: state.warnings && inPlace(state.warnings), now: now(), top, failed: state.warningsError, doubt: doubt(), silent: state.observationsError || state.stationsError, openAt: hm.read("ocorrencias")?.dataAt, inland: state.town && !towns[0]?.sea ? towns[0]?.name : "", forecast: state.townData && tw.highlights(state.townData, now()),
+  el.innerHTML = pn.summaryHtml({ warnings: state.warnings && inPlace(state.warnings), now: now(), top, failed: state.warningsError, doubt: doubt(), silent: state.observationsError || state.stationsError, charts: top ? pn.sparks(stationsHere(), top, now()) : {}, openAt: hm.read("ocorrencias")?.dataAt, inland: state.town && !towns[0]?.sea ? towns[0]?.name : "", forecast: state.townData && tw.highlights(state.townData, now()),
     open: hm.read("ocorrencias") && !state.civilError && mainland.length ? hm.occurrencesIn(mainland) : null, fire: day });
 }
 
@@ -1912,7 +1919,7 @@ function listen() {
   let saved = "";
   try { saved = localStorage.getItem("legends") ?? ""; } catch { /* storage blocked */ }
   for (const id of LEGENDS) { $(id).open = !saved.split(",").includes(id); $(id).addEventListener("toggle", () => { if ($(id).open) delete $(id).dataset.auto; saveLegends(); }); }
-  foldLegends(saved ? saved.split(",").includes("all") : small()); // on a phone they start closed
+  foldLegends(saved ? saved.split(",").includes("all") : true); // title and colours only
   $("layersbtn").onclick = () => $("layersbtn").setAttribute("aria-expanded", String($("layersbtn").getAttribute("aria-expanded") !== "true"));
   $("legendtoggle").onclick = () => { foldLegends(!$("legends").classList.contains("closed")); saveLegends(); };
   $("isobars").onclick = () => { stop(); state.isobars = !state.isobars; state.autoIsobars = false; loadForecast(); };
@@ -1951,6 +1958,7 @@ function listen() {
     if (b.dataset.mag) { state.minMag = +b.dataset.mag; drawQuakes(); drawExtraScale(); document.querySelector(`[data-mag="${state.minMag}"]`)?.focus(); }
     if (b.dataset.dust) { hm.setField(b.dataset.dust); hm.draw(); drawExtraScale(); document.querySelector(`[data-dust="${b.dataset.dust}"]`)?.focus(); }
     if (b.dataset.view) { showRegion(b.dataset.view); document.querySelector("[data-view]").focus({ preventScroll: true }); }
+    if (b.dataset.same) { if (!state.openRows.delete(b.dataset.same)) state.openRows.add(b.dataset.same); drawTimeline(); $("rows").querySelector(`[data-same="${CSS.escape(b.dataset.same)}"]`)?.focus({ preventScroll: true }); }
     if (b.dataset.area) select({ area: b.dataset.area });
     if (b.dataset.group) select({ group: b.dataset.group });
     if (b.dataset.tab) openTab(b.dataset.tab, { map: true, show: b.dataset.dots });

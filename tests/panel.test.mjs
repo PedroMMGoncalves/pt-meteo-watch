@@ -75,3 +75,19 @@ test("text from a source is never read as HTML", async () => {
   const bad = [{ type: "<img src=x onerror=1>", level: "yellow", start: 0, end: 10, area: "LRA" }];
   assert.doesNotMatch(pn.warningText(bad, 5), /<img/);
 });
+
+test("areas with the same warnings share a row, except those of the reader", () => {
+  const w = (level, start) => ({ type: "Agitação Marítima", level, start, end: start + 5 }), rows = [{ area: "VCT", warnings: [w("yellow", 1)] }, { area: "BRG", warnings: [w("yellow", 1)] }, { area: "PTO", warnings: [w("orange", 1)] }];
+  assert.deepEqual(pn.together(rows).map((g) => g.rows.map((r) => r.area)), [["VCT", "BRG"], ["PTO"]]);
+  assert.deepEqual(pn.together(rows, ["BRG"]).map((g) => g.rows.length), [1, 1, 1]);
+});
+
+test("the small charts leave out missing hours and impossible values", () => {
+  const H = 3600e3, now = 100 * H, rows = (f) => Array.from({ length: 24 }, (_, i) => ({ t: now - i * H, temp: 10, rain: 0, wind: 5, ...f(i) }));
+  const list = [{ id: "a", rows: rows((i) => (i === 3 ? { wind: null, temp: 99 } : { rain: i === 5 ? 2 : 0 })) }, { id: "b", rows: rows(() => ({ temp: 4 })) }], top = { rain: [{ id: "a" }], wind: [{ id: "a" }] };
+  const s = pn.sparks(list, top, now);
+  assert.equal((s.rain.match(/<rect/g) ?? []).length, 1);
+  assert.equal((s.wind.match(/M/g) ?? []).length, 2); // the line breaks at the gap
+  assert.doesNotMatch(s.temp, /NaN/);
+  assert.deepEqual(Object.keys(pn.sparks([], { rain: [], wind: [] }, now)), []);
+});

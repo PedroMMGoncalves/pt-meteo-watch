@@ -3,7 +3,7 @@
 import { fireAt, FIRE } from "./extra.js";
 import { AREAS, areaList, dayClock, esc, fmt, HOUR, LEVEL_NAME, LEVELS, local, stateAt, typeName, typeShort } from "./model.js";
 import { KINDS } from "./occurrences.js";
-import { dryText } from "./extremes.js";
+import { dryText, plausible } from "./extremes.js";
 
 /** Last notices of civil protection. The date is that of publication: the list of ANEPC does not say when they end. */
 export function noticesHtml(file, now) {
@@ -18,23 +18,45 @@ export const TABS = ["resumo", "avisos", "protecao", "tempo", "mar", "arquivo"];
 export const OLD = 3 * HOUR;
 /** `dots` is the variable of the stations that goes with the row. */
 const go = (tab, title, value, dots = "") => `<button type="button" class="go" data-tab="${tab}"${dots ? ` data-dots="${dots}"` : ""}><span>${title}</span><strong>${value}</strong></button>`;
+/** Last 24 h of a place in three small charts, without axes: the values are in words beside them.
+ *  Temperature: from the lowest to the highest of all stations in each hour. Rain and wind: the station that is named. */
+export function sparks(list, top, now) {
+  const W = 120, H = 36, hours = Array.from({ length: 25 }, (_, i) => Math.floor(now / HOUR) * HOUR - (24 - i) * HOUR), x = (i) => (i / 24) * W;
+  const per = (rows, field) => { const at = new Map(rows.filter((r) => plausible(field, r[field])).map((r) => [Math.floor(r.t / HOUR) * HOUR, r[field]])); return hours.map((h) => at.get(h) ?? null); };
+  const out = {}, svg = (body) => `<svg class="mini" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${body}</svg>`;
+  if (list.length < 2) Object.defineProperty(out, "one", { value: true });
+  const of = (k) => list.find((s) => s.id === top[k][0]?.id)?.rows ?? [];
+  const all = list.map((s) => per(s.rows, "temp")), band = hours.map((_, i) => { const v = all.map((a) => a[i]).filter((n) => n !== null); return v.length ? [i, Math.min(...v), Math.max(...v)] : null; }).filter(Boolean);
+  if (band.length > 2) {
+    const lo = Math.min(...band.map((b) => b[1])), hi = Math.max(...band.map((b) => b[2])), y = (v) => (H - 2 - ((v - lo) / (hi - lo || 1)) * (H - 4)).toFixed(1);
+    if (list.length > 1) out.temp = svg(`<path class="band" d="M${band.map((b) => `${x(b[0])} ${y(b[2])}`).join("L")}L${band.toReversed().map((b) => `${x(b[0])} ${y(b[1])}`).join("L")}Z"/>`);
+    else out.temp = svg(`<path class="line" d="M${band.map((b) => `${x(b[0])} ${y(b[2])}`).join("L")}"/>`);
+  }
+  const rain = per(of("rain"), "rain"), most = Math.max(0, ...rain);
+  if (most > 0) out.rain = svg(rain.map((v, i) => (v ? `<rect x="${(i * W) / 25}" y="${(H - (v / most) * (H - 2)).toFixed(1)}" width="3.6" height="${((v / most) * (H - 2)).toFixed(1)}"/>` : "")).join(""));
+  const wind = per(of("wind"), "wind"), peak = Math.max(1, ...wind);
+  // A missing hour breaks the line
+  if (wind.filter((v) => v !== null).length > 2) out.wind = svg(`<path class="line" d="${wind.map((v, i) => (v === null ? "" : `${i && wind[i - 1] !== null ? "L" : "M"}${x(i)} ${(H - 2 - (v / peak) * (H - 4)).toFixed(1)}`)).join("")}"/>`);
+  return out;
+}
+/** A measured value in large type, with its small chart. */
+const big = (title, value, note, dots, chart = "") => `<button type="button" class="big" data-tab="tempo" data-dots="${dots}"><span>${title}</span><strong>${value}</strong>${note ? `<small>${note}</small>` : ""}${chart}</button>`;
 /** One line for each subject, with the way to its tab. Lines without data are left out,
  *  except the warnings: not being able to read them has to be said. */
-export function summaryHtml({ warnings, now, top, forecast, open, fire, failed, inland, doubt, silent, openAt }) {
+export function summaryHtml({ warnings, now, top, forecast, open, fire, failed, inland, doubt, silent, openAt, charts = {} }) {
+  const [cold, hot, rain, wind] = ["cold", "hot", "rain", "wind"].map((k) => top?.[k][0]), unit = (n, u) => `${n}<i> ${u}</i>`, main = [];
+  if (hot && cold) main.push(big("Temperatura", unit(cold.value === hot.value ? fmt(hot.value) : `${fmt(cold.value)} a ${fmt(hot.value)}`, "°C"), `${esc(cold.name)}${cold.name === hot.name ? "" : ` e ${esc(hot.name)}`}`, "temp", charts.temp));
+  if (top) main.push(rain ? big("Mais chuva", `${rain.least ? "≥ " : ""}${unit(fmt(rain.value), "mm")}`, `${esc(rain.name)}${rain.least ? `, em ${rain.hours} h com dados` : ""}`, "rain24", charts.rain) : (top.whole ? big("Chuva", unit("0", "mm"), dryText(top), "rain24") : big("Chuva", "–", dryText(top), "rain24")));
+  if (wind) main.push(big("Vento médio mais forte", unit(fmt(wind.value, 0), "km/h"), esc(wind.name), "wind", charts.wind));
   const rows = [go("avisos", "Avisos IPMA", !warnings ? (failed ? "Indisponíveis" : "A ler…") : `${warningText(warnings, now, doubt ? "Por confirmar" : "Nenhum")}${inland && warnings.some((w) => w.end > now && typeShort(w.type) === "Mar") ? `<small>O aviso do mar é para a costa do distrito. ${esc(inland)} não tem costa.</small>` : ""}`)];
-  const [cold, hot, rain, wind] = ["cold", "hot", "rain", "wind"].map((k) => top?.[k][0]);
-  const at = (x) => `<small>${esc(x.name)}</small>`; // the station: it can be in another municipality
-  if (hot && cold) rows.push(go("tempo", "Temperatura, 24 h", cold.value === hot.value ? `${fmt(hot.value)} °C${at(hot)}` : `${fmt(cold.value)} a ${fmt(hot.value)} °C<small>${esc(cold.name)}${cold.name === hot.name ? "" : ` e ${esc(hot.name)}`}</small>`, "temp"));
-  if (top) rows.push(go("tempo", "Mais chuva, 24 h", rain ? `${rain.least ? "pelo menos " : ""}${fmt(rain.value)} mm<small>${esc(rain.name)}${rain.least ? `, em ${rain.hours} h com dados` : ""}</small>` : dryText(top), "rain24"));
   if (!top && silent) rows.push(go("tempo", "Medido, 24 h", "Indisponível"));
-  if (wind) rows.push(go("tempo", "Vento médio, 24 h", `até ${fmt(wind.value, 0)} km/h${at(wind)}`, "wind"));
   if (forecast) {
     rows.push(go("tempo", "Previsão, 72 h", `${fmt(forecast.rain, 0)} mm${forecast.gust ? `, rajadas de ${fmt(forecast.gust.v, 0)} km/h` : ""}`));
     if (forecast.wave) rows.push(go("mar", "Ondas previstas", `${fmt(forecast.wave.v)} m, ${dayClock(forecast.wave.t)}`));
   }
   if (open) rows.push(go("protecao", "Ocorrências", `${open.length ? `${open.length} em aberto` : "Nenhuma em aberto"}${openAt && now - openAt > OLD ? `<small>Dados de ${dayClock(openAt)}, podem estar desatualizados</small>` : ""}`));
   if (fire) rows.push(go("protecao", "Perigo de incêndio", fire));
-  return rows.join("");
+  return `${main.length ? `<div class="bigs">${main.join("")}${Object.keys(charts).length ? `<p class="muted">Gráficos hora a hora: temperatura ${charts.one ? "" : "mais baixa e mais alta "}do local, chuva e vento da estação indicada.</p>` : ""}</div>` : ""}${rows.join("")}`;
 }
 /** Phenomena with their highest level: those in force, or the next ones. */
 export function warningText(warnings, now, none = "Nenhum") {
@@ -44,6 +66,17 @@ export function warningText(warnings, now, none = "Nenhum") {
     if (top.size) return `${[...top].sort((a, b) => LEVELS[b[1]] - LEVELS[a[1]]).map(([t, l]) => `${esc(typeShort(t))}, ${LEVEL_NAME[l]}`).join("; ")}${note}`;
   }
   return none;
+}
+
+/** Areas with the same warnings at the same times share a row of the timeline. @param alone areas that keep their own */
+export function together(rows, alone = []) {
+  const groups = new Map();
+  for (const r of rows) {
+    const key = alone.includes(r.area) ? r.area : r.warnings.map((w) => [w.type, w.level, w.start, w.end].join()).sort().join("|");
+    if (!groups.has(key)) groups.set(key, { key, rows: [] });
+    groups.get(key).rows.push(r);
+  }
+  return [...groups.values()];
 }
 
 /** Warnings together by phenomenon. Areas with the same levels at the same times share a row. */
