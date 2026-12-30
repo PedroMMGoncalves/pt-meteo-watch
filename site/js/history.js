@@ -8,6 +8,8 @@ import { chart } from "./series.js";
 import { periodName, REGIONS } from "./stats.js";
 
 const SHORT = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+/** A day names its doubtful variables; a month has the number of days with doubtful rain. */
+export const doubtOf = (row, k) => (/[a-z]/.test(row?.doubt ?? "") ? row.doubt.split(" ").includes(k) : k === "rain" && !!row?.doubt);
 const TEXT = new Set(["doubt", "id", "idEstacao", "source", "code", "name", "area", "status", "now", "from", "to", "date", "period", "rain_max_day", "tmax_day", "tmin_day", "wind_max_day", "rain_from", "wind_max_from", "tmax_from", "tmin_from", "variable", "method", "stations"]);
 /** Rows with numbers, null where blank, and wind in km/h. */
 export const parseRows = (text) => parseCsv(text).map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, TEXT.has(k) ? v : v === "" ? null : k.startsWith("wind") ? +v * 3.6 : +v])));
@@ -136,7 +138,7 @@ export function periodHtml(s, rows, at, years, near, to = (key) => link(s.id, ke
   const has = (k) => list.some((x) => (x.row?.[k] ?? null) !== null), columns = [["rain", "Chuva, mm"], ["temp", "Média, °C"], ["tmin", "Mínima, °C"], ["tmax", "Máxima, °C"], ["wind", "Vento médio, km/h"], ["wind_max", "Vento máximo, km/h"], ["humidity", "Humidade, %"], ["radiation", "Radiação, MJ/m²"], ["evaporation", "Evaporação, mm/dia"], ["et0", "Evapotransp., mm"]].filter(([k]) => has(k)), doubt = list.some((x) => x.row?.doubt);
   const guess = (x, k) => (x.row?.guess?.[k] ? "≈ " : "");
   const open = (key) => (key.length === 4 || (key.length === 7 && s.daily));
-  const cells = (x) => columns.map(([k]) => { const r = k === "rain" ? rainOf(x.row, x.key) : null; return `<td class="n">${guess(x, k)}${k !== "rain" ? v(x.row?.[k]) : r ? `${r.atLeast ? "≥ " : ""}${fmt(r.v)}${x.row.doubt ? " ?" : ""}` : "–"}</td>`; }).join("");
+  const cells = (x) => columns.map(([k]) => { const r = k === "rain" ? rainOf(x.row, x.key) : null; return `<td class="n">${guess(x, k)}${k !== "rain" ? `${v(x.row?.[k])}${doubtOf(x.row, k) ? " ?" : ""}` : r ? `${r.atLeast ? "≥ " : ""}${fmt(r.v)}${doubtOf(x.row, k) ? " ?" : ""}` : "–"}</td>`; }).join("");
   const partial = list.some((x) => rainOf(x.row, x.key)?.atLeast);
   return `<section><h3>${at ? upper(periodName(at)) : "Ano a ano"}</h3>
       <div class="statbar"><label>Ano<select id="histyear" data-id="${s.id}">${all ? '<option value="">Todos</option>' : ""}${[...years].reverse().map((y) => `<option${y === year ? " selected" : ""}>${y}</option>`).join("")}</select></label>
@@ -145,7 +147,7 @@ export function periodHtml(s, rows, at, years, near, to = (key) => link(s.id, ke
       ${full && !month ? methodHtml(method) : ""}
       ${charts.length ? `<div class="duo">${charts.map(([k, name, unit, l]) => `<div><h4>${name}, ${unit}</h4>${chart(l, k, name)}</div>`).join("")}</div>` : "<p>Sem valores suficientes para um gráfico neste período.</p>"}
       ${partial ? '<p class="muted">Barra às riscas e sinal ≥: faltam dias, choveu pelo menos esse valor. Com mais de um décimo dos dias em falta, a barra não aparece e o valor fica só na tabela.</p>' : ""}
-      ${doubt ? '<p><strong>? é chuva duvidosa.</strong> Está muito acima ou muito abaixo da que foi medida nas estações vizinhas nesses dias. O valor fica no registo, mas não conta para recordes. Também pode ter sido uma trovoada muito local.</p>' : ""}
+      ${doubt ? '<p><strong>? é um valor duvidoso.</strong> Está muito longe do que as estações vizinhas mediram nesses dias. Fica no registo, mas não conta para recordes. Também pode ser verdadeiro, como numa trovoada muito local.</p>' : ""}
       ${columns.length ? `<div class="scroll tall" tabindex="0" role="group" aria-label="Tabela dos valores"><table class="stats"><thead><tr><th>${month ? "Dia" : at ? "Mês" : "Ano"}</th>${columns.map(([, n]) => `<th class="n">${n}</th>`).join("")}</tr></thead>
         <tbody>${(at ? list : [...list].reverse()).filter((x) => x.row).map((x) => `<tr><td>${open(x.key) ? `<a href="${to(x.key)}">${upper(x.key.length === 4 ? x.key : periodName(x.key))}</a>` : x.key.length === 10 ? day(x.key).slice(0, -5) : upper(periodName(x.key))}</td>${cells(x)}</tr>`).join("")}</tbody></table></div>` : ""}
       ${note(has)}</section>`;

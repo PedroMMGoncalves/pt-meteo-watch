@@ -24,20 +24,27 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       OPENBLAS_NUM_THREADS: 1
     steps:
       - uses: actions/checkout@v7
         with:
           ref: main
-      - run: pip install -q --user numpy==2.4.2 xlrd==2.0.2
+          persist-credentials: false # only the steps that need the token have it
+      - run: |
+          pip install -q --user --require-hashes --only-binary :all: -r scripts/requirements-history.txt
 
       # The download of 29 December 2026, with all years
       - name: Base
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir raw
           gh release download snirh-base --pattern "raw*.tar"
+          sha256sum -c <<'SUMS'
+          b085bd00de06560ee761ae734a7b9c35fe689f9c2ee75b1388a841b971a9ceea  raw-wind.tar
+          29f70c2a2c62492a06eca19d1103137edb69ba73595f1477398f4463d29f7d3c  raw.tar
+          SUMS
           for f in raw*.tar; do tar -xf "$f" -C raw && rm "$f"; done
           ln -s "$PWD/data/snirh" raw/updates
 
@@ -51,6 +58,8 @@ jobs:
         run: python3 scripts/snirh.py state raw out/snirh.json
 
       - name: Commit
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git clone -q --depth 1 --branch history --no-checkout "https://x-access-token:$GH_TOKEN@github.com/$GH_REPO.git" old
           git -C old show HEAD:README.md > out/README.md

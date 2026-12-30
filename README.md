@@ -405,18 +405,24 @@ so that the archive runs do not have to read them:
   W/m2 but is a sum of 24 hourly means (Wh/m2); it is converted to MJ/m2.
 - **IPMA**: 17 long monthly series, the mean of the mainland, and the days of Lisbon.
 
-**Doubtful rain.** Each day of SNIRH rain is compared with up to 8 stations within 30 km, corrected by the usual
-ratio of the station to them. These values are never removed: they stay in every file, with `rain` in the column
-`doubt` of the days, their number in the months and a `?` in `years/`. They make no record, and their months are
-estimated as if missing.
+**Doubtful values.** Each day of SNIRH rain is compared with up to 8 stations within 30 km, corrected by the usual
+ratio of the station to them. Temperature and wind have fewer stations, so theirs are up to 60 km away. These values are never
+removed: they stay in every file, with the names of the variables in the column `doubt` of the days, the number of days
+of rain in the months and a `?` in `years/`. They make no record, and months with doubtful rain are estimated as if missing.
 
 | Test | Rule |
 |---|---|
+| `empty` | a month with 5 % or less of the usual rain of the station (60 mm or more), when two neighbours had half of theirs or more. It comes first, and these months are not used to judge others: in the winter of 2018-2019 most gauges of some areas failed together |
 | `far`, one day | 60 mm or more, 5 times the expected and twice the most at any neighbour on the day before, the same or the next |
 | `far`, five days | 100 mm or more in five days, 3 times the expected and 1.5 times the most at any neighbour |
 | `low` | five days with 80 mm or more at the neighbours, and less than a tenth of it here: a blocked gauge |
+| `long` | six months with 200 mm or more expected, less than a quarter of it here, and less than 0.4 of the second driest neighbour: the months with less than 0.4 of the expected |
+| `far`, temperature | minimum or maximum more than 12 °C from the median of the neighbours at the same altitude, and 8 °C outside all of them |
+| `far`, wind | 20 m/s or more and 3.5 times the most at any neighbour, or 2.5 times up to 15 days from such a day |
 
-In the build of 30 December 2026 they were 10 631 of 11.4 million days, in 467 stations. A local thunderstorm can be among them.
+In the build of 30 December 2026 they were 75 573 days of rain (0.7 %), 460 of temperature and 67 of wind, in 567 stations.
+A local thunderstorm can be among them, and faults remain where there are few neighbours or many failed together:
+read a drought index of -3 with care.
 
 The workflow `history.yml` makes all of them again, once a day, from the download of 29
 December 2026 (release [`snirh-base`](https://github.com/PedroMMGoncalves/pt-meteo-watch/releases/tag/snirh-base))

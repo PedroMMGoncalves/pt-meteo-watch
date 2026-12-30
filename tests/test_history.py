@@ -110,13 +110,45 @@ class Compare(unittest.TestCase):
         self.assertEqual(b.compare(normal | {D + i: {"rain": 0.5} for i in range(9, 16)}, near, 0.0), [("rain", D + 9, D + 15, 7, "low", "suspect")])
         self.assertEqual(b.doubtful(normal | {D + 9: {"rain": 298.0}}, around[:2]), {})
 
+    def test_a_gauge_that_fails_for_months(self):
+        rain = lambda mm: {D + i: {"rain": mm if i % 5 == 0 else 0.0} for i in range(365)}
+        near = [rain(12.0), rain(14.0), rain(13.0), rain(0.0)]  # one of the neighbours failed too
+        self.assertEqual(b.doubtful(rain(12.0), near), {})
+        broken = rain(12.0) | {D + i: {"rain": 0.2 if i % 5 == 0 else 0.0} for i in range(59, 212)}  # March to July
+        got = b.doubtful(broken, near)
+        self.assertEqual((set(got.values()), min(got), max(got)), ({"long"}, D + 59, D + 211))
+
+    def test_a_month_without_rain_when_most_neighbours_failed_too(self):
+        first = dt.date(2000, 1, 1).toordinal()
+        def gauge(factor, fails=()):  # 90 mm in each month, for 12 years
+            return b.by_month({first + i: (0.0 if (d := dt.date.fromordinal(first + i)).isoformat()[:7] in fails else 90 * factor if d.day == 5 else 0.0) for i in range(4383)})
+        broken = gauge(1, ("2010-11",))
+        good = [gauge(1.5), gauge(0.8)]
+        got = b.empty_months(broken, [broken, broken, broken, *good])
+        self.assertEqual((len(got), dt.date.fromordinal(min(got)).isoformat()), (30, "2010-11-01"))
+        self.assertEqual(b.empty_months(broken, [broken, broken, good[0]]), set())  # one is not enough
+        self.assertEqual(b.empty_months(good[0], [broken, *good]), set())
+
+    def test_temperature_and_wind_far_from_the_neighbours(self):
+        near = [({D + i: {"tmax": 17.0 + k, "wind_max": 9.0} for i in range(60)}, 100.0) for k in range(4)]
+        own = {D + i: {"tmax": 18.0, "wind_max": 9.0} for i in range(60)}
+        self.assertEqual(b.far_sensors(own, near, 100.0), [])
+        own[D + 5] = {"tmax": 47.2, "wind_max": 49.8}
+        own[D + 9] = {"tmax": 18.0, "wind_max": 26.0}   # less, but soon after
+        own[D + 50] = {"tmax": 27.0, "wind_max": 26.0}  # a strong gust can be of one station
+        self.assertEqual(b.far_sensors(own, near, 100.0), [("tmax", D + 5), ("wind_max", D + 5), ("wind_max", D + 9)])
+        doubt = {"tmax": {D + 5}}
+        self.assertEqual(b.facts(own, [], doubt)["tmax"], "27")
+        self.assertIn("47.2?", b.year_rows("x", own, doubt)[2010][1][2])
+        self.assertEqual(b.day_rows(own, doubt)[5][-1], "tmax")
+
     def test_doubtful_rain_makes_no_record(self):
         days = {D: {"rain": 298.0}, D + 1: {"rain": 40.0}}
-        self.assertEqual(b.facts(days, [], {D})["rain_max"], "40")
-        self.assertEqual([r[1] for r in b.day_rows(days, {D})], ["298", "40"])
-        self.assertEqual([r[-1] for r in b.day_rows(days, {D})], ["rain", ""])
-        self.assertEqual([(r[0], r[1], r[-1]) for r in b.summary(days, None, {D})], [("2010-01", "338", 1), ("2010", "338", 1)])
-        self.assertTrue(b.year_rows("x", days, {D})[2010][0][2].startswith("298? 40 -"))
+        self.assertEqual(b.facts(days, [], {"rain": {D}})["rain_max"], "40")
+        self.assertEqual([r[1] for r in b.day_rows(days, {"rain": {D}})], ["298", "40"])
+        self.assertEqual([r[-1] for r in b.day_rows(days, {"rain": {D}})], ["rain", ""])
+        self.assertEqual([(r[0], r[1], r[-1]) for r in b.summary(days, None, {"rain": {D}})], [("2010-01", "338", 1), ("2010", "338", 1)])
+        self.assertTrue(b.year_rows("x", days, {"rain": {D}})[2010][0][2].startswith("298? 40 -"))
 
     def test_unusual_for_the_month(self):
         days = {D + 365 * y + i: {"tmin": 5 + i % 4, "tmax": 15 + i % 6} for y in range(4) for i in range(28)}

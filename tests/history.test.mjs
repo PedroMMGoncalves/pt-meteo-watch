@@ -81,5 +81,14 @@ test("doubtful rain has a mark in the table and its value stays", () => {
   const html = h.periodHtml({ id: "snirh-1", daily: 1 }, rows, "2019-12", ["2019"], []);
   assert.match(html, /297,5 \?/);
   assert.match(html, />3</);
-  assert.match(html, /chuva duvidosa/);
+  assert.match(html, /valor duvidoso/);
+});
+
+test("each doubtful variable of a day has its own mark", () => {
+  assert.equal(h.doubtOf({ doubt: "tmax wind_max" }, "tmax"), true);
+  assert.equal(h.doubtOf({ doubt: "tmax wind_max" }, "rain"), false);
+  assert.equal(h.doubtOf({ doubt: "5" }, "rain"), true);
+  assert.equal(h.doubtOf({ doubt: "5" }, "tmax"), false);
+  assert.equal(h.doubtOf({ doubt: "" }, "rain"), false);
+  assert.equal(h.doubtOf(undefined, "rain"), false);
 });
