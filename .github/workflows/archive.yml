@@ -20,7 +20,7 @@ jobs:
     permissions:
       contents: write
     runs-on: ubuntu-latest
-    timeout-minutes: 22 # more than the limits of all steps together
+    timeout-minutes: 30 # more than the limits of all steps together
     steps:
       - uses: actions/checkout@v7
         with:
@@ -155,6 +155,13 @@ jobs:
         continue-on-error: true
         timeout-minutes: 1
         run: python3 scripts/occurrences.py
+
+      # Whether the images of the page are recent and the radar shows the rain of the gauges
+      - name: Content
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python3 scripts/content.py
 
       # Also after a failure: the log of failed runs is part of the archive.
       - name: Commit data
