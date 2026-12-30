@@ -138,26 +138,24 @@ export function lanes(list) {
 /** Period in few words; the day is not repeated. */
 export function period(a, b) {
   const x = local(a), y = local(b);
-  return x.date === y.date ? `${x.week} ${x.time} às ${y.time}` : `${x.week} ${x.time} a ${y.week} ${y.time}`;
+  return x.date === y.date ? `${x.week} ${x.time} ${hourAt(b)}` : `${x.week} ${x.time} a ${y.week} ${y.time}`;
 }
 
-const plural = (n) => `${n} ${n === 1 ? "área" : "áreas"}`;
+export const plural = (n) => `${n} ${n === 1 ? "área" : "áreas"}`;
+/** "às 03:00", but "à 01:00". */
+export const hourAt = (t) => `${clock(t).startsWith("01") ? "à" : "às"} ${clock(t)}`;
 /** Time in a sentence: the day only when it is not today. */
-export const at = (t, now) => `${local(t).date === local(now).date ? "" : `${local(t).week} `}às ${local(t).time}`;
-/** Every rise in level still to come, in order: a yellow warning before an orange one counts, as it comes first.
- *  @returns "amarelo a partir de amanhã às 03:00, laranja às 09:00", or "" */
-export function climb(warnings, t, now, from = 0) {
-  const steps = [];
-  let top = from, date = "";
-  for (const w of warnings.filter((w) => w.start > t).sort((a, b) => a.start - b.start || LEVELS[b.level] - LEVELS[a.level])) if (LEVELS[w.level] > top) { top = LEVELS[w.level]; steps.push(w); }
-  return steps.map((w, i) => {
-    const same = local(w.start).date === date;
-    date = local(w.start).date;
-    return `${LEVEL_NAME[w.level]} ${i ? "" : "a partir de "}${same ? `às ${clock(w.start)}` : plainClock(w.start, now)}`;
-  }).join(", ");
+export const at = (t, now) => `${local(t).date === local(now).date ? "" : `${local(t).week} `}${hourAt(t)}`;
+/** Every rise in level still to come, in order: a yellow warning before an orange one counts, as it comes first. */
+export function rises(warnings, t, from = 0) {
+  const out = [];
+  let top = from;
+  for (const w of warnings.filter((w) => w.start > t).sort((a, b) => a.start - b.start || LEVELS[b.level] - LEVELS[a.level])) if (LEVELS[w.level] > top) { top = LEVELS[w.level]; out.push({ level: w.level, start: w.start }); }
+  return out;
 }
-/** `live` is false when the map shows another time. The days are said from `now`. */
-export function headline(warnings, t, live = true, now = t) {
+/** What is in force at time t over all areas, and what comes next. `live` is false when the map shows
+ *  another time: the page then says that time before the title. */
+export function headline(warnings, t, live = true) {
   const count = { red: 0, orange: 0, yellow: 0 };
   let later = 0;
   for (const list of byArea(warnings).values()) {
@@ -165,16 +163,11 @@ export function headline(warnings, t, live = true, now = t) {
     if (s.state === "on") count[s.level]++;
     if (s.state === "future") later++;
   }
-  const parts = Object.entries(count).filter(([, n]) => n)
-    .map(([l, n], i) => `${LEVEL_NAME[l]} em ${i ? n : plural(n)}`);
-  const title = parts.length ? parts.join(", ") : `Sem avisos ${live ? "agora" : "nessa hora"}${later ? "" : " nem previstos"}`;
-  const next = climb(warnings, t, now, Math.max(0, ...Object.keys(count).filter((l) => count[l]).map((l) => LEVELS[l])));
-  return {
-    title: title.charAt(0).toUpperCase() + title.slice(1) + (next ? `, ${next}` : ""),
-    later: later ? plural(later) : "",
-    calm: !parts.length && !later,
-  };
+  const on = Object.entries(count).filter(([, n]) => n), calm = !on.length && !later;
+  return { title: on.length ? `Aviso ${on.map(([l, n]) => `${LEVEL_NAME[l]} em ${plural(n)}`).join(" e ")}` : quiet(live, calm),
+    next: rises(warnings, t, Math.max(0, ...on.map(([l]) => LEVELS[l]))), later: later ? plural(later) : "", calm };
 }
+const quiet = (live, calm) => `Sem avisos${live ? " em vigor" : ""}${calm ? " nem previstos" : ""}`.replace("avisos nem", "avisos em vigor nem");
 
 // ------------------------------------------------------------------ time axis
 
@@ -212,20 +205,21 @@ const LONG_DAYS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", 
 export function plainClock(t, now) {
   const l = local(t), days = Math.round((Date.parse(l.date) - Date.parse(local(now).date)) / (24 * HOUR));
   const day = { "-1": "ontem", 0: "hoje", 1: "amanhã" }[days] ?? LONG_DAYS[DAYS.indexOf(l.week)];
-  return `${day} às ${l.time}`;
+  return `${day} ${hourAt(t)}`;
 }
 
-/** Answer for some areas at time t: the level to draw and one sentence per warning. The days
- *  are said from `now`; `live` is false when the page shows another time. */
-export function areaAnswer(warnings, areas, t, now = t, live = true) {
-  const list = warnings.filter((w) => areas.includes(w.area) && w.end > t)
-    .sort((a, b) => a.start - b.start || LEVELS[b.level] - LEVELS[a.level]);
-  const s = summary(list, t), none = live ? "Sem avisos agora" : "Sem avisos nessa hora";
-  const title = s.state === "on" ? [`Aviso ${LEVEL_NAME[s.level]} em vigor`, climb(list, t, now, LEVELS[s.level])].filter(Boolean).join(", ")
-    : s.state === "future" ? `${none}, ${climb(list, t, now)}` : live ? "Sem avisos nos próximos 3 dias" : `${none} nem depois`;
-  const lines = list.map((w) => `${typeName(w.type)}, ${LEVEL_NAME[w.level]}: ${
-    w.start > t ? `de ${plainClock(w.start, now)} a` : "até"} ${plainClock(w.end, now)}`);
-  return { ...s, title, lines: [...new Set(lines)] };
+/** A rise in words: "Amarelo: amanhã, a partir das 03:00". */
+export function riseText({ level, start }, now) {
+  const day = plainClock(start, now).split(" ")[0], name = LEVEL_NAME[level];
+  return `${name[0].toUpperCase()}${name.slice(1)}: ${day}, a partir d${clock(start).startsWith("01") ? "a" : "as"} ${clock(start)}`;
+}
+/** Names in a sentence: "vento, neve e precipitação". */
+export const listed = (names) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} e ${names.at(-1)}`);
+
+/** The same as headline() for the areas of one place, which count as one. */
+export function areaAnswer(warnings, areas, t, live = true) {
+  const list = warnings.filter((w) => areas.includes(w.area) && w.end > t), s = summary(list, t);
+  return { ...s, title: s.state === "on" ? `Aviso ${LEVEL_NAME[s.level]}${live ? " em vigor" : ""}` : quiet(live, s.state !== "future"), next: rises(list, t, s.state === "on" ? LEVELS[s.level] : 0) };
 }
 
 /** Midnights (mainland time) shown on the axis. */

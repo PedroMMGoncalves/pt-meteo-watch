@@ -27,14 +27,16 @@ test("in force comes before a higher level that has not started", () => {
 test("headline counts areas, not warnings", () => {
   const w = m.parseWarnings([raw("PTO", "orange", ...A), raw("PTO", "yellow", ...A, "Neve"),
     raw("AVR", "yellow", ...A), raw("GDA", "yellow", ...B)]);
-  assert.equal(m.headline(w, T).title, "Laranja em 1 área, amarelo em 1"); // the yellow to come is not above them
-  assert.equal(m.headline(w, T).later, "1 área");
+  assert.equal(m.headline(w, T).title, "Aviso laranja em 1 área e amarelo em 1 área");
+  assert.deepEqual([m.headline(w, T).later, m.headline(w, T).next], ["1 área", []]); // the yellow to come is not above them
   const later = m.parseWarnings([raw("GDA", "yellow", ...B)]);
-  assert.equal(m.headline(later, T).title, `Sem avisos agora, amarelo a partir de ${m.plainClock(later[0].start, T)}`);
+  assert.equal(m.headline(later, T).title, "Sem avisos em vigor");
+  assert.deepEqual(m.headline(later, T).next, [{ level: "yellow", start: later[0].start }]);
+  assert.equal(m.headline(later, T, false).title, "Sem avisos");
   const worse = m.parseWarnings([raw("PTO", "yellow", ...A), raw("GDA", "orange", ...B)]);
-  assert.match(m.headline(worse, T).title, /^Amarelo em 1 área, laranja a partir de /);
-  assert.equal(m.headline(later, T, false).title, `Sem avisos nessa hora, amarelo a partir de ${m.plainClock(later[0].start, T)}`);
-  assert.equal(m.headline([], T).title, "Sem avisos agora nem previstos");
+  assert.deepEqual(m.headline(worse, T).next.map((r) => r.level), ["orange"]);
+  assert.equal(m.headline([], T).title, "Sem avisos em vigor nem previstos");
+  assert.equal(m.headline([], T, false).title, "Sem avisos em vigor nem previstos");
   assert.deepEqual([m.at(T, T), m.at(T + 24 * m.HOUR, T)], ["às 13:00", "ter às 13:00"]);
   assert.equal(m.headline([], T).calm, true);
 });
@@ -65,10 +67,13 @@ test("a phenomenon keeps one lane until two of its warnings overlap", () => {
 
 test("answer for one area in plain words", () => {
   const w = m.parseWarnings([raw("PTO", "yellow", ...A), raw("PTO", "orange", ...B, "Neve"), raw("AVR", "red", ...A)]);
-  assert.deepEqual(m.areaAnswer(w, ["PTO"], T), { state: "on", level: "yellow", title: "Aviso amarelo em vigor, laranja a partir de amanhã às 00:00",
-    lines: ["Vento, amarelo: até amanhã às 15:00", "Neve, laranja: de amanhã às 00:00 a amanhã às 12:00"] });
-  assert.equal(m.areaAnswer(w, ["PTO"], T + 48 * m.HOUR).title, "Sem avisos nos próximos 3 dias");
-  assert.equal(m.areaAnswer(w, ["PTO"], T - 3 * m.HOUR).title, "Sem avisos agora, amarelo a partir de hoje às 12:00, laranja amanhã às 00:00");
+  const a = m.areaAnswer(w, ["PTO"], T);
+  assert.deepEqual([a.state, a.level, a.title, a.next.map((r) => m.riseText(r, T))], ["on", "yellow", "Aviso amarelo em vigor", ["Laranja: amanhã, a partir das 00:00"]]);
+  assert.equal(m.areaAnswer(w, ["PTO"], T + 48 * m.HOUR).title, "Sem avisos em vigor nem previstos");
+  const before = m.areaAnswer(w, ["PTO"], T - 3 * m.HOUR);
+  assert.deepEqual([before.title, before.next.map((r) => m.riseText(r, T))], ["Sem avisos em vigor", ["Amarelo: hoje, a partir das 12:00", "Laranja: amanhã, a partir das 00:00"]]);
+  assert.equal(m.plainClock(T + 12 * m.HOUR, T), "amanhã à 01:00");
+  assert.equal(m.listed(["vento", "neve", "chuva"]), "vento, neve e chuva");
   assert.equal(m.plainClock(T + 72 * m.HOUR, T), "quinta às 13:00");
 });
 
@@ -157,8 +162,9 @@ test("minus has the width of plus, zero has no sign and columns keep their decim
 
 test("the headline names each rise in level, in order", () => {
   const w = (level, h, area = "PTO") => ({ area, type: "Agitação Marítima", level, start: T + h * m.HOUR, end: T + (h + 6) * m.HOUR });
-  assert.equal(m.climb([w("orange", 20), w("yellow", 14), w("yellow", 26)], T, T), "amarelo a partir de amanhã às 03:00, laranja às 09:00");
-  assert.equal(m.climb([w("yellow", 14), w("orange", 14), w("red", 40)], T, T), "laranja a partir de amanhã às 03:00, vermelho quarta às 05:00");
-  assert.equal(m.climb([w("yellow", 14), w("orange", 20)], T, T, 1), "laranja a partir de amanhã às 09:00");
-  assert.equal(m.climb([w("yellow", 14)], T, T, 2), "");
+  const say = (list, from) => m.rises(list, T, from).map((r) => m.riseText(r, T));
+  assert.deepEqual(say([w("orange", 20), w("yellow", 14), w("yellow", 26)]), ["Amarelo: amanhã, a partir das 03:00", "Laranja: amanhã, a partir das 09:00"]);
+  assert.deepEqual(say([w("yellow", 12), w("orange", 12), w("red", 40)]), ["Laranja: amanhã, a partir da 01:00", "Vermelho: quarta, a partir das 05:00"]);
+  assert.deepEqual(say([w("yellow", 14), w("orange", 20)], 1), ["Laranja: amanhã, a partir das 09:00"]);
+  assert.deepEqual(say([w("yellow", 14)], 2), []);
 });

@@ -375,22 +375,32 @@ function drawHeadline() {
   $("year").textContent = new Date().getFullYear();
   const t = cursor(), warnings = shown();
   if (!warnings) {
+    $("next").hidden = true;
     $("title").textContent = state.warningsError ? "Não foi possível ler os avisos" : "A ler os avisos…";
     $("when").innerHTML = state.warningsError ? 'Consulte os <a href="https://www.ipma.pt/pt/otempo/prev-sam/">avisos oficiais do IPMA</a>.' : "";
   } else {
     const record = archived();
     const note = !isPast() ? "" : record ? `Avisos registados às ${m.clock(record.checked)}`
       : "Sem registo do arquivo para esta hora: os avisos são os atuais";
-    const mine = myAreas(), h = m.headline(inPlace(warnings), t, state.t === null, now()), later = [...m.byArea(inPlace(warnings)).values()].filter((list) => m.summary(list, t).state === "future").flat().filter((w) => w.start > t);
-    const kinds = [...new Set(later.sort((a, b) => a.start - b.start).map((w) => m.typeName(w.type)))], what = kinds.length > 2 ? "Avisos" : kinds.join(" e ");
-    const first = h.later ? m.plainClock(m.nextStart(later, t), now()) : "";
-    const rows = mine ? pn.phenomena(inPlace(warnings), t).flatMap((p) => p.rows.filter((r) => r.state !== "past")) : [], local = state.place.group && rows.length <= 2;
-    const answer = mine && m.areaAnswer(warnings, mine, t, now(), state.t === null), time = state.t === null && `Agora, ${m.fullClock(t)}`;
-    const say = (title) => (doubt() ? title.replace(/^Sem avisos( agora| nessa hora)?( nem previstos| nos próximos 3 dias| nem depois)?/, "Avisos por confirmar") : title);
-    $("title").textContent = [mine && pl.nameOf(state.place, state.towns), state.t !== null && m.typeName(m.dayClock(t))].filter(Boolean).join(", ") + (mine || state.t !== null ? ". " : "") + say(mine ? answer.title : h.title);
-    // For a district or island the warnings themselves; for more, a sentence.
-    $("when").textContent = [time, ...(local ? rows.map((r) => `${m.typeShort(r.type)}: ${pn.stepsText(r.steps).toLowerCase()}`) : [h.later && `${what} em ${h.later}${h.title.includes(first) ? "" : `, a partir de ${first}`}`]),
-      mine?.some((a) => m.regionOf(a) === "a") && "Horas do continente, nos Açores é 1 h mais cedo", note].filter(Boolean).join(". ");
+    const mine = myAreas(), live = state.t === null, here = inPlace(warnings), one = mine && state.place.group, says = one ? m.areaAnswer(warnings, mine, t, live) : m.headline(here, t, live);
+    const first = [mine && pl.nameOf(state.place, state.towns), !live && (mine ? m.plainClock(t, now()) : m.typeName(m.plainClock(t, now())))].filter(Boolean).join(", ");
+    const title = doubt() ? says.title.replace(/^Sem avisos( em vigor)?( nem previstos)?/, "Avisos por confirmar") : says.title;
+    $("title").textContent = first ? `${first}: ${title[0].toLowerCase()}${title.slice(1)}` : title;
+    $("next").innerHTML = says.next.map((r) => `<li class="${r.level}"><i aria-hidden="true"></i>${m.riseText(r, now())}</li>`).join("");
+    $("next").hidden = !says.next.length;
+    // What it is and where. For one place, when it ends instead of the number of areas.
+    const kinds = (state) => { const list = here.filter((w) => m.stateAt(w, t) === state).sort((a, b) => a.start - b.start); return { list, names: [...new Set(list.map((w) => m.typeName(w.type)))] }; };
+    const part = ({ list, names }, word, start = "") => {
+      if (!list.length) return "";
+      const what = m.listed(names.map((n, i) => (i || word ? n[0].toLowerCase() + n.slice(1) : n)));
+      return `${word}${what}${one ? `, até ${m.plainClock(Math.max(...list.map((w) => w.end)), now())}` : `, em ${m.plural(new Set(list.map((w) => w.area)).size)}`}${start}`;
+    };
+    const on = kinds("on"), to = kinds("future"), both = on.list.length && to.list.length, same = both && String([...on.names].sort()) === String([...to.names].sort());
+    const more = new Set(to.list.map((w) => w.area).filter((x) => !on.list.some((w) => w.area === x))).size;
+    // Without a rise in level there is no line with the time, so it is said here
+    const start = to.list.length && !says.next.length ? `, com início ${m.plainClock(to.list[0].start, now())}` : "";
+    $("when").textContent = [...(same ? [one ? part({ list: [...on.list, ...to.list], names: on.names }, "") : `${m.listed(on.names.map((n, i) => (i ? n[0].toLowerCase() + n.slice(1) : n)))}${more ? `. Mais ${m.plural(more)} com aviso previsto` : ""}`] : [part(on, both ? "Em vigor: " : ""), part(to, both ? "Previstos: " : "", start)]),
+      mine?.some((a) => m.regionOf(a) === "a") && here.some((w) => w.end > t) && "Horas do continente; nos Açores, menos 1 h", note].filter(Boolean).join(". ") + (on.list.length || to.list.length || note ? "." : "");
   }
   const worst = warnings && m.summary(inPlace(warnings), t);
   $("status").className = !warnings ? "" : worst.state === "on" ? worst.level : worst.state === "future" ? `${worst.level} future` : doubt() ? "" : "green";
@@ -470,7 +480,7 @@ function setPlace(next, { save = true, move = true } = {}) {
     const region = state.place.group ? state.place.region : state.place.region !== before.region && !wide(state.main) ? state.place.region || "p" : state.main;
     if (region !== state.main) showRegion(region); else render();
     if (state.place.group !== before.group) fitPlace();
-    $("said").textContent = $("title").textContent; // for screen readers, only when the person chooses
+    $("said").textContent = [$("title"), ...$("next").children].map((e) => e.textContent).join(". "); // for screen readers, only when the person chooses
   }
   state.listAll = false;
   markPlace(); loadTown(); drawExtremes(); drawCivil(); drawSummary(); drawList();

@@ -1,7 +1,7 @@
 // HTML of the side panel: summary of the place, warnings by phenomenon and civil protection.
 // Pure functions, tested in tests/.
 import { fireAt, FIRE } from "./extra.js";
-import { AREAS, areaList, dayClock, esc, fmt, HOUR, LEVEL_NAME, LEVELS, local, stateAt, typeName, typeShort } from "./model.js";
+import { AREAS, areaList, dayClock, esc, fmt, HOUR, LEVEL_NAME, LEVELS, local, period, stateAt, typeName, typeShort } from "./model.js";
 import { KINDS } from "./occurrences.js";
 import { dryText, plausible } from "./extremes.js";
 
@@ -72,11 +72,11 @@ export function summaryHtml({ warnings, now, top, forecast, open, fire, failed, 
   }
   if (open) rows.push(go("protecao", "Ocorrências", `${open.length ? `${open.length} em aberto` : "Nenhuma em aberto"}${openAt && now - openAt > OLD ? `<small>Dados de ${dayClock(openAt)}, podem estar desatualizados</small>` : ""}`));
   if (fire) rows.push(go("protecao", "Perigo de incêndio", fire));
-  return `${rows.shift()}${main.length ? `<div class="bigs"><h3>Medido nas últimas 24 h${where}</h3>${main.join("")}${Object.keys(charts).length ? `<p class="muted">Cada gráfico acaba agora. Temperatura ${charts.one ? "" : "mais baixa e mais alta "}do local, chuva e vento da estação indicada.</p>` : ""}</div>` : ""}${rows.join("")}`;
+  return `${rows.shift()}${main.length ? `<div class="bigs"><h3>Medido nas últimas 24 h${where}</h3>${main.join("")}${Object.keys(charts).length ? `<p class="muted">Gráficos das últimas 24 h: ${charts.one ? "" : "temperatura mínima e máxima no local; "}${charts.one ? "temperatura, " : ""}chuva e vento na estação indicada.</p>` : ""}</div>` : ""}${rows.join("")}`;
 }
 /** Phenomena with their highest level: those in force, or the next ones. */
 export function warningText(warnings, now, none = "Nenhum") {
-  for (const [state, note] of [["on", ""], ["future", " mais tarde"]]) {
+  for (const [state, note] of [["on", ""], ["future", " previsto"]]) {
     const top = new Map(), start = new Map();
     for (const w of warnings) if (stateAt(w, now) === state) {
       if (!(LEVELS[top.get(w.type)] >= LEVELS[w.level])) top.set(w.type, w.level);
@@ -84,7 +84,7 @@ export function warningText(warnings, now, none = "Nenhum") {
     }
     // Later warnings: the lower levels that come before the highest are also named
     const names = (t, l) => Object.keys(LEVELS).filter((x) => x === l || (state === "future" && start.get(t + x) < start.get(t + l) && LEVELS[x] < LEVELS[l])).sort((a, b) => LEVELS[a] - LEVELS[b]).map((x) => LEVEL_NAME[x]).join(" e ");
-    if (top.size) return `${[...top].sort((a, b) => LEVELS[b[1]] - LEVELS[a[1]]).map(([t, l]) => `${esc(typeShort(t))}, ${names(t, l)}`).join("; ")}${note}`;
+    if (top.size) return `${[...top].sort((a, b) => LEVELS[b[1]] - LEVELS[a[1]]).map(([t, l]) => `${esc(typeShort(t))}: ${names(t, l)}${note}${note && names(t, l).includes(" ") ? "s" : ""}`).join("; ")}`;
   }
   return none;
 }
@@ -126,17 +126,8 @@ export function phenomena(warnings, t) {
 const ORDER = Object.keys(AREAS); // north to south
 const stateOf = (steps, t) => ["on", "future"].find((s) => steps.some((w) => stateAt(w, t) === s)) ?? "past";
 
-/** Levels and times in words, without repeating the day: "Qui 03:00 amarelo, 09:00 laranja, até sex 18:00". */
-export function stepsText(steps) {
-  let day = "";
-  const say = (t) => { const l = local(t), out = l.date === day ? l.time : `${l.week} ${l.time}`; day = l.date; return out; };
-  const parts = steps.flatMap((w, i) => {
-    const next = steps[i + 1], text = [`${say(w.start)} ${LEVEL_NAME[w.level]}`];
-    if (!next || next.start > w.end) text.push(`até ${say(w.end)}`);
-    return text;
-  });
-  return typeName(parts[0]) + parts.slice(1).map((p) => `, ${p}`).join("");
-}
+/** Levels and times in words: "Amarelo: qui 03:00 às 09:00. Laranja: qui 09:00 a sex 06:00". */
+export const stepsText = (steps) => steps.map((w) => `${typeName(LEVEL_NAME[w.level])}: ${period(w.start, w.end)}`).join(". ");
 
 /** Time covered by the bars of a list of warnings: from the chosen time to the last end. */
 export function spanOf(warnings, t) {

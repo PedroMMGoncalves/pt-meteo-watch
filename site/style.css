@@ -77,6 +77,10 @@ grid-template-areas:"map head" "map side" "time side"}
 /* Not in force yet: only the edge has the colour. */
 #status.future{background:var(--card)}
 #title{font-size:1.75rem;line-height:1.12;text-wrap:balance}
+#next{margin:.5rem 0 0;padding:0;list-style:none;font-size:var(--fs-4)}
+#next[hidden]{display:none}
+#next li{display:flex;align-items:center;gap:.5rem;line-height:1.5}
+#next i{flex:none;width:.75rem;height:.75rem;border-radius:.1875rem;background:var(--c)}
 #when{text-wrap:pretty;margin-top:.25rem;min-height:1.25rem}
 /* The place in three steps. */
 #place{display:grid;grid-template-columns:repeat(auto-fit,minmax(5.6rem,1fr));gap:.5rem;margin-top:.5rem}
@@ -539,11 +543,10 @@ footer>div{max-width:95rem}
   #read{margin-left:0}
   /* Room for the final text, so that the page does not move while it loads. */
   #read:empty::before{content:"Avisos do IPMA das 00:00";visibility:hidden}
-  #status{padding-block:.625rem}
+  #status{padding-block:.625rem;min-height:7.25rem}
   .bar{min-height:0}
   #mapnow>.key{display:none}
-  #title{font-size:1.5rem;min-height:2.24em}
-  #when{min-height:2.7em}
+  #title{font-size:1.5rem}
   #mapbox{height:auto;overflow:visible;background:none;container-type:inline-size}
   #map{position:relative;height:var(--maph)}
   #insets{left:.5rem;top:.5rem;gap:.5rem}
@@ -580,7 +583,7 @@ footer>div{max-width:95rem}
   .closed #scales{display:flex}
   .scalebox{flex:1 1 17rem}
 }
-@media (min-width:35em) and (max-width:53.6875em){#title,#when{min-height:0}}
+@media (min-width:35em) and (max-width:53.6875em){#status{min-height:0}}
 @media (max-width:62.5em) and (max-height:31.25em){main{--maph:max(12rem,100svh - 7rem)}}
 /* High contrast of the system: the states, symbols and scales keep a visible form. */
 @media (forced-colors:active){

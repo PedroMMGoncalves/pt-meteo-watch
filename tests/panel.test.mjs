@@ -43,15 +43,15 @@ test("areas with the same levels and times share a row, by phenomenon", () => {
   assert.equal(snow.type, "Neve"); // in force comes first
   assert.deepEqual(sea.rows.map((r) => r.areas), [["LRA", "LSB"], ["STB"]]);
   assert.equal(sea.rows[0].state, "future");
-  assert.equal(pn.stepsText(sea.rows[0].steps), "Qui 09:00 amarelo, 12:00 laranja, até sex 09:00");
-  assert.equal(pn.stepsText([w("LRA", "yellow", 0, 1), w("LRA", "yellow", 5, 6)]), "Ter 23:00 amarelo, até qua 00:00, 04:00 amarelo, até 05:00");
+  assert.equal(pn.stepsText(sea.rows[0].steps), "Amarelo: qui 09:00 às 12:00. Laranja: qui 12:00 a sex 09:00");
+  assert.equal(pn.stepsText([w("LRA", "yellow", 0, 1), w("LRA", "yellow", 5, 6)]), "Amarelo: ter 23:00 a qua 00:00. Amarelo: qua 04:00 às 05:00");
 });
 
 test("the summary never takes unknown warnings for none", () => {
   assert.match(pn.summaryHtml({ warnings: null, now: T, failed: true }), /Indisponíveis/);
   assert.match(pn.summaryHtml({ warnings: null, now: T }), /A ler…/);
   assert.match(pn.summaryHtml({ warnings: [], now: T }), /Nenhum/);
-  assert.equal(pn.warningText([w("LRA", "yellow", 34, 37), w("LRA", "orange", 37, 58)], T), "Mar, amarelo e laranja mais tarde");
+  assert.equal(pn.warningText([w("LRA", "yellow", 34, 37), w("LRA", "orange", 37, 58)], T), "Mar: amarelo e laranja previstos");
 });
 
 test("fire risk of several municipalities is the highest class", () => {
