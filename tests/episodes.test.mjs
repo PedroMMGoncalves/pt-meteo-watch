@@ -21,7 +21,7 @@ test("the same open episode reads correctly before, during and after", () => {
   assert.equal(state(2).text, "Em vigor, amarelo");
   assert.equal(state(7).text, "Em vigor, laranja");
   assert.equal(state(25).text, "Terminado");
-  assert.match(state(25).note, /ainda vai confirmar/);
+  assert.match(state(25).note, /por confirmar/);
   assert.match(state(7, {}, T).note, /última verificação do arquivo, qui 31 dez,\u00a006:00/);
   assert.equal(state(26, { outcome: "ended", last_seen: T + 23.5 * HOUR }).note, "");
   assert.match(state(40, { outcome: "ended", last_seen: T + 14 * HOUR }).note, /últimas 10 h antes do fim/);
@@ -85,7 +85,7 @@ test("waves: highest inside the warning, and an error without values", () => {
 test("months without a report say why", () => {
   const index = { first_check: "2026-12-28T22:54:02Z" }, now = Date.parse("2027-01-10T00:00Z");
   assert.match(x.noReport("2026-12", index, now), /incompleto: o arquivo só começou a 28 de dezembro de 2026, às 22:54/);
-  assert.match(x.noReport("2027-01", index, now), /ainda não terminou. O relatório é feito a partir de 2 de fevereiro de 2027/);
+  assert.match(x.noReport("2027-01", index, now), /ainda não terminou. O relatório é criado a partir de 2 de fevereiro de 2027/);
   assert.match(x.noReport("2026-10", index, now), /anterior ao arquivo/);
   assert.deepEqual(x.monthsSince(index, now), ["2027-01", "2026-12"]);
   assert.equal(x.missingDays({ days: 1, days_needed: 30 }), "Faltam 29 dias com dados suficientes (1 de 30).");

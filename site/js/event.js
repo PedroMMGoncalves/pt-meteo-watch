@@ -138,7 +138,7 @@ export function formHtml({ area, from, to }, today, message, towns) {
     <label>Município<select id="evtown">${townOptions(wide, area, towns)}</select></label>
     ${date("evfrom", "Primeiro dia", from)}${date("evto", "Último dia", to)}<button type="submit" class="create">Criar relatório</button><p id="everror" role="alert">${message}</p></form>`;
 }
-export const introHtml = () => `<section><h3>O que tem o relatório</h3><p>Escolha um local e até ${MOST_DAYS} dias. Num município entram as estações a menos de ${NEAR} km da sede. O relatório é feito no momento, no seu navegador, com os dados do arquivo.</p>
+export const introHtml = () => `<section><h3>O que tem o relatório</h3><p>Escolha um local e até ${MOST_DAYS} dias. Num município, são incluídas as estações a menos de ${NEAR} km da sede. O relatório é criado no seu navegador com os dados do arquivo.</p>
     <ul><li><strong>Dados antigos, só do continente:</strong> chuva, vento máximo e temperatura por dia, das estações do SNIRH. As séries de chuva mais antigas começam no início do século XX, mas a maioria começa depois de 1930. O vento máximo e a maior parte da temperatura só existem em anos recentes.</li>
     <li><strong>Desde 28 de dezembro de 2026:</strong> avisos e estações do IPMA, rajadas dos aeródromos e, no continente, ocorrências da ANEPC. As rajadas também existem para os dias das tempestades Gong, Leslie, Elsa, Fabien e Kristin.</li>
     <li><strong>Desde 9 de dezembro de 2026, por município do continente:</strong> chuva e temperatura estimadas pelo IPMA.</li></ul>
@@ -149,8 +149,8 @@ export const introHtml = () => `<section><h3>O que tem o relatório</h3><p>Escol
 export function notesOf(r, days, marks) {
   const own = (k) => marks?.[k]?.filter((m) => m.id === r.id) ?? [], [rare] = own("rare"), [loss] = own("loss"), out = [];
   const passed = !r.doubt && rare && [[50, rare.p50], [10, rare.p10]].find(([, v]) => r.best >= v);
-  if (passed) out.push(`dia raro: passa os ${fmt(passed[1], 0)} mm, que têm 1 hipótese em ${passed[0]} por ano`);
-  if (loss?.state === "less" && days.at(-1) >= "2002") out.push(`mede cerca de ${-loss.change} % menos chuva do que antes de 2001`);
+  if (passed) out.push(`dia raro: ultrapassa ${fmt(passed[1], 0)} mm, valor com probabilidade de 1 em ${passed[0]} por ano`);
+  if (loss?.state === "less" && days.at(-1) >= "2002") out.push(`regista cerca de ${-loss.change} % menos chuva do que antes de 2001`);
   const shift = own("shift").find((m) => m.from <= days.at(-1) && m.to >= days[0]);
   if (shift) out.push(`a chuva parece estar registada um dia ${shift.days > 0 ? "depois" : "antes"}`);
   return out;
@@ -159,7 +159,7 @@ function tableHtml(list, variable, days, names, records, marks) {
   const rain = variable === "rain", many = days.length > 7, unit = UNIT[variable], f = (v) => (v === null ? "–" : fmtColumn(v, digits(variable)));
   const line = (r) => {
     const s = names.get(r.id), old = records?.get(r.id), record = old && old.day === r.day && old.years >= 10;
-    return `<tr><td>${s?.href ? `<a href="${s.href}">${esc(s.name)}</a>` : esc(s?.name ?? r.id)}${s?.area ? `<small>${esc(areaName(s.area))}</small>` : ""}${r.doubt ? "<small>Valor duvidoso: não bate certo com as estações vizinhas</small>" : ""}${record ? `<small>${variable === "tmin" ? "o mais baixo" : "o mais alto"} da série, desde ${old.since}</small>` : ""}${rain ? notesOf(r, days, marks).map((n) => `<small>${n}</small>`).join("") : ""}${s?.km === undefined ? "" : `<small>a ${fmt(s.km, 0)} km</small>`}</td>
+    return `<tr><td>${s?.href ? `<a href="${s.href}">${esc(s.name)}</a>` : esc(s?.name ?? r.id)}${s?.area ? `<small>${esc(areaName(s.area))}</small>` : ""}${r.doubt ? "<small>Valor duvidoso: incompatível com as estações vizinhas</small>" : ""}${record ? `<small>${variable === "tmin" ? "o mais baixo" : "o mais alto"} da série, desde ${old.since}</small>` : ""}${rain ? notesOf(r, days, marks).map((n) => `<small>${n}</small>`).join("") : ""}${s?.km === undefined ? "" : `<small>a ${fmt(s.km, 0)} km</small>`}</td>
       ${rain ? `<td class="n"><strong>${r.whole ? "" : "≥ "}${f(r.sum)}${r.doubt ? " ?" : ""}</strong></td>` : ""}${many ? `<td class="n">${rain ? f(r.best) : `<strong>${f(r.best)}</strong>`}</td><td>${short(r.day)}</td>` : r.values.map((v) => `<td class="n">${!rain && v === r.best ? `<strong>${f(v)}</strong>` : f(v)}</td>`).join("")}</tr>`;
   };
   const head = `<thead><tr><th>Estação</th>${rain ? `<th class="n">Total, ${unit}</th>` : ""}${many ? `<th class="n">${rain ? "Dia com mais" : { tmin: "Mais baixa", tmax: "Mais alta" }[variable] ?? "Mais alto"}, ${unit}</th><th>Dia</th>` : days.map((d) => `<th class="n">${short(d)}</th>`).join("")}</tr></thead>`;
@@ -176,8 +176,8 @@ export function variableHtml(variable, d) {
     const days = daysOf(plus(d.from, source === "snirh" ? SHIFT[variable] : 0), plus(d.to, source === "snirh" ? SHIFT[variable] : 0));
     return `<h4>${source === "snirh" ? "SNIRH" : "IPMA"}, ${UNIT[variable]}: ${list.length} ${list.length === 1 ? "estação" : "estações"}</h4>${tableHtml(list, variable, days, d.names, source === "snirh" ? d.records[variable] : null, source === "snirh" ? d.marks : null)}<p class="muted">${note}</p>`;
   };
-  const html = part("ipma", { rain: "Dias das 0 às 23 h UTC.", wind_max: "Hora com o vento médio mais forte. O IPMA não publica as rajadas das estações.", tmax: "Médias horárias: o extremo real é mais acentuado.", tmin: "Médias horárias: o extremo real é mais acentuado." }[variable])
-    + part("snirh", { rain: `Cada data é a das 24 h até às 09:00 desse dia, por isso os valores vão do dia seguinte ao primeiro até ao dia seguinte ao último. As estações com valores duvidosos ficam no fim da lista.${d.to >= "2001" ? " Desde 2001, muitos udómetros do SNIRH medem menos chuva do que antes: o total real pode ter sido maior. As estações em que isso se confirmou estão assinaladas." : ""}`, wind_max: "Vento máximo registado pela estação numa hora do dia. Numa tempestade uma estação pode falhar antes do pior: um traço quer dizer que não há valor.", tmax: "Valores do dia.", tmin: "Valores do dia." }[variable]);
+  const html = part("ipma", { rain: "Dias das 00 às 23 h UTC.", wind_max: "Hora com o vento médio mais forte. O IPMA não publica as rajadas das estações.", tmax: "Médias horárias: o extremo real é mais acentuado.", tmin: "Médias horárias: o extremo real é mais acentuado." }[variable])
+    + part("snirh", { rain: `Cada data corresponde às 24 h que terminam às 09:00 desse dia. Por isso, são usados os valores desde o dia seguinte ao primeiro até ao dia seguinte ao último. As estações com valores duvidosos ficam no fim da lista.${d.to >= "2001" ? " Desde 2001, muitos udómetros do SNIRH medem menos chuva do que antes: o total real pode ter sido maior. As estações em que isso se confirmou estão assinaladas." : ""}`, wind_max: "Vento máximo registado pela estação numa hora do dia. Numa tempestade, uma estação pode falhar antes do período mais intenso. Um traço indica ausência de valor.", tmax: "Valores do dia.", tmin: "Valores do dia." }[variable]);
   const gusts = variable === "wind_max" && d.gusts?.length ? `<h4>Rajadas comunicadas pelos aeródromos</h4><ul>${d.gusts.map((g) => `<li>${g.name}: ${g.gust === null ? "nenhuma comunicada" : `<strong>${fmt(g.gust, 0)} km/h</strong>, ${when(g.t)}`}${g.km ? `, a ${fmt(g.km, 0)} km` : ""}${g.stopped ? `. Deixou de medir o vento depois de ${when(g.stopped)}: pode ter havido rajadas mais fortes` : ""}</li>`).join("")}</ul>` : "";
   return `<section><h3>${say[0]}</h3>${variable === "rain" ? d.map ?? "" : ""}${html + gusts || `<p>Sem medições de ${say[1]} neste local e período.</p>`}</section>`;
 }
@@ -192,24 +192,24 @@ export function summaryHtml(d) {
   const top = d.warnings?.find((e) => !(e.outcome === "withdrawn" && e.outcome_seen <= e.start_last)), n = d.occurrences?.length;
   const people = d.people && card("Residentes", fmt(d.people.count, 0), `INE, estimativa no fim de ${d.people.year}`);
   return `<div class="cards">${people || ""}${d.warnings === null ? "" : card("Aviso mais alto", top ? upper(LEVEL_NAME[top.level_max]) : "Nenhum", top ? `${esc(typeName(top.type))}, ${esc(areaName(top.area))}` : "no arquivo")}
-    ${extreme("rain", "Dia com mais chuva")}${gust ? card("Rajada mais forte nos aeródromos", `${fmt(gust.gust, 0)}\u00a0km/h`, `${esc(gust.name)}, ${when(gust.t)}${gust.km ? `, a ${fmt(gust.km, 0)} km` : ""}`) : ""}${extreme("wind_max", "Vento mais forte nas estações")}${extreme("tmax", "Temperatura mais alta")}${extreme("tmin", "Temperatura mais baixa")}${d.occurrences === null ? "" : card("Ocorrências", fmt(n, 0), "começadas nestes dias")}</div>${noGusts(d) && best(d, "wind_max") ? "<p><strong>O vento real pode ter sido muito mais forte.</strong> Faltam aqui as rajadas dos aeródromos, e numa tempestade uma estação pode falhar antes do pior.</p>" : ""}`;
+    ${extreme("rain", "Dia com mais chuva")}${gust ? card("Rajada mais forte nos aeródromos", `${fmt(gust.gust, 0)}\u00a0km/h`, `${esc(gust.name)}, ${when(gust.t)}${gust.km ? `, a ${fmt(gust.km, 0)} km` : ""}`) : ""}${extreme("wind_max", "Vento mais forte nas estações")}${extreme("tmax", "Temperatura mais alta")}${extreme("tmin", "Temperatura mais baixa")}${d.occurrences === null ? "" : card("Ocorrências", fmt(n, 0), "começadas nestes dias")}</div>${noGusts(d) && best(d, "wind_max") ? "<p><strong>O vento real pode ter sido muito mais forte.</strong> Não há dados de rajadas dos aeródromos. Numa tempestade, uma estação pode falhar antes do período mais intenso.</p>" : ""}`;
 }
 
 export function warningsHtml(d, stateOf) {
-  if (d.warnings === null) return `<section><h3>Avisos do IPMA</h3><p>O arquivo de avisos começou a 28 de dezembro de 2026, por isso não os tem para este período. Não quer dizer que não houve avisos.</p></section>`;
+  if (d.warnings === null) return `<section><h3>Avisos do IPMA</h3><p>O arquivo de avisos começou a 28 de dezembro de 2026 e não abrange este período. Pode ter havido avisos.</p></section>`;
   return `<section><h3>Avisos do IPMA</h3>${d.warnings.length ? `<div class="scroll" tabindex="0" role="group" aria-label="Tabela"><table><thead><tr><th>Fenómeno e área</th><th>Nível mais alto</th><th>Período</th><th>Estado</th></tr></thead>
     <tbody>${d.warnings.map((e) => `<tr><td><a href="#episodio=${e.id}">${esc(typeName(e.type))}, ${esc(areaName(e.area))}</a></td><td><span class="chip on ${e.level_max}">${LEVEL_NAME[e.level_max]}</span></td><td>${when(e.start_last)} a ${when(e.end_last)}</td><td>${stateOf(e).text}</td></tr>`).join("")}</tbody></table></div>`
-    : "<p>Sem avisos no arquivo para este local e período.</p>"}${d.partialWarnings ? '<p class="muted">O arquivo de avisos começou às 22:54 de 28 de dezembro de 2026: os avisos que acabaram antes não estão aqui.</p>' : ""}</section>`;
+    : "<p>Sem avisos no arquivo para este local e período.</p>"}${d.partialWarnings ? '<p class="muted">O arquivo de avisos começou às 22:54 de 28 de dezembro de 2026: não inclui os que terminaram antes.</p>' : ""}</section>`;
 }
 
 export function occurrencesHtml(d) {
   if (d.missed?.includes("ocorrências")) return "<section><h3>Ocorrências da proteção civil</h3><p>Não foi possível ler as ocorrências.</p></section>";
-  if (d.occurrences === null) return `<section><h3>Ocorrências da proteção civil</h3><p>${d.mainland ? "O arquivo de ocorrências começou a 29 de dezembro de 2026, por isso não as tem para este período. Não quer dizer que não houve ocorrências." : "A fonte só tem ocorrências do continente."}</p></section>`;
+  if (d.occurrences === null) return `<section><h3>Ocorrências da proteção civil</h3><p>${d.mainland ? "O arquivo de ocorrências começou a 29 de dezembro de 2026 e não abrange este período. Pode ter havido ocorrências." : "A fonte só tem ocorrências do continente."}</p></section>`;
   const kinds = new Map();
   for (const o of d.occurrences) kinds.set(o.kind, [...(kinds.get(o.kind) ?? []), o]);
   return `<section><h3>Ocorrências da proteção civil</h3>${kinds.size ? `<ul>${[...kinds].sort((a, b) => b[1].length - a[1].length).map(([k, l]) => `<li><strong>${k}: ${l.length}</strong>, em ${[...new Set(l.map((o) => o.town))].sort((a, b) => a.localeCompare(b, "pt")).map(esc).join(", ")}</li>`).join("")}</ul>
     <details><summary>Lista das ${d.occurrences.length} ocorrências</summary><div class="scroll" tabindex="0" role="group" aria-label="Tabela"><table><thead><tr><th>Início</th><th>Tipo</th><th>Município</th></tr></thead><tbody>${d.occurrences.map((o) => `<tr><td>${when(o.start)}</td><td>${esc(o.type)}</td><td>${esc(o.town)}</td></tr>`).join("")}</tbody></table></div></details>`
-    : "<p>Nenhuma no arquivo para este local e período.</p>"}<p class="muted">Só perigos naturais, lidas cerca de uma vez por hora: as curtas podem faltar. Uma ocorrência é um pedido de socorro e a causa nem sempre é o tempo. Fonte: ANEPC.${d.partialOccurrences ? " O arquivo começou às 14:53 de 29 de dezembro de 2026: antes disso só tem as que ainda estavam abertas." : ""}</p></section>`;
+    : "<p>Nenhuma no arquivo para este local e período.</p>"}<p class="muted">Só perigos naturais. A leitura é feita cerca de uma vez por hora: podem faltar ocorrências curtas. Uma ocorrência é um pedido de socorro, nem sempre com causa meteorológica. Fonte: ANEPC.${d.partialOccurrences ? " O arquivo começou às 14:53 de 29 de dezembro de 2026: das anteriores, só inclui as que ainda estavam abertas." : ""}</p></section>`;
 }
 
 /** Residents of some municipalities. Null when one is missing: a sum with gaps would mislead. */
@@ -224,9 +224,9 @@ export const parseMunicipal = (text) => parseCsv(text).map((r) => Object.fromEnt
 export function municipalHtml(rows, name) {
   if (!rows?.length) return "";
   const f = (v) => fmtColumn(v), bad = rows.some((r) => r.rate_max > RATE_LIMIT);
-  return `<section><h3>Estimativa do IPMA para o município</h3><div class="scroll" tabindex="0" role="group" aria-label="Tabela"><table class="stats"><thead><tr><th>Dia</th><th class="n">Chuva média, mm</th><th class="n">Chuva no ponto com mais, mm</th><th class="n">Mínima, °C</th><th class="n">Média, °C</th><th class="n">Máxima, °C</th></tr></thead>
+  return `<section><h3>Estimativa do IPMA para o município</h3><div class="scroll" tabindex="0" role="group" aria-label="Tabela"><table class="stats"><thead><tr><th>Dia</th><th class="n">Chuva média, mm</th><th class="n">Chuva máxima num ponto, mm</th><th class="n">Mínima, °C</th><th class="n">Média, °C</th><th class="n">Máxima, °C</th></tr></thead>
     <tbody>${rows.map((r) => `<tr><td>${short(r.date)}</td>${[r.rain, r.rain_max].map((v) => `<td class="n">${f(v)}${r.rate_max > RATE_LIMIT ? " ?" : ""}</td>`).join("")}${[r.tmin, r.tmean, r.tmax].map((v) => `<td class="n">${f(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
-    ${bad ? "<p><strong>A chuva marcada com ? é duvidosa.</strong> O IPMA indica uma intensidade que não é possível: deve haver uma estação avariada por perto.</p>" : ""}<p class="muted">Não é uma medição em ${esc(name)}: o IPMA calcula estes valores a partir das estações em redor. Uma chuva forte e localizada entre estações não aparece.</p></section>`;
+    ${bad ? "<p><strong>A chuva marcada com ? é duvidosa.</strong> O IPMA indica uma intensidade impossível, provavelmente por avaria de uma estação próxima.</p>" : ""}<p class="muted">Não é uma medição em ${esc(name)}: o IPMA calcula estes valores a partir das estações próximas. Uma chuva forte e localizada entre estações não aparece.</p></section>`;
 }
 
 /** The values of the tables, for a spreadsheet. */

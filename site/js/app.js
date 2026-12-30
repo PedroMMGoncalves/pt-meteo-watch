@@ -369,7 +369,7 @@ function showRegion(r) {
 function drawImageTime() {
   const el = $("imagetime");
   if (state.latest === null || state.imageError) {
-    el.textContent = state.imageError ? "Imagem de satélite em falta, nova tentativa em breve" : "A carregar a imagem…";
+    el.textContent = state.imageError ? "Imagem de satélite indisponível. Nova tentativa em breve" : "A carregar a imagem…";
     return;
   }
   const t = sat.frameAt(state.product, Math.min(cursor(), now()), state.latest);
@@ -380,12 +380,12 @@ function drawImageTime() {
 }
 
 const RADAR_INFO = `<p><strong>Radar</strong></p><p>Intensidade da chuva neste momento, em mm por hora. Mosaico dos radares europeus, que inclui os do continente e os de Espanha, com uma imagem a cada 15 min e cerca de 13 min de atraso. Na Madeira e nos Açores, imagens do IPMA dos radares de Porto Santo, Flores, Terceira e São Miguel, a cada 5 min e com cerca de 5 min de atraso.</p>
-    <p class="muted">Longe dos radares e atrás das serras a chuva fraca pode não ser vista, e podem surgir ecos falsos. Os radares que contribuem variam ao longo do dia, e a imagem das ilhas não indica se falta algum.</p>
+    <p class="muted">Longe dos radares e atrás das serras, a chuva fraca pode não ser detetada. Também podem surgir ecos falsos. Os radares que contribuem variam ao longo do dia, e a imagem das ilhas não indica se falta algum.</p>
     <p class="muted">O mosaico europeu e as imagens das ilhas são produtos diferentes: os valores podem não ser comparáveis. As cores do IPMA foram convertidas para a escala desta página, e o limite dos 5 mm/h é interpolado entre os 4 e os 6 da escala original.</p>`;
 function drawInfo() {
   const p = sat.PRODUCTS[state.product];
   $("info").innerHTML = `<p><strong>${p.name}</strong></p><p>${p.read}</p>
-    <p class="muted">${p.source}. ${p.daily ? "Uma imagem por dia, só com luz do dia." : `Uma imagem a cada ${p.step} min, publicada com cerca de meia hora de atraso.`}</p>
+    <p class="muted">${p.source}. ${p.daily ? "Uma imagem por dia, obtida com luz solar." : `Uma imagem a cada ${p.step} min, publicada com cerca de meia hora de atraso.`}</p>
     ${p.daily ? "" : `<p class="muted">Portugal fica longe do centro da imagem: a resolução real é pior do que a nominal, sobretudo nos Açores, e as nuvens altas surgem deslocadas da posição real.</p>`}${state.radar ? RADAR_INFO : ""}${forecastInfo()}${EXTRA_INFO[state.extra] ?? hm.INFO[state.extra] ?? ""}${DOTS_INFO[dotsField()] ?? ""}${state.estimate && state.net === "I" && $("dots").value in em.METHOD ? ESTIMATE_INFO : ""}`;
 }
 
@@ -420,7 +420,7 @@ function drawHeadline() {
     // Without a rise in level there is no line with the time, so it is said here
     const start = to.list.length && !says.next.length ? `, com início ${m.plainClock(to.list[0].start, now())}` : "";
     $("when").textContent = [...(same ? [one ? part({ list: [...on.list, ...to.list], names: on.names }, "") : `${m.listed(on.names.map((n, i) => (i ? n[0].toLowerCase() + n.slice(1) : n)))}${more ? `. Mais ${m.plural(more)} com aviso previsto` : ""}`] : [part(on, both ? "Em vigor: " : ""), part(to, both ? "Previstos: " : "", start)]),
-      mine?.some((a) => m.regionOf(a) === "a") && here.some((w) => w.end > t) && "Horas do continente; nos Açores, menos 1 h", note].filter(Boolean).join(". ") + (on.list.length || to.list.length || note ? "." : "");
+      mine?.some((a) => m.regionOf(a) === "a") && here.some((w) => w.end > t) && "Horas de Portugal continental. Açores: menos 1 h", note].filter(Boolean).join(". ") + (on.list.length || to.list.length || note ? "." : "");
   }
   const worst = warnings && m.summary(inPlace(warnings), t);
   $("status").className = !warnings ? "" : worst.state === "on" ? worst.level : worst.state === "future" ? `${worst.level} future` : doubt() ? "" : "green";
@@ -468,10 +468,10 @@ function measuredDetail(g) {
   const from = now() - g.start > 24 * m.HOUR ? "nas últimas 24 h" : `desde ${m.dayClock(g.start)}`;
   const temp = /^tempo /i.test(g.type);
   return `<p>${title}, ${from}</p><dl class="measured">${rows}</dl>
-    <p class="muted">${gusts ? "O critério de vento do IPMA usa rajadas, que as estações não publicam: aqui só há a média horária. " : ""}${temp ? "São médias horárias, por isso os extremos reais são mais acentuados, e o critério exige 48 h de duração. " : ""}As estações podem não apanhar o pior da área. <a href="${measured.CRITERIA_URL}">Critérios do IPMA</a></p>`;
+    <p class="muted">${gusts ? "O critério de vento do IPMA baseia-se em rajadas, mas das estações só é publicada a média horária. " : ""}${temp ? "Os valores são médias horárias: os extremos reais são mais acentuados. O critério exige 48 h de duração. " : ""}As estações podem não registar os valores mais graves da área. <a href="${measured.CRITERIA_URL}">Critérios do IPMA</a></p>`;
 }
 
-const AZORES_TIME = '<p class="muted">Horas do continente. Nos Açores é 1 h mais cedo.</p>';
+const AZORES_TIME = '<p class="muted">Horas de Portugal continental. Açores: menos 1 h.</p>';
 function fillPlace() {
   const o = pl.options(state.place, state.towns);
   $("region3").innerHTML = o.region; $("group").innerHTML = o.group; $("town").innerHTML = o.town;
@@ -616,7 +616,7 @@ async function loadChanges() {
       ? list.map((c) => `<div class="change"><span class="muted">${m.clock(c.t)}</span><span>${esc(m.typeName(c.type))}, ${esc(c.areas.length > 6 && c.areas.length < 18 ? `${c.areas.length} áreas` : m.areaList(c.areas))}: ${esc(c.what)}</span></div>`).join("")
       : !run ? "<p>Não foi possível confirmar no arquivo se houve alterações hoje.</p>" : m.local(run).date !== today ? "<p>O arquivo ainda não verificou os avisos hoje.</p>" : `<p>Sem alterações registadas hoje até às ${m.clock(run)}.</p>`)
       + (snaps.length && snaps[0].t === from ? `<p class="muted">O arquivo começou hoje, às ${m.clock(from)}. Alterações anteriores não foram registadas.</p>` : "")
-      + `<p class="muted">${run && now() - run > 3 * m.HOUR ? "O arquivo está atrasado. " : ""}${run ? `Arquivo verificado ${m.local(run).date === today ? "às " + m.clock(run) : m.fullClock(run)}. ` : ""}A hora é a da deteção, que pode ter horas de atraso.</p>`;
+      + `<p class="muted">${run && now() - run > 3 * m.HOUR ? "O arquivo está atrasado. " : ""}${run ? `Arquivo verificado ${m.local(run).date === today ? "às " + m.clock(run) : m.fullClock(run)}. ` : ""}Hora de deteção pelo arquivo. A alteração pode ter ocorrido horas antes.</p>`;
   } catch {
     el.innerHTML = '<p class="muted">Não foi possível ler o arquivo de avisos.</p>';
   }
@@ -665,7 +665,7 @@ function hourPoints(field, scale) {
     legend: `<small class="keep">${future ? "Ainda não há medições para esta hora" : hour ? `Medido nas estações do IPMA ${m.at(hour, now())}` : "Sem medições nessa hora"}</small>${!future && points.some((p) => p.look === "none") ? key("I", "none", "Sem valor (não é zero)") : ""}` };
 }
 const key = (net, look, text, color) => `<small class="key">${nt.icon(net, look, color)}<span>${text}</span></small>`;
-const waitingText = (what, data) => (data ? "" : `<small>${state.failed.has(what) ? "Dados em falta, nova tentativa em breve" : "A carregar…"}</small>`);
+const waitingText = (what, data) => (data ? "" : `<small>${state.failed.has(what) ? "Dados indisponíveis. Nova tentativa em breve" : "A carregar…"}</small>`);
 
 /** In the view of the whole country the circles would cover the islands: only those with room
  *  around them stay, starting with the chosen station and the highest values. */
@@ -685,7 +685,7 @@ function drawDots() {
   const back = !$("scale").contains(focus) ? "" : focus.id ? `#${focus.id}` : focus.dataset.net ? `[data-net="${focus.dataset.net}"]` : "";
   const nets = !scale ? [] : all ? nt.netsOf(variable) : [state.net], found = nets.map((net) => [net, pointsOf(nt.fieldOf(variable, net))]);
   // With all the networks, only IPMA has colours: the others measure other hours or other things.
-  const points = found.flatMap(([net, x]) => x.points.map((p) => ({ ...p, net, color: m.colorOf(scale, p.value), look: all && net !== "I" ? (p.look === "none" ? "" : "other") : p.look }))).filter((p) => p.look || p.id === state.station);
+  const points = found.flatMap(([net, x]) => x.points.map((p) => ({ ...p, net, color: m.colorOf(scale, p.value), look: all && net !== "I" ? (p.look !== "none" ? "other" : net === "S" && state.oldStations ? "none" : "") : p.look }))).filter((p) => p.look || p.id === state.station);
   const picked = scale && state.station && !points.some((p) => p.id === state.station) && allStations().find((s) => s.id === state.station);
   if (picked) points.push({ ...picked, look: "other", text: `<strong>${esc(picked.name)}</strong>` });
   points.sort((a, b) => (a.id === state.station) - (b.id === state.station) || nt.ORDER.indexOf(a.look) - nt.ORDER.indexOf(b.look));
@@ -707,7 +707,7 @@ function drawDots() {
   if (own) { drawSpain(field, scale); drawSilent(scale); }
   const estimated = drawEstimate(own ? field : "", scale, ipma?.hour, ipma?.recordOf);
   const names = Object.entries(nt.NETS).map(([net, name]) => `<button type="button" data-net="${net}" aria-pressed="${net === state.net}"${nt.has(variable, net) ? "" : " disabled"}>${name}</button>`).join("");
-  const body = all ? `<small><strong>A cor é só do IPMA.</strong> Nas outras redes, toque para ver o valor e a data.</small>${found.map(([net, x]) => (net === "I" ? key("I", "full", x.hour ? `IPMA, ${m.at(x.hour, now())}` : "IPMA, sem medições nessa hora", scale.colors[3]) : x.waiting || key(net, "other", net === "A" ? "Aeródromos, vento e rajada comunicados" : "SNIRH, último dia recebido"))).join("")}`
+  const body = all ? `<small class="keep"><strong>Só as estações do IPMA têm cor.</strong> Nas outras redes, toque para ver o valor e a data.</small>${found.map(([net, x]) => (net === "I" ? key("I", "full", x.hour ? `IPMA, ${m.at(x.hour, now())}` : "IPMA, sem medições nessa hora", scale.colors[3]).replace("key", "key keep") : x.waiting || key(net, "other", net === "A" ? "Aeródromos, vento e rajada comunicados" : "SNIRH, último dia recebido").replace("key", "key keep"))).join("")}${nets.includes("S") ? oldButton(found.find(([net]) => net === "S")[1].old) : ""}`
     : found[0][1].legend;
   setLegend("scale", `${scale.name}, ${scale.unit}`, `<div class="net" role="group" aria-label="Rede de estações">${names}</div>${state.netNote || !nt.has(variable, "A") ? `<small>${state.netNote || nt.missing(variable)}</small>` : ""}${
     ramp(scale.colors.map((c, i) => [c, i ? fmt(scale.from[i - 1]) : `&lt;${fmt(scale.from[0])}`]))}${body}${thinned ? "<small class=\"keep\">Ilhas: só algumas estações nesta vista</small>" : ""}${estimated}${own ? spainLegend(field) + silentLegend() : ""}`);
@@ -732,7 +732,7 @@ function drawEstimate(field, scale, hour, recordOf) {
   const button = `<button type="button" class="link keep" id="estimate">${state.estimate ? "Ocultar mapa estimado" : "Mostrar mapa estimado"}</button>`;
   if (!state.estimate || !hour || !state.elevation) {
     dropLayer(main, "estimate");
-    return (!state.estimate ? "" : state.estimateError ? "<small>Altitudes em falta, sem mapa estimado</small>" : !state.elevation ? "<small>A preparar o mapa estimado…</small>" : "") + button;
+    return (!state.estimate ? "" : state.estimateError ? "<small>Mapa estimado indisponível: faltam as altitudes</small>" : !state.elevation ? "<small>A preparar o mapa estimado…</small>" : "") + button;
   }
   const { stations, grids } = state.elevation, regions = wide(main.region) ? ["c", "a", "m"] : [main.region];
   const values = [...state.stations.values()].map((s) => ({ s, r: recordOf(s) })).filter(({ r }) => r?.t === hour && r[field] !== null)
@@ -787,14 +787,14 @@ const silentLegend = () => (state.silent.length ? `<small><a href="episodios.htm
 
 const DOTS_INFO = {
   gust: `<p><strong>Rajadas em aeródromos</strong></p><p>Rajadas comunicadas pelos aeródromos (METAR), em geral de meia em meia hora. As estações do IPMA só publicam o vento médio.</p>
-    <p class="muted">A rajada só é comunicada quando se destaca do vento médio, em regra 19 km/h ou mais acima dele. Sem rajada comunicada não quer dizer sem vento nem zero. O comunicado descreve os 10 min anteriores, por isso podem faltar rajadas entre comunicados, e o aeródromo não representa o distrito. Os dados chegam pelo arquivo, com uma a várias horas de atraso.</p>`,
+    <p class="muted">A rajada só é comunicada quando excede claramente o vento médio, em regra em 19 km/h ou mais. A ausência de rajada não significa ausência de vento. Cada comunicado descreve os 10 min anteriores: podem faltar rajadas entre comunicados. O aeródromo não representa o distrito. Os dados chegam com uma a várias horas de atraso.</p>`,
   rain7: `<p><strong>Chuva em 7 e 30 dias</strong></p><p>Soma das horas medidas em cada estação, até à última hora do arquivo. Não muda com a linha do tempo.</p>
-    <p class="muted">As horas em falta não são estimadas. Quando faltam, o valor é um mínimo: pode ter chovido mais. O arquivo começou a 27 de dezembro de 2026. Os valores são só do local da estação.</p>`,
+    <p class="muted">As horas em falta não são estimadas: nesses casos, o valor é um mínimo. O arquivo começou a 27 de dezembro de 2026. Os valores referem-se só ao local da estação.</p>`,
 };
 DOTS_INFO.rain30 = DOTS_INFO.rain7;
-DOTS_INFO.snirh_rain = DOTS_INFO.snirh_wind = DOTS_INFO.snirh_temp = `<p><strong>Estações do SNIRH</strong></p><p>Rede da Agência Portuguesa do Ambiente. Cada quadrado mostra o último dia recebido dessa estação, que não é o mesmo em todas. Não muda com a linha do tempo.</p>
-    <p class="muted">Os dados chegam uma vez por dia: não servem para ver o que se passa agora. Os valores passam pelo controlo de qualidade desta página. A chuva de um dia é a das 24 h até às 09:00 desse dia. O vento máximo é o maior valor registado pela estação em cada hora desse dia.</p>`;
-const ESTIMATE_INFO = `<p><strong>Mapa estimado entre estações</strong></p><p>É um cálculo desta página, não uma medição. Parte dos valores medidos na mesma hora: ajusta a variação com a latitude, a longitude e a altitude, e aproxima-se das estações mais próximas.</p>
+DOTS_INFO.snirh_rain = DOTS_INFO.snirh_wind = DOTS_INFO.snirh_temp = `<p><strong>Estações do SNIRH</strong></p><p>Rede da Agência Portuguesa do Ambiente. Cada quadrado mostra o último dia recebido, que varia de estação para estação. Não muda com a linha do tempo.</p>
+    <p class="muted">Os dados são recebidos uma vez por dia e não representam a situação atual. Os valores passam pelo controlo de qualidade desta página. A chuva de um dia corresponde às 24 h que terminam às 09:00 desse dia. O vento máximo é o maior valor registado pela estação em cada hora desse dia.</p>`;
+const ESTIMATE_INFO = `<p><strong>Mapa estimado entre estações</strong></p><p>Cálculo desta página, não é uma medição. Usa os valores medidos à mesma hora e tem em conta a latitude, a longitude, a altitude e as estações mais próximas.</p>
     <p class="muted">O erro típico é medido na própria hora: cada estação é escondida e calculada a partir das outras. É maior de noite e com nevoeiro nos vales, quando o ar frio fica em baixo. A chuva, o vento e a humidade não têm mapa, porque nos testes o cálculo quase não melhorava a média das estações. Altitudes: Copernicus DEM, via Open-Meteo, e Terrain Tiles (Mapzen).</p>`;
 
 function gustPoints() {
@@ -823,17 +823,18 @@ function sumPoints(field, scale) {
   const c = state.sums?.size && rs.coverage(state.sums, field);
   return { points, waiting, legend: waiting || (!c ? "<small>O arquivo ainda não tem estes dados</small>" : `<small>${c.whole ? `De ${m.fullClock(c.since)} a ${m.fullClock(c.end)}` : `<strong>O arquivo só cobre ${fmt(c.days)} de ${rs.DAYS[field]} dias</strong>, de ${m.fullClock(c.since)} a ${m.fullClock(c.end)}`}</small>
     ${key("I", "ring", "Faltam horas: valor mínimo", "#5FA3FA")}${key("I", "none", "Sem dados suficientes")}
-    <small>${c.enough} de ${c.count} estações com 92 % das horas ou mais. Só no local da estação</small>`) };
+    <small>${c.enough} de ${c.count} estações com pelo menos 92 % das horas. Valores só do local da estação</small>`) };
 }
 /** The last day of each station, and not the hour of the map. */
+const oldButton = (count) => (count ? `<button type="button" class="link keep" id="oldstations">${state.oldStations ? "Ocultar" : "Mostrar"} ${count} estações do SNIRH sem valores recentes</button>` : "");
 function snirhPoints(field) {
   const future = cursor() > now() + 60e3, waiting = waitingText("snirh", state.snirh), all = [...(state.snirh?.values() ?? [])], looks = new Map(all.map((s) => [s.id, sn.lookOf(s, field, now())]));
   const count = (look) => all.filter((s) => looks.get(s.id) === look).length, old = count("none");
   const points = all.filter((s) => looks.get(s.id) !== "none" || (state.oldStations && !future)).map((s) => ({ id: s.id, lat: s.lat, lon: s.lon, value: future ? null : s[sn.FIELDS[field]], look: future ? "none" : looks.get(s.id), faded: future, text: sn.tip(s, field) }));
   const fresh = all.filter((s) => looks.get(s.id) === "full"), [top] = sn.datesOf(fresh, field).sort((a, b) => b[1] - a[1]);
-  return { points, waiting, legend: waiting || (future ? '<small class="keep">Ainda não há medições para esta hora.</small><small>Os quadrados são as estações com valores recentes: toque para ver o último valor recebido.</small>'
-    : `${key("S", "full", `${fresh.length} estações com valor dos últimos 3 dias${top ? `, a maioria de ${sn.dayName(top[0])}` : ""}`, "#5FA3FA").replace("key", "key keep")}${key("S", "ring", `${count("ring")} com valor mais antigo, até 30 dias`, "#5FA3FA")}${state.oldStations ? key("S", "none", `${old} só com histórico`) : ""}
-      <small>Só continente. Não muda com a linha do tempo. <a href="https://snirh.apambiente.pt/">Fonte: SNIRH, APA</a></small><button type="button" class="link" id="oldstations">${state.oldStations ? "Esconder" : "Mostrar"} ${old} estações só com histórico</button>`) };
+  return { points, waiting, old, legend: waiting || (future ? '<small class="keep">Ainda não há medições para esta hora.</small><small>Os quadrados são as estações com valores recentes: toque para ver o último valor recebido.</small>'
+    : `${key("S", "full", `${fresh.length} estações com valor dos últimos 3 dias${top ? `, a maioria de ${sn.dayName(top[0])}` : ""}`, "#5FA3FA").replace("key", "key keep")}${key("S", "ring", `${count("ring")} com valor mais antigo, até 30 dias`, "#5FA3FA")}${state.oldStations ? key("S", "none", `${old} sem valores nos últimos 30 dias`) : ""}
+      <small>Só continente. Não muda com a linha do tempo. <a href="https://snirh.apambiente.pt/">Fonte: SNIRH, APA</a></small>${oldButton(old)}`) };
 }
 
 /** Only where there is room: the main map of a large window, with the mainland in it. */
@@ -851,7 +852,7 @@ function drawSpain(field, scale) {
 }
 function spainLegend(field) {
   if (!spainFits(field)) return "";
-  const text = state.failed.has("spain") && !state.spainStations ? "Estações de Espanha em falta, nova tentativa em breve" : !state.spainStations ? "A carregar as estações de Espanha…"
+  const text = state.failed.has("spain") && !state.spainStations ? "Estações de Espanha indisponíveis. Nova tentativa em breve" : !state.spainStations ? "A carregar as estações de Espanha…"
     : `Estações de Espanha${field === "wind" ? ", média de 10 min" : ""}. <a href="https://www.eumetnet.eu/">Fonte: EUMETNET</a>`;
   return `${state.spain ? key("E", "full", text, "#6FC3F0") : ""}<button type="button" class="link" id="spain">${state.spain ? "Ocultar estações de Espanha" : "Mostrar estações de Espanha"}</button>`;
 }
@@ -903,8 +904,8 @@ function drawList() {
   $("listnets").innerHTML = ["T", "I", "A", "S"].map((net) => `<button type="button" data-listnet="${net}" aria-pressed="${net === state.listNet}">${nt.NETS[net]}</button>`).join("");
   $("stationlist").innerHTML = (shown.length ? `${away ? `<p class="muted">Nenhuma em ${esc(pl.nameOf({ ...state.place, town: "" }, state.towns))}. No resto do país:</p>` : ""}<ul class="facts">${shown.map((s) => `<li>${s.silent ? `<span>${esc(s.name)}</span>` : `<button type="button" class="link" data-station="${esc(s.id)}">${esc(s.name)}</button>`}<strong>${s.value || "–"}</strong><small>${nt.icon(s.net, "open")} ${s.net === "A" ? "Aeródromo" : nt.NETS[s.net]}, ${s.note}${s.km === null ? "" : `, a ${fmt(s.km, 0)} km`}</small></li>`).join("")}</ul>` : "<p>Nenhuma estação com este nome.</p>")
     + (found.length > LIST ? `<button type="button" class="link" id="listall" aria-expanded="${state.listAll}">${state.listAll ? "Mostrar menos" : `Mostrar mais (${found.length})`}</button>` : "")
-    + (state.listAll && found.length > 60 ? '<p class="muted">Só as primeiras 60. Procure pelo nome ou escolha um local.</p>' : "")
-    + (!state.snirh || !state.reports ? `<p class="muted">${state.failed.has("snirh") || state.failed.has("gust") ? "Faltam os aeródromos ou o SNIRH, nova tentativa em breve." : "A ler os aeródromos e o SNIRH…"}</p>` : "");
+    + (state.listAll && found.length > 60 ? '<p class="muted">São mostradas as primeiras 60. Procure pelo nome ou escolha um local.</p>' : "")
+    + (!state.snirh || !state.reports ? `<p class="muted">${state.failed.has("snirh") || state.failed.has("gust") ? "Dados dos aeródromos ou do SNIRH indisponíveis. Nova tentativa em breve." : "A ler os aeródromos e o SNIRH…"}</p>` : "");
 }
 
 const EXTREMES = { rain: ["Mais chuva", "mm"], hot: ["Mais calor", "°C"], cold: ["Mais frio", "°C"], wind: ["Mais vento médio", "km/h"] };
@@ -947,7 +948,7 @@ function drawNear() {
       <small>${x.level ? `Atinge o critério ${m.LEVEL_NAME[x.level]}` : `Perto do critério amarelo (${fmt(x.limits[0])} ${x.unit})`}, ${x.warned ? "com aviso nessa hora" : "sem aviso nessa hora"}. ${esc(m.areaName(x.area))}, ${m.dayClock(x.t)}</small></button>`).join("")
     : [...state.series.values()].some((rows) => rows.some((r) => r.rain !== null && r.t > now() - 4 * m.HOUR)) ? "<p>Nenhuma estação perto dos critérios de chuva ou, nos Açores, de vento médio.</p>" : "<p>Sem medições de chuva nas últimas 4 h: não é possível comparar.</p>")
     + (list.length > 4 ? `<button type="button" class="link" id="nearall" aria-expanded="${state.nearAll}">${state.nearAll ? "Mostrar menos" : `Mostrar ${list.length > 40 ? "40" : "todas"} (${list.length})`}</button>` : "")
-    + `<p class="muted">Não significa ausência de perigo: rajadas, mar e trovoada não são medidos, e as observações chegam com atraso. Chuva em 1 h e em 6 h; o vento médio só tem critério nos Açores; as temperaturas exigem 48 h e não são comparadas aqui. <a href="${measured.CRITERIA_URL}">Critérios do IPMA</a></p>`;
+    + `<p class="muted">Não significa ausência de perigo: as rajadas, o mar e a trovoada não são medidos e as observações chegam com atraso. São comparadas a chuva em 1 h e em 6 h e, nos Açores, o vento médio. As temperaturas não são comparadas, porque o critério exige 48 h. <a href="${measured.CRITERIA_URL}">Critérios do IPMA</a></p>`;
 }
 
 // ------------------------------------------------------------------- forecast
@@ -1084,7 +1085,7 @@ function drawFronts(loaded = false) {
     }
     main.layers.fronts = { key, overlay: overlay.addTo(main.map) };
   }
-  const text = !chart ? (state.frontCharts ? "Sem carta para esta hora" : state.frontError ? "Cartas indisponíveis, nova tentativa em breve" : "A carregar as cartas…")
+  const text = !chart ? (state.frontCharts ? "Sem carta para esta hora" : state.frontError ? "Cartas indisponíveis. Nova tentativa em breve" : "A carregar as cartas…")
     : `${moved ? `Posição estimada para as ${m.clock(t)}, a partir da carta ${chart.hours ? "prevista para" : "de"} ${m.dayClock(valid)}` : `${chart.hours ? "Previsto para" : "Carta de"} ${m.dayClock(valid)}`}${moved || still ? "" : loaded ? ", sem ajuste à hora do mapa" : ". A ajustar à hora do mapa…"}`;
   setNote("fronts", state.fronts && !state.frontCharts ? text : "", !state.frontError);
   setLegend("frontscale", state.fronts ? "Frentes" : "", `${chart ? `<p class="kinds">${Object.values(fr.FRONTS).map(([name, c]) => `<span style="--c:${c}">${name}</span>`).join("")}</p>` : ""}<small>${text}</small>${
@@ -1217,7 +1218,7 @@ function drawRadarScale() {
   if (!state.radar) { setLegend("radarscale", ""); setNote("radar", ""); return; }
   const frame = radarFrame(), future = cursor() > now() + 60e3, shownNow = slots[0].layers.radar, main = radarOn(slots[0]);
   const islands = islandsOnScreen(), drawn = slots.some((s) => s.layers.radar);
-  const text = future ? "O radar só mostra até agora" : state.radarError ? "Radar em falta, nova tentativa em breve" : !state.radarFrames ? "A carregar o radar…" : !frame ? "Sem radar para esta hora"
+  const text = future ? "O radar não tem imagens para horas futuras" : state.radarError ? "Radar indisponível. Nova tentativa em breve" : !state.radarFrames ? "A carregar o radar…" : !frame ? "Sem radar para esta hora"
     : !drawn ? "A carregar o radar…" : `Radar das ${m.clock(frame.t)}, há ${ago(frame.t)}`;
   const [first] = isl.radarsIn(slots[0].region), own = first && islandText(first), gone = main && !future ? isl.radarsIn(slots[0].region).filter((kind) => !islandFrame(kind) && !islandLoading(kind)) : [];
   const note = future ? (state.forecast ? "" : text) : !main ? `Radar ${isl.RADARS[first].of}: ${own}`
@@ -1258,7 +1259,7 @@ function drawForecastScale() {
   const t = cursor(), rain = key === "rain", end = fc.mapTime(t);
   const time = rain ? `${m.dayClock(end - 3 * m.HOUR)} às ${m.clock(end)}` : key === "pressure" ? m.dayClock(t) : layer.source === "dwd" ? m.dayClock(t) : layer.set === "gusts" ? `${m.dayClock(Math.ceil(t / m.HOUR) * m.HOUR - m.HOUR)} às ${m.clock(Math.ceil(t / m.HOUR) * m.HOUR)}` : m.dayClock(Math.round(t / m.HOUR) * m.HOUR);
   const failed = state.forecastError || (layer && state.fieldError) || (state.isobars && state.pressureError) || Object.values(slots[0].layers).some((x) => x.failed);
-  const status = failed ? "Previsão em falta, nova tentativa em breve" : (!layer ? !fc.pressureAt(t) : layer.source === "dwd" ? !fc.fieldAt(layer.set, state.main, t) : layer.kind === "grid" ? !state.grid : slots[0].layers.rain?.pending) ? "A carregar a previsão…" : "";
+  const status = failed ? "Previsão indisponível. Nova tentativa em breve" : (!layer ? !fc.pressureAt(t) : layer.source === "dwd" ? !fc.fieldAt(layer.set, state.main, t) : layer.kind === "grid" ? !state.grid : slots[0].layers.rain?.pending) ? "A carregar a previsão…" : "";
   setNote("forecast", status, !failed);
   // Values of DWD know their run; for the others it is asked for apart.
   const start = !layer ? fc.pressureAt(t)?.run : layer.source === "dwd" ? fc.fieldAt(layer.set, state.main, t)?.run : state.forecastRun?.key === key && state.forecastRun.t;
@@ -1267,7 +1268,7 @@ function drawForecastScale() {
   const colors = layer ? ramp(layer.colors.flatMap((c, i) => (c ? [[c, i ? fmt(layer.from[i - 1]) : `&lt;${fmt(layer.from[0])}`]] : []))) : "";
   const focus = document.activeElement?.id === "particles";
   setLegend("fscale", `Previsto: ${layer ? `${layer.name.toLowerCase()}, ${layer.unit}` : "pressão, hPa"}`, `${colors}
-    <small>${rain && radarInstead(slots[0]) ? "Até agora o mapa mostra o radar. A previsão aparece nas horas seguintes" : status || time}</small><small>Modelo ${fc.modelOf(key, state.main)}${run}. Não é do IPMA</small><small>${source}</small>${
+    <small>${rain && radarInstead(slots[0]) ? "O mapa mostra o radar até à hora atual e a previsão nas horas seguintes" : status || time}</small><small>Modelo ${fc.modelOf(key, state.main)}${run}. Não é do IPMA</small><small>${source}</small>${
     layer?.unit === "km/h" ? `<button type="button" class="link" id="particles">${state.particles ? "Parar partículas" : "Mover partículas"}</button>` : ""}`);
   if (focus) $("particles")?.focus();
 }
@@ -1275,15 +1276,15 @@ function drawForecastScale() {
 function forecastInfo() {
   const fronts = !state.fronts ? "" : `<p><strong>Frentes</strong></p><p>Uma frente separa massas de ar diferentes e costuma trazer nuvens e chuva. Os triângulos (fria) e semicírculos (quente) apontam para onde a frente avança; a oclusa tem os dois.</p>
     <p class="muted">Traçadas por meteorologistas do DWD para as 00, 06, 12 e 18 UTC e publicadas 1 a 5 h depois. <a href="https://www.dwd.de/DWD/wetter/wv_spez/hobbymet/wetterkarten/bwk_bodendruck_na_ana.png">Carta original (5 MB)</a></p>
-    <p class="muted">Para as horas futuras são as cartas previstas da NOAA, traçadas por meteorologistas a 24, 48, 72 e 96 h. Só existem para as 00 e as 12 UTC: aparece a mais próxima. <a href="https://ocean.weather.gov/Atl_tab.php">Cartas originais</a></p>
-    <p class="muted">Entre a hora da carta e a hora do mapa, as frentes são deslocadas com o vento calculado a partir da pressão do modelo. É uma estimativa nossa: a forma não muda, o erro cresce com as horas de diferença e a deslocação para às 9 horas.</p>`;
+    <p class="muted">Para as horas futuras são usadas as cartas previstas da NOAA, traçadas por meteorologistas a 24, 48, 72 e 96 h. Só existem para as 00 e as 12 UTC: é mostrada a mais próxima. <a href="https://ocean.weather.gov/Atl_tab.php">Cartas originais</a></p>
+    <p class="muted">Entre a hora da carta e a hora do mapa, as frentes são deslocadas com o vento calculado a partir da pressão do modelo. É uma estimativa desta página: a forma mantém-se, o erro aumenta com a diferença horária e a deslocação é limitada a 9 horas.</p>`;
   if (!state.forecast && !state.isobars) return fronts;
   const what = { rain: "Chuva acumulada em cada período de 3 h.", wind: "As cores e as partículas mostram o vento médio a 10 m. A velocidade das partículas é proporcional ao vento, mas não está à escala do mapa.",
-    temp: "Temperatura do ar a 2 m do solo, com as cores das estações para se poderem comparar. O modelo usa uma altitude média em cada célula: nas serras e nos vales a diferença pode ser de vários graus.",
+    temp: "Temperatura do ar a 2 m do solo, com a mesma escala de cores das estações. O modelo usa uma altitude média em cada célula: nas serras e nos vales a diferença pode ser de vários graus.",
     gusts: "As cores mostram as rajadas e as partículas seguem o vento médio.", waves: "Altura significativa: a média do terço mais alto das ondas. Junto à costa o valor é aproximado." }[state.forecast] ?? "";
   const grid = fc.LAYERS[state.forecast]?.kind === "grid";
   return `${fronts}<p><strong>Previsão</strong></p><p>${what}${state.isobars ? " As isóbaras unem pontos com a mesma pressão ao nível do mar, de 5 em 5 hPa nas vistas largas e de 2 em 2 nas outras. São desenhadas aqui a partir do modelo, que tem valores de 3 em 3 horas, e entre eles o movimento é interpolado. A marca um centro de alta pressão (anticiclone) e B um de baixa pressão (depressão), com o valor em hPa. Os centros pequenos podem faltar." : ""}</p>
-    <p class="muted">Resultado de um modelo, sem revisão de um meteorologista. Pode não coincidir com os avisos do IPMA, que são a informação oficial.${grid ? ` Os valores estão separados por cerca de ${["wind", "temp"].includes(state.forecast) ? "25 km (50 km nas vistas largas)" : "50 km no continente e na Madeira, e mais no mar e nos Açores"}: os extremos locais ficam suavizados.` : ""}</p>
+    <p class="muted">Resultado de um modelo, sem revisão de um meteorologista. Pode não coincidir com os avisos do IPMA, que são a informação oficial.${grid ? ` A distância entre valores é de cerca de ${["wind", "temp"].includes(state.forecast) ? "25 km (50 km nas vistas largas)" : "50 km no continente e na Madeira, e mais no mar e nos Açores"}: os extremos locais ficam suavizados.` : ""}</p>
     `;
 }
 
@@ -1315,10 +1316,10 @@ async function loadForecast() {
 const EXTRA_INFO = {
   incendio: `<p><strong>Perigo de incêndio rural</strong></p><p>Classe do IPMA para cada município do continente, para o dia do momento escolhido na linha do tempo.</p>
     <p class="muted">As cores são diferentes das oficiais para não se confundirem com as dos avisos. Os contornos dos distritos continuam a mostrar os avisos.</p>`,
-  sismos: `<p><strong>Sismos</strong></p><p>Registados pelo IPMA nos últimos 7 dias, mais os sentidos pela população nos últimos 30. O tamanho do círculo cresce com a magnitude e a cor é mais viva nos mais recentes.</p><p>As linhas são os limites entre placas tectónicas. A oeste, a dorsal médio-atlântica separa a placa norte-americana das outras duas. Dos Açores a Gibraltar passa o limite entre a euroasiática e a africana.</p>
+  sismos: `<p><strong>Sismos</strong></p><p>Sismos registados pelo IPMA nos últimos 7 dias e sismos sentidos pela população nos últimos 30. O tamanho do círculo aumenta com a magnitude e a cor é mais viva nos mais recentes.</p><p>As linhas são os limites entre placas tectónicas. A oeste, a dorsal médio-atlântica separa a placa norte-americana das outras duas. O limite entre a euroasiática e a africana vai dos Açores a Gibraltar.</p>
     <p class="muted">Entre o Golfo de Cádis e Gibraltar o limite não é uma linha única, mas uma faixa larga de deformação. Os dados mais recentes são automáticos e podem ser revistos. A linha do tempo não altera esta camada.</p>`,
   inundacao: `<p><strong>Zonas inundáveis</strong></p><p>Áreas cartografadas pela APA para uma cheia com período de retorno de 100 anos, ou seja, com 1 % de probabilidade em cada ano.</p>
-    <p class="muted">Não é uma previsão nem mostra cheias em curso. Só foram cartografadas algumas zonas críticas: uma zona sem cor também pode inundar. No continente é o 2.º ciclo da Diretiva das Inundações, na Madeira o 1.º. Não há dados aqui para os Açores.</p>`,
+    <p class="muted">Não é uma previsão nem mostra cheias em curso. Só foram cartografadas algumas zonas críticas: uma zona sem cor também pode ser inundada. Os dados são do 2.º ciclo da Diretiva das Inundações no continente e do 1.º na Madeira. Sem dados para os Açores.</p>`,
 };
 let floodTimer = 0;
 const onMainland = (slot) => wide(slot.region) || slot.region === "c";
@@ -1463,7 +1464,7 @@ function quakeSizes() {
 }
 
 function drawExtraScale() {
-  const key = state.extra, failed = state.extraError ? "<small>Dados em falta, nova tentativa em breve</small>" : "";
+  const key = state.extra, failed = state.extraError ? "<small>Dados indisponíveis. Nova tentativa em breve</small>" : "";
   if (!key) { setLegend("extrascale", ""); return; }
   if (hm.has(key)) { setLegend("extrascale", ...hm.legend(key, failed)); if (key === "terreno") hm.here(state.groundAt); return; }
   if (key === "incendio") {
@@ -1507,7 +1508,7 @@ function nearestStation(town) {
   const near = sr.nearest(town.at, state.stations.values());
   return near ? `<p>Valores medidos: estação <button type="button" class="link" data-station="${esc(near.station.id)}">${esc(near.station.name)}</button>, a ${fmt(near.km, 0)} km da sede</p>` : "";
 }
-const CHOOSE = '<p class="muted">Escolha a região, o distrito ou ilha e o município, no cimo do painel.</p>';
+const CHOOSE = '<p class="muted">Escolha a região, o distrito ou ilha e o município, no topo do painel.</p>';
 /** The forecast is in two tabs: the weather, and the sea with the tides. */
 function drawTown() {
   const town = townNow(), data = state.townData, azores = town?.areas.some((a) => m.regionOf(a) === "a") ? AZORES_TIME : "";
@@ -1606,7 +1607,7 @@ async function loadCivil(more = false) {
     quakes && ex.loadQuakes().then((list) => { state.quakes = list; state.quakesError = false; }).catch((e) => { console.error(e); state.quakesError = true; })]);
   drawCivil(); drawSummary();
 }
-const show = (key, text = "Ver no mapa") => `<button type="button" class="link" data-layer="${key}" aria-pressed="${state.extra === key}">${state.extra === key ? "Tirar do mapa" : text}</button>`;
+const show = (key, text = "Ver no mapa") => `<button type="button" class="link" data-layer="${key}" aria-pressed="${state.extra === key}">${state.extra === key ? "Retirar do mapa" : text}</button>`;
 function drawCivil() {
   const towns = pl.townsOf(state.place, state.towns), mainland = towns.filter((x) => x.code < "31"), open = hm.read("ocorrencias"), list = open && mainland.length ? hm.occurrencesIn(mainland) : [];
   const islands = state.towns.length && !mainland.length;
@@ -1631,7 +1632,7 @@ function drawRivers() {
   $("rivers").innerHTML = !rivers ? `<p class="muted">${state.riversError ? "Não foi possível ler os caudais." : "A ler os caudais…"}</p>` : `<ul class="facts">${rivers.map((r) => {
     const x = hz.riverAt(r, cursor());
     return x ? pn.row(esc(r.river), `${hz.flow(x.value)} m³/s`, `${esc(r.place)}: ${hz.RIVER_STATE[x.state][1]} (${hz.flow(x.usual[0])} a ${hz.flow(x.usual[1])})`) : pn.row(esc(r.river), "–", "Sem valor para este dia");
-  }).join("")}</ul>${show("caudal")}<p class="muted">${myAreas() ? "Lista de todo o país, com poucos rios: pode não haver nenhum no local escolhido. " : ""}Caudal médio do dia escolhido, de um modelo de cerca de 5 km. Não é medição nem aviso de cheia. Fonte: <a href="https://global-flood.emergency.copernicus.eu/">GloFAS, Copernicus</a></p>`;
+  }).join("")}</ul>${show("caudal")}<p class="muted">${myAreas() ? "A lista abrange todo o país, mas tem poucos rios: pode não incluir nenhum do local escolhido. " : ""}Caudal médio do dia escolhido, de um modelo de cerca de 5 km. Não é medição nem aviso de cheia. Fonte: <a href="https://global-flood.emergency.copernicus.eu/">GloFAS, Copernicus</a></p>`;
 }
 
 async function openStation(id) {
@@ -1917,7 +1918,7 @@ async function share() {
     try { await navigator.share({ title: document.title, url }); } catch { /* closed by the person */ }
     return;
   }
-  try { await navigator.clipboard.writeText(url); notice("Ligação copiada. Abre esta mesma vista, com os dados do momento em que for aberta."); }
+  try { await navigator.clipboard.writeText(url); notice("Ligação copiada. Abre esta vista com os dados disponíveis no momento da abertura."); }
   catch { prompt("Copie a ligação:", url); }
 }
 

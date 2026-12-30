@@ -10,7 +10,7 @@ const MSG = "Meteosat Segunda Geração (MSG), instrumento SEVIRI";
  *  GeoColour: over `ir105_hrfi` they are drawn. */
 export const PRODUCTS = {
   geocolour: { name: "Cor natural", layers: ["mtg_fd:rgb_geocolour"], step: 10, source: MTG,
-    read: "Cores próximas do natural durante o dia (produto GeoColour). À noite passa a usar infravermelho." },
+    read: "Cores próximas do natural durante o dia (produto GeoColour). À noite, usa infravermelho." },
   ir: { name: "Nuvens, dia e noite", layers: ["mtg_fd:ir105_hrfi"], step: 10, source: `${MTG}, 10,5 µm, 1 km nominal`,
     read: "Imagem de infravermelho, que mostra temperatura. Quanto mais claro, mais frio e, em geral, mais alto o topo da nuvem. Funciona de dia e de noite." },
   lightning: { name: "Relâmpagos", layers: ["mtg_fd:ir105_hrfi", "mtg_fd:li_afa"], step: 10,
@@ -20,22 +20,22 @@ export const PRODUCTS = {
     source: "Produto H40B: FCI calibrado com satélites de órbita baixa",
     read: "A cor marca chuva estimada por satélite, sobre a imagem de infravermelho. É uma estimativa: para valores medidos, veja as estações." },
   fog: { name: "Nevoeiro e nuvens baixas", layers: ["mtg_fd:rgb_fog"], step: 10, source: MTG,
-    read: "Pensada para a noite: nevoeiro e nuvens baixas surgem em tons de verde-claro a azulado. De dia, a leitura não é fiável." },
+    read: "Destinada à noite: nevoeiro e nuvens baixas surgem em tons de verde-claro a azulado. De dia, a leitura não é fiável." },
   dust: { name: "Poeiras", layers: ["mtg_fd:rgb_dust"], step: 10, source: MTG,
     read: "Poeiras em suspensão surgem em magenta ou rosa. Nuvens altas e espessas surgem em vermelho-escuro, e as finas quase pretas." },
   vapour: { name: "Vapor de água", layers: ["msg_fes:wv062"], step: 15, source: `${MSG}, 6,2 µm`,
-    read: "Mostra a humidade nas camadas médias e altas. Claro é húmido ou nublado, escuro é seco. Não mostra o que se passa junto ao solo." },
+    read: "Mostra a humidade nas camadas médias e altas. Claro é húmido ou nublado, escuro é seco. Não representa as condições junto ao solo." },
   airmass: { name: "Massas de ar", layers: ["msg_fes:rgb_airmass"], step: 15, source: MSG,
     read: "Verde é ar quente, azul é ar frio, e tons avermelhados indicam ar seco a descer de grande altitude. Nuvens altas surgem brancas." },
   storms: { name: "Possíveis trovoadas", layers: ["mtg_fd:ir105_hrfi", "msg_fes:rdt"], step: 15,
     source: `${MSG}, produto RDT da NWC-SAF sobre infravermelho`,
-    read: "O contorno vermelho marca nuvens que o produto identifica como convectivas, com potencial de trovoada. O número é a temperatura do topo, em °C. Nem todas dão trovoada, e uma célula recente pode ainda não estar marcada." },
+    read: "O contorno vermelho marca nuvens que o produto identifica como convectivas, com potencial de trovoada. O número é a temperatura do topo, em °C. Nem todas produzem trovoada e uma célula recente pode ainda não estar assinalada." },
   fires: { name: "Pontos quentes", layers: ["mtg_fd:ir105_hrfi", "mtg_fd:frp"], step: 10,
     source: "Meteosat (MTG), produto FRP (energia radiativa) sobre infravermelho",
-    read: "Os quadrados vermelhos marcam pontos muito quentes. Fogos pequenos ou debaixo de nuvens não aparecem, e indústrias ou reflexos podem dar falsos focos." },
+    read: "Os quadrados vermelhos marcam pontos muito quentes. Fogos pequenos ou debaixo de nuvens não aparecem. Indústrias ou reflexos podem originar falsos focos." },
   sentinel: { name: "Imagem detalhada do dia", layers: ["copernicus:daily_sentinel3ab_olci_l1_rgb_fulres"], step: 1440, daily: true,
     source: "Copernicus Sentinel-3A e 3B, instrumento OLCI, 300 m nominais",
-    read: "Imagem de pormenor, montada com as passagens da manhã. Não mostra o tempo de agora. As faixas escuras são zonas sem passagem." },
+    read: "Imagem de pormenor, montada com as passagens da manhã. Não mostra a situação atual. As faixas escuras são zonas sem passagem do satélite." },
 };
 
 /** Image extent of each region: west, south, east, north in degrees. */

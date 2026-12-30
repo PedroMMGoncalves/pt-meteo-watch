@@ -70,9 +70,9 @@ export function ipmaHtml(s, record, at, long, silent) {
   const card = (title, r, k, unit, digits = 1) => (r ? `<div class="stat"><span>${title}</span><strong>${fmt(r[k], digits)}\u00a0${unit}</strong><small>${periodName(r.date)}</small></div>` : "");
   const list = at.length === 7 ? days.filter((r) => r.date.startsWith(at)) : periods.filter((r) => r.period.length === 7 && r.period.startsWith(at));
   const months = periods.filter((r) => r.period.length === 7).map((r) => r.period), i = months.indexOf(at), near = at.length === 7 ? [months[i - 1], months[i + 1]] : [years[years.indexOf(year) - 1], years[years.indexOf(year) + 1]];
-  return `${intro}<section><h3>Extremos de todo o arquivo</h3><div class="cards">${card("Mais alta", hot, "tmax", "°C")}${card("Mais baixa", cold, "tmin", "°C")}${card("Dia com mais chuva", wet?.rain > 0 ? wet : null, "rain", "mm")}${card("Hora com mais vento médio", wind, "wind_max", "km/h", 0)}</div></section>
+  return `${intro}<section><h3>Extremos de todo o arquivo</h3><div class="cards">${card("Mais alta", hot, "tmax", "°C")}${card("Mais baixa", cold, "tmin", "°C")}${card("Dia com mais chuva", wet?.rain > 0 ? wet : null, "rain", "mm")}${card("Hora com o vento médio mais forte", wind, "wind_max", "km/h", 0)}</div></section>
     ${hs.periodHtml({ id: s.id, daily: 1 }, list, at, years, near, (key) => link(s.id, key))}
-    <p class="muted">Depois do controlo de qualidade desta página. Dias em horas UTC. As temperaturas são médias de cada hora, por isso os extremos reais são mais acentuados. A média de um mês só aparece quando faltam poucos dias.</p>`;
+    <p class="muted">Depois do controlo de qualidade desta página. Dias em horas UTC. As temperaturas são médias horárias: os extremos reais são mais acentuados. A média de um mês só é calculada quando faltam poucos dias.</p>`;
 }
 
 const HOURS = 24 * 3600e3;
@@ -87,7 +87,7 @@ export function aerodromeHtml(id, days, day, reports, now) {
     <section><h3>Dia a dia</h3>${top ? `<p>Rajada mais alta do arquivo: <strong>${fmt(top.gust, 0)} km/h</strong>, ${periodName(top.date)}.</p>` : "<p>Nenhuma rajada comunicada até agora.</p>"}
       <div class="scroll tall" tabindex="0" role="group" aria-label="Tabela dos dias"><table class="stats"><thead><tr><th scope="col">Dia</th><th scope="col" class="n">Vento médio mais alto, km/h</th><th scope="col" class="n">Rajada mais alta, km/h</th><th scope="col" class="n">Comunicados</th></tr></thead>
       <tbody>${[...days].reverse().map((r) => `<tr><td><a href="${link(id, r.date)}">${periodName(r.date)}</a></td><td class="n">${v(r.wind)}</td><td class="n">${v(r.gust)}${r.gustAt ? `<small>${dayClock(r.gustAt).slice(4)}</small>` : ""}</td><td class="n">${r.reports}</td></tr>`).join("")}</tbody></table></div>
-      <p class="muted">Um traço quer dizer sem rajada comunicada, e não zero. A rajada só é comunicada quando se destaca do vento médio. Os dias são em UTC e as horas de Portugal continental.</p></section>`;
+      <p class="muted">Um traço indica ausência de rajada comunicada, não zero. A rajada só é comunicada quando excede claramente o vento médio. Os dias são em UTC; as horas, de Portugal continental.</p></section>`;
 }
 
 // ----------------------------------------------------------------------- page

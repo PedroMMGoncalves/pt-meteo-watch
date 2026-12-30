@@ -61,7 +61,7 @@ async function list(index, { month }, now) {
         <span class="period">${x.span(e.start_last, e.end_last)}</span><span class="state">${s.text}</span></a></li>`).join("")}</ul></section>`;
   });
   return `${heading("Episódios de aviso")}
-    <p class="muted">Um episódio é o aviso de um fenómeno numa área, seguido desde a primeira vez que o arquivo o viu. A cor é o nível mais alto que teve, mesmo que só previsto.</p>
+    <p class="muted">Um episódio reúne os avisos de um fenómeno numa área, desde a primeira deteção pelo arquivo. A cor indica o nível mais alto publicado, mesmo que não tenha chegado a entrar em vigor.</p>
     ${months(options, chosen, "Início do aviso em")}
     ${groups.join("") || `<section><p>Sem avisos com início previsto em ${x.monthName(chosen)}, até à última verificação do arquivo.</p></section>`}
     ${episodes.length ? `<p class="caption">Dados: ${link(`episodes/${chosen}.csv`, "episódios")}, ${link(`episodes/versions/${chosen}.csv`, "versões")} e ${link(`episodes/measured/${chosen}.csv`, "estações")} (CSV).</p>` : ""}`;
@@ -106,11 +106,11 @@ function measuredHtml(rows, e, state, now) {
   if (!values.length) return `<p>${ICON[e.type.toLowerCase()] === "fog" ? note : state.key === "on" ? "Ainda não há observações deste período no arquivo. São lidas de 6 em 6 horas." : "Sem observações deste período no arquivo."}</p>`;
   const through = Math.max(...values.map((r) => r.through));
   const partial = through < e.end_last - HOUR && e.outcome !== "withdrawn" ? ` Valores até ${x.when(through)}.` : "";
-  return `${verdict ? `<p><strong>${verdict.text}${verdict.key === "none" && state.key === "on" ? ", até agora" : ""}.</strong>${verdict.key === "none" ? " Pode ter ocorrido entre as estações, que são pontos." : ""}</p>` : ""}
+  return `${verdict ? `<p><strong>${verdict.text}${verdict.key === "none" && state.key === "on" ? ", até agora" : ""}.</strong>${verdict.key === "none" ? " Pode ter ocorrido entre estações, onde não há medições." : ""}</p>` : ""}
     <div class="scroll" tabindex="0" role="group" aria-label="Tabela"><table><thead><tr><th>Máximo ou mínimo numa estação</th><th>Valor</th><th>Onde e quando</th><th>Dados</th></tr></thead>
     <tbody>${values.map((r) => `<tr><td>${r.name}</td><td>${r.value === null ? "sem valores" : `<strong>${fmt(r.value)}\u00a0${r.unit}</strong>`}</td>
       <td>${r.value === null ? "" : `${esc(r.station)}, hora até ${x.when(r.time)}`}</td><td>${r.expected ? x.coverage(r) : "sem estações"}</td></tr>`).join("")}</tbody></table></div>
-    <p class="muted">${partial} O máximo de uma estação não é o máximo da área. Só conta o tempo em que o aviso esteve em vigor. ${note}</p>`;
+    <p class="muted">${partial} O máximo de uma estação pode ser inferior ao máximo da área. Só é considerado o período em que o aviso esteve em vigor. ${note}</p>`;
 }
 
 function wavesChart({ rows, max }, a, b, now, width) {
@@ -146,7 +146,7 @@ async function waves(e, mine) {
     html = "<p>Não foi possível ler as ondas do modelo para este período.</p>";
   }
   if (mine !== turn) return;
-  document.getElementById("waves").innerHTML = `${html}<p class="muted">Modelo ECMWF WAM, não é uma medição nem é do IPMA. Um ponto ao largo (${place}), numa grelha de 0,25°: na costa as ondas são diferentes.</p>`;
+  document.getElementById("waves").innerHTML = `${html}<p class="muted">Modelo ECMWF WAM. Não é uma medição nem um produto do IPMA. Valores de um ponto ao largo (${place}), numa grelha de 0,25°: na costa as ondas são diferentes.</p>`;
 }
 
 async function sheet(index, { id, month }, now, mine) {
@@ -159,7 +159,7 @@ async function sheet(index, { id, month }, now, mine) {
   const near = Object.keys(index.months).filter((m) => m !== month && (x.nextMonth(m) === month || x.nextMonth(month) === m));
   const all = [episodes, ...(await Promise.all(near.map((m) => table(m).catch(() => []))))].flat();
   const others = all.filter((k) => k !== e && k.type === e.type && k.start_first < e.end_last && k.end_last > e.start_first).sort((a, b) => x.areaOrder(a.area, b.area));
-  const lead = e.level_max !== e.level_first ? `<dt>Nível ${LEVEL_NAME[e.level_max]}</dt><dd>Visto pela primeira vez ${x.when(e.max_seen)}. ${x.leadText(e.max_lead_min_h, e.max_lead_max_h).replace("do início", `do início previsto para esse nível`)}</dd>` : "";
+  const lead = e.level_max !== e.level_first ? `<dt>Nível ${LEVEL_NAME[e.level_max]}</dt><dd>Detetado pela primeira vez ${x.when(e.max_seen)}. ${x.leadText(e.max_lead_min_h, e.max_lead_max_h).replace("do início", `do início previsto para esse nível`)}</dd>` : "";
   const held = Object.keys(LEVELS).filter((l) => +e[`hours_${l}`] > 0).map((l) => `${fmt(+e[`hours_${l}`])} h em ${LEVEL_NAME[l]}`).join(", ");
   if (sea) setTimeout(() => mine === turn && waves(e, mine));
   return `<div class="grouphead">${glyph(e.type, e.level_max, state.key === "future" ? "future" : "")}<div>${heading(`${esc(typeName(e.type))}, ${esc(areaName(e.area))}`)}</div></div>
@@ -167,9 +167,9 @@ async function sheet(index, { id, month }, now, mine) {
     ${e.merged_into ? `<a href="#episodio=${e.merged_into}">Ver o episódio em que continua</a>.` : ""}</p>
     <section><h3>Resumo</h3><dl class="facts">
       <dt>Nível mais alto publicado</dt><dd>${chip(e.level_max)}</dd>
-      <dt>Primeira vez que foi visto</dt><dd>${x.when(e.first_seen)}. ${x.leadText(e.lead_min_h, e.lead_max_h)}</dd>${lead}
+      <dt>Primeira deteção</dt><dd>${x.when(e.first_seen)}. ${x.leadText(e.lead_min_h, e.lead_max_h)}</dd>${lead}
       ${held ? `<dt>Tempo em vigor</dt><dd>${held}</dd>` : ""}</dl>
-      <p class="muted">Visto pelo arquivo, que verifica os avisos cerca de uma vez por hora e às vezes falha. A hora de emissão pelo IPMA não é conhecida.</p></section>
+      <p class="muted">O arquivo verifica os avisos cerca de uma vez por hora, com falhas ocasionais. A hora de emissão pelo IPMA não é conhecida.</p></section>
     <section><h3>Versões do aviso</h3>${versionsHtml(versions, e, now)}</section>
     <section><h3>Medido nas estações</h3>${measuredHtml(measured, e, state, now)}</section>
     ${sea ? '<section><h3>Ondas no modelo</h3><div id="waves"><p class="muted">A ler o modelo…</p></div></section>' : ""}
@@ -183,22 +183,22 @@ async function report(index, { month }, now) {
   const made = (await json("reports/index.json"))?.months ?? [], options = x.monthsSince(index, now);
   const chosen = month ?? made.at(-1) ?? options[0], head = `${heading("Relatório mensal")}${months([...new Set([chosen, ...options])].sort().reverse(), chosen, "Mês")}`;
   const r = made.includes(chosen) ? await json(`reports/${chosen}.json`) : null;
-  if (!r) return `${head}<section><p>${x.noReport(chosen, index, now)}</p>${made.length ? "" : `<p class="muted">Só há relatório de meses que o arquivo acompanhou desde o primeiro dia.</p>`}</section>`;
+  if (!r) return `${head}<section><p>${x.noReport(chosen, index, now)}</p>${made.length ? "" : `<p class="muted">Só há relatórios dos meses acompanhados desde o primeiro dia.</p>`}</section>`;
   const k = r.archive, rows = r.warnings.sort((a, b) => a.type.localeCompare(b.type) || x.areaOrder(a.area, b.area));
   const n = (v) => `<td class="n">${v ? fmt(v) : "–"}</td>`;
   const kinds = [...new Set(r.extremes.map((e) => e.metric))];
   return `${head}
-    <section><h3>O que o arquivo tem deste mês</h3><dl class="facts">
+    <section><h3>Cobertura do arquivo neste mês</h3><dl class="facts">
       <dt>Avisos</dt><dd>${k.checks} verificações. ${fmt((100 * k.hours_confirmed) / k.hours, 0)} % das ${k.hours} horas têm uma verificação nas 3 h anteriores. Maior intervalo sem verificação: ${fmt(k.longest_gap_h)} h, a partir de ${x.when(Date.parse(k.longest_gap_from))}.</dd>
       <dt>Estações</dt><dd>${k.stations} estações. Valores horários presentes: temperatura ${fmt(k.temp_pct, 0)} %, chuva ${fmt(k.rain_pct, 0)} %, vento ${fmt(k.wind_pct, 0)} %. Horas sem qualquer estação: ${k.hours_without_data}.</dd></dl></section>
     <section><h3>Horas sob aviso e alterações</h3>${rows.length ? `<div class="scroll" tabindex="0" role="group" aria-label="Tabela"><table>
       <thead><tr><th>Fenómeno e área</th><th class="n">Amarelo (h)</th><th class="n">Laranja (h)</th><th class="n">Vermelho (h)</th><th class="n">Episódios</th><th class="n">Subidas</th><th class="n">Descidas</th><th class="n">Período alterado</th><th class="n">Retirados</th></tr></thead>
       <tbody>${rows.map((w) => `<tr><td>${esc(typeName(w.type))}, ${esc(areaName(w.area))}</td>${[w.hours_yellow, w.hours_orange, w.hours_red, w.episodes, w.raised, w.lowered, w.period_changes, w.withdrawn].map(n).join("")}</tr>`).join("")}</tbody></table></div>
-      ${rows.some((w) => w.hours_unconfirmed) ? `<p>${fmt(rows.reduce((s, w) => s + w.hours_unconfirmed, 0))} destas horas ficaram mais de 3 h depois da última verificação e podem ter mudado.</p>` : ""}` : "<p>Sem avisos em vigor neste mês.</p>"}
-      <p class="muted">Áreas de norte para sul e depois ilhas. Mais horas de aviso não significam pior tempo: os critérios mudam com a área e o fenómeno.</p></section>
+      ${rows.some((w) => w.hours_unconfirmed) ? `<p>${fmt(rows.reduce((s, w) => s + w.hours_unconfirmed, 0))} destas horas são posteriores em mais de 3 h à última verificação: os avisos podem ter mudado.</p>` : ""}` : "<p>Sem avisos em vigor neste mês.</p>"}
+      <p class="muted">Áreas de norte para sul, seguidas das ilhas. Mais horas de aviso não significam pior tempo: os critérios variam com a área e o fenómeno.</p></section>
     <section><h3>Extremos nas estações</h3>${kinds.length ? kinds.map((m) => `<div class="scroll" tabindex="0" role="group" aria-label="Tabela"><table class="best"><caption>${x.METRIC[m]}</caption><thead class="vh"><tr><th>Valor</th><th>Estação</th><th>Quando</th></tr></thead><tbody>${r.extremes.filter((e) => e.metric === m).map((e) =>
     `<tr><td><strong>${fmt(e.value)} ${e.unit}</strong></td><td>${esc(e.station)}${e.area ? ` (${esc(areaName(e.area))})` : ""}</td><td>${m === "rain_day" ? x.dayOf(Date.parse(e.time)) : `hora até ${x.when(Date.parse(e.time))}`}</td></tr>`).join("")}</tbody></table></div>`).join("") : "<p>Sem observações neste mês.</p>"}
-      <p class="muted">Valores sem controlo de qualidade documentado. Temperatura e vento são médias de uma hora. O maior valor de cada estação, e as cinco estações com os mais extremos.</p></section>
+      <p class="muted">Valores sem controlo de qualidade documentado. Temperatura e vento são médias horárias. São indicadas as cinco estações com os valores mais extremos.</p></section>
     <p class="caption">Mês em horas UTC. Dados: ${link(`reports/${chosen}-warnings.csv`, "avisos")}, ${link(`reports/${chosen}-extremes.csv`, "extremos")} e ${link(`reports/${chosen}-archive.csv`, "arquivo")} (CSV).</p>
     <p class="caption"><button type="button" class="print">Imprimir este relatório</button></p>`;
 }
@@ -212,7 +212,7 @@ function modelHtml(k, name) {
   if (!k?.results) return `<h3>${title}</h3><p>${x.missingDays(k ?? { days: 0, days_needed: rain ? 182 : 30 })}</p>`;
   return `<h3>${title}</h3><div class="scroll" tabindex="0" role="group" aria-label="Tabela"><table><thead><tr><th>Previsão feita</th>${rain ? '<th class="n">Média medida</th><th class="n">Média prevista</th>' : '<th class="n">Erro médio absoluto</th><th class="n">Desvio médio</th>'}<th class="n">${rain ? "Dias por estação" : "Horas por estação"}</th></tr></thead>
     <tbody>${k.results.map((r) => `<tr><td>${r.lead_days} ${r.lead_days === 1 ? "dia" : "dias"} antes</td>${rain ? `<td class="n">${fmt(r.mean_measured)} ${unit}</td><td class="n">${fmt(r.mean_measured + r.bias)} ${unit}</td>` : `<td class="n">${fmt(r.mae)} ${unit}</td><td class="n">${signed(r.bias)} ${unit}</td>`}<td class="n">${fmt(r.n, 0)}</td></tr>`).join("")}</tbody></table></div>
-    <p class="muted">${k.days} dias, de ${x.longDay(Date.parse(k.first))} a ${x.longDay(Date.parse(k.last))}.${rain ? " Só descreve: a média esconde acertos e erros de lugar e de hora." : " Desvio positivo: o modelo prevê mais do que foi medido."}</p>`;
+    <p class="muted">${k.days} dias, de ${x.longDay(Date.parse(k.first))} a ${x.longDay(Date.parse(k.last))}.${rain ? " Resumo descritivo: a média não mostra os erros de local nem de hora." : " Desvio positivo: o modelo prevê mais do que foi medido."}</p>`;
 }
 const RESULT = [["red", "Critério vermelho atingido numa estação"], ["orange", "Critério laranja atingido numa estação"], ["yellow", "Critério amarelo atingido numa estação"],
   ["none", "Não observado nas estações"], ["insufficient", "Dados insuficientes"]];
@@ -229,10 +229,10 @@ async function compare() {
   return `${heading("Avisos, previsão e estações")}
     <section><h3>Avisos de chuva (nos Açores, também de vento) e valores medidos</h3>
       ${s?.warnings.results ? `${warningsHtml(s.warnings, "precipitacao", "Chuva (1 h e 6 h)")}${warningsHtml(s.warnings, "vento", "Vento médio nos Açores")}
-        <p class="muted">${s.warnings.days} dias com avisos verificados e estações.</p>` : `<p>${x.missingDays(s?.warnings ?? { days: 0, days_needed: 182 })}</p><p class="muted">O resumo começa ao fim de uma época de chuva. Até lá, cada episódio de chuva já terminado tem a sua comparação na ficha.</p>`}
-      <p class="muted">Uma estação é um ponto: chuva intensa entre estações não é medida. "Não observado nas estações" não quer dizer que não ocorreu. No continente e na Madeira o vento não entra, porque o critério usa rajadas.</p></section>
+        <p class="muted">${s.warnings.days} dias com avisos verificados e estações.</p>` : `<p>${x.missingDays(s?.warnings ?? { days: 0, days_needed: 182 })}</p><p class="muted">O resumo só estará disponível no fim de uma época de chuva. Até lá, a ficha de cada episódio de chuva terminado inclui a comparação.</p>`}
+      <p class="muted">Uma estação é um ponto: chuva intensa entre estações não é medida. "Não observado nas estações" não significa que não tenha ocorrido. No continente e na Madeira, o vento não é comparado, porque o critério usa rajadas.</p></section>
     <section>${["temp", "wind", "rain"].map((v) => modelHtml(s?.model[v], v)).join("")}
-      <p class="muted">Compara o modelo ICON, do Deutscher Wetterdienst, com as estações do IPMA. Não avalia as previsões nem os avisos do IPMA. O modelo dá um valor para uma célula de 6 a 13 km, e a estação mede num ponto.</p></section>
+      <p class="muted">Compara o modelo ICON, do Deutscher Wetterdienst, com as estações do IPMA. Não avalia as previsões nem os avisos do IPMA. O modelo dá um valor por célula de 6 a 13 km; a estação mede num ponto.</p></section>
     <p class="caption">Dados: ${link("comparison/days.csv", "dias")} e ${link("comparison/summary.json", "resumo")}.</p>`;
 }
 
@@ -267,13 +267,13 @@ async function stats(_, { period, area }) {
       <label>${{ day: "Dia", month: "Mês", year: "Ano" }[kind]}<select id="period">${[...has[kind]].reverse().map((p) => `<option value="${p}"${p === chosen ? " selected" : ""}>${upper(st.periodName(p))}</option>`).join("")}</select></label>
       <label>Local<select id="statarea">${st.areaOptions(area)}</select></label></div>${note}
     <section><h3>${st.placeName(area)}, ${st.periodName(chosen)}</h3>
-      ${open ? `<p><strong>Provisório.</strong> ${kind === "day" ? "Ainda podem chegar ou mudar valores deste dia." : `Conta ${kept} ${kept === 1 ? "dia" : "dias"} com dados até agora.`}</p>` : kept < all ? `<p><strong>Incompleto.</strong> Só há dados de ${kept} dos ${all} dias. A chuva e os extremos são só desses dias.</p>` : ""}
-      ${row ? st.cards(row, stations, kind === "day" ? "horas a menos" : "dias a menos para uma média") : "<p>Sem estações com dados neste local e período.</p>"}
-      <p class="muted">A média é das estações, não de todo o território: há mais estações nuns sítios do que noutros. A mínima e a máxima são de médias horárias, por isso os extremos reais são mais acentuados.</p></section>
+      ${open ? `<p><strong>Provisório.</strong> ${kind === "day" ? "Os valores deste dia ainda podem ser completados ou alterados." : `Conta ${kept} ${kept === 1 ? "dia" : "dias"} com dados até agora.`}</p>` : kept < all ? `<p><strong>Incompleto.</strong> Só há dados de ${kept} dos ${all} dias. A chuva e os extremos referem-se só a esses dias.</p>` : ""}
+      ${row ? st.cards(row, stations, kind === "day" ? "horas insuficientes" : "dias insuficientes para uma média") : "<p>Sem estações com dados neste local e período.</p>"}
+      <p class="muted">É a média das estações, não do território: a distribuição das estações não é uniforme. A mínima e a máxima resultam de médias horárias: os extremos reais são mais acentuados.</p></section>
     ${evolution.length ? `<section><h3>Evolução</h3><div class="duo">${evolution.map(([c, l]) => `<div><h4>${st.COLUMNS[c][0]}, ${st.COLUMNS[c][1]}</h4>${chart(l, c, st.COLUMNS[c][0])}</div>`).join("")}</div></section>` : ""}
     <section><h3>Estações</h3><div class="statbar"><label>Mostrar no mapa<select id="column">${Object.entries(st.COLUMNS).map(([k, [n]]) => `<option value="${k}"${k === sort.column ? " selected" : ""}>${n}</option>`).join("")}</select></label></div>
       ${some.length ? `${st.map(some, area, sort.column, kind, features.features)}${st.table(some, { period: chosen, ...sort, hours, normals })}
-      <p class="muted">Carregue no nome de uma coluna para ordenar. O sinal ≥ quer dizer que faltam horas: choveu pelo menos esse valor.${some.some((r) => st.anomaly(r, chosen, normals) !== null) ? " Habitual: normais do IPMA, 1991-2020, que só existem para 24 estações." : ""}</p>` : "<p>Sem estações com dados.</p>"}</section>
+      <p class="muted">Selecione o nome de uma coluna para ordenar. O sinal ≥ indica horas em falta: o valor é um mínimo.${some.some((r) => st.anomaly(r, chosen, normals) !== null) ? " Valor habitual: normais do IPMA de 1991-2020, disponíveis para 24 estações." : ""}</p>` : "<p>Sem estações com dados.</p>"}</section>
     ${others.length > 1 ? `<section><h3>Por distrito e ilha</h3><div class="scroll" tabindex="0" role="group" aria-label="Tabela"><table><thead><tr><th>Local</th><th class="n">Média, °C</th><th class="n">Mínima, °C</th><th class="n">Máxima, °C</th><th class="n">Chuva média, mm</th><th class="n">Vento médio, km/h</th><th class="n">Estações</th></tr></thead>
       <tbody>${others.map((r) => `<tr><td><a href="${statsLink(chosen, r.area)}">${esc(areaName(r.area))}</a></td>${[r.temp, r.tmin, r.tmax, r.rain, r.wind].map((n) => `<td class="n">${v(n)}</td>`).join("")}<td class="n">${fmt(r.stations, 0)}</td></tr>`).join("")}</tbody></table></div></section>` : ""}
     <p class="caption">Dados: ${link(`stats/${file}.csv`, "estações")} e ${link(`stats/${areasFile}.csv`, "locais")} (CSV). Nestes ficheiros o vento está em m/s.</p>`;
@@ -281,7 +281,7 @@ async function stats(_, { period, area }) {
 
 async function stationsView(_, { area, net }) {
   const [today, old, features] = await Promise.all([read("stats/stations.csv", st.parseStations), read("stations.csv", hs.parseRows, HISTORY).catch((e) => { console.error(e); return null; }), local$("data/areas.json")]);
-  return `${heading("Estações")}<p class="muted">Todas as estações com dados neste arquivo, numa só lista. Cada uma abre a sua ficha, com todo o registo e os ficheiros CSV.</p>
+  return `${heading("Estações")}<p class="muted">Lista de todas as estações com dados neste arquivo. A ficha de cada estação tem o registo completo e os ficheiros CSV.</p>
     ${sx.listHtml(sx.join(today ?? [], old ?? [], st.silent(today ?? [])), { area, net }, features.features)}
     ${old ? "" : "<p>Não foi possível ler a lista do SNIRH e das séries longas.</p>"}
     <p class="caption">Listas: ${link("stats/stations.csv", "IPMA")} e <a href="${HISTORY}stations.csv">SNIRH e séries longas</a> (CSV). Fontes: IPMA; <a href="https://snirh.apambiente.pt/">SNIRH, Agência Portuguesa do Ambiente</a>; <a href="https://aviationweather.gov/">NOAA, Aviation Weather Center</a>.</p>`;
@@ -305,7 +305,7 @@ async function stationView(index, { id, at }, now) {
 async function stateView() {
   const month = new Date().toISOString().slice(0, 7), before = new Date(Date.parse(`${month}-01`) - HOUR).toISOString().slice(0, 7);
   const [list, ...parts] = await Promise.all([read("stats/stations.csv", st.parseStations), ...["open", month, ...(before >= "2026-12" ? [before] : [])].map((f) => read(`series/quality/${f}.csv`, st.parseRows))]);
-  if (!list) return `${heading("Estado das estações")}<section><p>A lista ainda não foi feita. Aparece depois da próxima execução do arquivo.</p></section>`;
+  if (!list) return `${heading("Estado das estações")}<section><p>Lista ainda não disponível. É criada na próxima execução do arquivo.</p></section>`;
   const names = new Map(list.map((s) => [s.id, s])), silent = st.silent(list), flags = st.joinFlags(parts.flatMap((p) => p ?? []));
   const missing = [["temp", "Temperatura"], ["rain", "Chuva"], ["wind", "Vento"], ["pressure", "Pressão"]].map(([k, n]) => [n, st.partial(list, k)]);
   const item = (s, text) => `<li>${esc(s.name)}<small>${esc(s.area ? areaName(s.area) : "")}${text ? `; ${text}` : ""}</small></li>`;
@@ -315,15 +315,15 @@ async function stateView() {
     <section><h3>Sem dados: ${silent.length} estações</h3>
       ${stopped.length ? `<ul class="plain">${stopped.map((s) => item(s, st.since(s.last))).join("")}</ul>` : ""}
       ${never.length ? `<p>Nunca enviaram dados desde o início do arquivo, a 27 de dezembro de 2026:</p><ul class="plain">${never.map((s) => item(s, "")).join("")}</ul>` : ""}
-      <p class="muted">Estão na lista do IPMA, mas os valores vêm vazios da origem. A página não sabe o motivo.</p></section>
+      <p class="muted">Constam da lista do IPMA, mas não têm valores na origem. O motivo não é conhecido.</p></section>
     <section><h3>Enviam dados, mas falta uma variável</h3>${missing.map(([n, l]) => (l.length ? `<details><summary>${n}: ${l.length} estações</summary><ul class="plain">${l.map((s) => item(s, "")).join("")}</ul></details>` : `<p>${n}: nenhuma em falta.</p>`)).join("")}
-      <p class="muted">Muitas estações não têm sensor de pressão, por isso não é uma avaria.</p></section>
+      <p class="muted">Muitas estações não têm sensor de pressão: não é sinal de avaria.</p></section>
     <section><h3>Controlo de qualidade</h3>
       ${flags.length ? `<div class="scroll" tabindex="0" role="group" aria-label="Tabela"><table><thead><tr><th>Estação</th><th>Valor</th><th>Quando</th><th>Motivo</th><th>Decisão</th></tr></thead><tbody>${flags.map((f) => `<tr><td>${esc(names.get(f.id)?.name ?? f.id)}</td>
         <td>${st.FIELD[f.variable][0]}: ${fmt(f.lo)}${f.hi !== f.lo ? ` a ${fmt(f.hi)}` : ""}\u00a0${st.FIELD[f.variable][1]}</td><td>${f.to === f.from ? x.when(f.from) : x.span(f.from, f.to)}</td><td>${st.TESTS[f.test]}</td><td>${f.action === "excluded" ? "Excluído dos cálculos" : "Suspeito, mantido"}</td></tr>`).join("")}</tbody></table></div>`
       : "<p>Nenhum valor excluído ou suspeito neste mês e no anterior.</p>"}
       <details><summary>O que é verificado</summary><ul>${Object.values(st.TESTS).map((t) => `<li>${t}</li>`).join("")}</ul></details>
-      <p class="muted">Os valores originais ficam sempre guardados no arquivo. Os limites são desta página, não do IPMA. Os testes apanham erros grandes; um sensor com poucos graus de desvio pode passar.</p></section>
+      <p class="muted">Os valores originais ficam sempre guardados no arquivo. Os limites são desta página, não do IPMA. Os testes detetam erros grandes; um desvio de poucos graus pode não ser detetado.</p></section>
     <p class="caption">Dados: ${link("stats/stations.csv", "estações")} e ${link("series/quality/open.csv", "controlo de qualidade")} (CSV). <a href="https://github.com/PedroMMGoncalves/pt-meteo-watch#quality-control">Regras</a></p>`;
 }
 
@@ -358,7 +358,7 @@ async function stormView(index, to) {
     ${sr.factsHtml(storm)}${sr.photosHtml(storm.photos, towns, storm.accessed)}`;
 }
 const dayView = () => `${heading("Um dia")}${dv.frame()}`;
-const sideView = () => `${heading("Comparar estações")}<p class="muted">Até três séries. Cada uma é uma estação num ano.</p>${cv.FRAME}`;
+const sideView = () => `${heading("Comparar estações")}<p class="muted">Compare até três séries. Cada série é uma estação num ano.</p>${cv.FRAME}`;
 /** What to put in an empty form: the last three days in the place chosen on the map, if there is one. */
 async function suggestion(today) {
   try {
@@ -408,8 +408,8 @@ async function event(index, to, now) {
   const some = ["rain", "wind_max", "tmax", "tmin"].some((k) => d.ipma[k].length || d.snirh[k].length), open = end >= ev.plus(today, -2);
   return `${heading(`${town ? esc(town.name) : st.placeName(area)}, ${ev.spanName(from, end)}`)}<div class="noprint">${form}</div>
     <p class="caption noprint"><button type="button" class="print">Imprimir ou guardar em PDF</button> <button type="button" class="print" id="evcopy">Copiar ligação</button> ${some ? '<button type="button" class="print" id="evcsv">Descarregar valores (CSV)</button>' : ""} <span id="evdone" role="status"></span></p>
-    <section><h3>Resumo</h3>${missed.length ? `<p role="alert"><strong>Não foi possível ler: ${missed.join("; ")}.</strong> Faltam neste relatório. Tente de novo mais tarde.</p>` : ""}${ev.summaryHtml(d)}${open ? "<p><strong>Provisório.</strong> Ainda podem chegar valores destes dias.</p>" : ""}
-      <p class="muted">São valores de estações, que são pontos: entre elas pode ter chovido ou ventado mais. Só entram valores medidos, depois do controlo de qualidade desta página.${town ? ` Estações a menos de ${ev.NEAR} km da sede do município, também as de municípios vizinhos.` : ""}</p></section>
+    <section><h3>Resumo</h3>${missed.length ? `<p role="alert"><strong>Não foi possível ler: ${missed.join("; ")}.</strong> Estes dados faltam no relatório. Tente de novo mais tarde.</p>` : ""}${ev.summaryHtml(d)}${open ? "<p><strong>Provisório.</strong> Ainda podem ser recebidos valores destes dias.</p>" : ""}
+      <p class="muted">Valores medidos nas estações, depois do controlo de qualidade desta página. Entre estações, a chuva ou o vento podem ter sido mais fortes.${town ? ` Estações a menos de ${ev.NEAR} km da sede do município, também as de municípios vizinhos.` : ""}</p></section>
     ${ev.warningsHtml(d, (e) => x.stateOf(e, null, now, Date.parse(index.last_check)))}${["rain", "wind_max", "tmax", "tmin"].map((k) => ev.variableHtml(k, d)).join("")}${town ? ev.municipalHtml(own, town.name) : ""}${ev.occurrencesHtml(d)}
     <p class="caption">Relatório de uma página independente e não oficial, feito a ${st.periodName(today)}, às ${local(now).time}. Fontes: IPMA; SNIRH, Agência Portuguesa do Ambiente; ANEPC; NOAA (aeródromos)${d.people ? "; INE" : ""}. ${esc(location.origin + location.pathname)}${ev.link(area, from, end)}</p>`;
 }
@@ -458,7 +458,7 @@ async function draw(focus) {
   try {
     const index = await json("episodes/index.json");
     if (index) document.getElementById("read").textContent = `Última verificação dos avisos: ${x.when(Date.parse(index.last_check))}`;
-    html = index ? await VIEWS[to.view](index, to, now, mine) : `${heading("Arquivo de avisos")}<p>A tabela de episódios ainda não foi feita. Aparece depois da próxima execução do arquivo.</p>`;
+    html = index ? await VIEWS[to.view](index, to, now, mine) : `${heading("Arquivo de avisos")}<p>Tabela de episódios ainda não disponível. É criada na próxima execução do arquivo.</p>`;
   } catch (e) {
     console.error(e);
     html = `${heading("Não foi possível ler o arquivo")}<p>Verifique a ligação e tente de novo. <a href="${esc(location.href)}" id="again">Tentar de novo</a></p>`;

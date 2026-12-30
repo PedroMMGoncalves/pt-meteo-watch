@@ -38,7 +38,7 @@ const LAYERS = {
     },
     legend() {
       const { ground } = data, day = hz.groundAt(ground, app.cursor(), app.now());
-      if (!day) return `<small>${app.now() - ground.readAt > 12 * HOUR ? "A previsão guardada tem mais de 12 h e não é mostrada" : "Sem previsão para esta hora: só há para os próximos 3 dias"}</small>`;
+      if (!day) return `<small>${app.now() - ground.readAt > 12 * HOUR ? "A previsão guardada tem mais de 12 h e não é mostrada" : "Sem previsão para esta hora. A previsão cobre os próximos 3 dias"}</small>`;
       const { from, colors } = hz.RAIN_DAY, names = new Map(data.towns.map((t) => [t.code, t.name])), list = hz.together(ground, day), top = [...day.rain].reduce((a, b) => (b[1] > a[1] ? b : a));
       const facts = ([code, v]) => { const t = ground.towns[code]; return `<li><strong>${esc(names.get(code) ?? code)}</strong>: ${fmt(v, 0)} mm<small>${[hz.isWet(t) && `choveram ${fmt(t.d7, 0)} mm em 7 dias`, t.burnt >= hz.BURNT_HA && `arderam ${fmt(t.burnt, 0)} ha`].filter(Boolean).join(", ")}</small></li>`; };
       return `<small>Chuva prevista nas 24 h a partir de ${dayClock(day.from)}, em mm</small>
@@ -77,8 +77,8 @@ const LAYERS = {
       const rows = [...groups].sort((a, b) => b[0][0] - a[0][0]).map(([, g]) => `<li><strong>${capital(hz.SPAIN_LEVELS[g.w.level][0])}</strong>, ${hz.phenomenon(g.w.type)}: ${esc(g.names.join(", "))}</li>`);
       const next = spain.warnings.reduce((a, w) => (w.start > t && w.start < a ? w.start : a), Infinity);
       return `<div class="hatches">${Object.values(hz.SPAIN_LEVELS).map(([name, n]) => `<span><svg width="28" height="14" aria-hidden="true"><rect x="1" y="1" width="26" height="12" fill="url(#hatch${n})" stroke="${LINE}" stroke-width="${1 + n * 0.5}"/></svg>${name}</span>`).join("")}</div>
-        ${state === "none" ? `<small>${t > spain.until ? "A AEMET ainda não publicou avisos para este dia" : "Dados com mais de 24 h, não são mostrados"}</small>` : rows.length ? `<ul class="plain">${rows.join("")}</ul>` : `<small>Sem avisos nestas zonas às ${clock(t)}${next < Infinity ? `. Próximo: ${dayClock(next)}` : ""}</small>`}
-        <small>${state === "old" ? "Leitura atrasada, pode faltar algum aviso. " : ""}Lidos ${dayClock(spain.readAt)}. Só zonas perto de Portugal. Fonte: ${link("https://www.aemet.es/es/eltiempo/prediccion/avisos", "AEMET")}, via ${link("https://meteoalarm.org/", "MeteoAlarm")}. Não são avisos do IPMA</small>`;
+        ${state === "none" ? `<small>${t > spain.until ? "A AEMET ainda não publicou avisos para este dia" : "Dados com mais de 24 h: não são mostrados"}</small>` : rows.length ? `<ul class="plain">${rows.join("")}</ul>` : `<small>Sem avisos nestas zonas às ${clock(t)}${next < Infinity ? `. Próximo: ${dayClock(next)}` : ""}</small>`}
+        <small>${state === "old" ? "Leitura atrasada: podem faltar avisos. " : ""}Lidos ${dayClock(spain.readAt)}. Só zonas perto de Portugal. Fonte: ${link("https://www.aemet.es/es/eltiempo/prediccion/avisos", "AEMET")}, via ${link("https://meteoalarm.org/", "MeteoAlarm")}. Não são avisos do IPMA</small>`;
     },
   },
   ardida: {
@@ -164,7 +164,7 @@ const LAYERS = {
       if (main) for (const { town, list } of towns) {
         const count = Object.entries(KINDS).map(([k, [name, letter]]) => [name, letter, list.filter((o) => o.kind === k).length]).filter(([, , n]) => n);
         mark(town.at, `<span class="open">${brief ? list.length : count.map(([, letter, n]) => `${letter}${n > 1 ? ` ${n}` : ""}`).join(" ")}</span>`, group,
-          `<strong>Concelho: ${esc(town.name)}</strong><br>${list.slice(0, 6).map((o) => `${esc(o.name)}, desde ${since(o.start)}`).join("<br>")}${list.length > 6 ? `<br>e mais ${list.length - 6}` : ""}`);
+          `<strong>Município: ${esc(town.name)}</strong><br>${list.slice(0, 6).map((o) => `${esc(o.name)}, desde ${since(o.start)}`).join("<br>")}${list.length > 6 ? `<br>e mais ${list.length - 6}` : ""}`);
       }
     },
     legend() {
@@ -172,7 +172,7 @@ const LAYERS = {
       return `<small>${list.length ? `${list.length} em aberto agora no continente` : "Nenhuma em aberto agora no continente"}, de perigos naturais</small>
         <ul class="plain">${Object.entries(KINDS).map(([k, [name, letter]]) => `<li><span class="letter">${letter}</span> ${name}: <strong>${list.filter((o) => o.kind === k).length}</strong></li>`).join("")}</ul>
         ${unknown.length || skipped ? `<small>${unknown.length + skipped} não colocadas no mapa ou com classificação desconhecida</small>` : ""}
-        <small>A marca está no município, não no local. A causa nem sempre é o tempo. Só continente</small>
+        <small>A posição indica o município, não o local exato. A causa nem sempre é meteorológica. Só continente</small>
         <small>${dataAt ? `Dados de ${dayClock(dataAt)}` : `Lido ${dayClock(readAt)}`}. Fonte: ${link("https://prociv.gov.pt/", "ANEPC")}</small>`;
     },
   },
@@ -184,18 +184,18 @@ export const occurrencesIn = (towns) => { const codes = new Set(towns.map((t) =>
 
 const TITLES = { terreno: "Chuva e terreno", espanha: "Avisos de Espanha (AEMET)", ardida: "Área ardida, últimos 12 meses", caudal: "Rios, caudal do modelo", poeiras: "Poeiras, modelo", ocorrencias: "Ocorrências em aberto" };
 export const INFO = {
-  terreno: `<p><strong>Chuva e terreno</strong></p><p>Junta no mesmo mapa três factos: a chuva prevista para as 24 h seguintes ao momento escolhido, a chuva dos últimos 7 dias e as áreas ardidas nos últimos 12 meses. A chuva forte provoca mais depressa cheias rápidas e deslizamentos onde o solo já está molhado ou perdeu a vegetação.</p>
-    <p class="muted">Não é um aviso nem um nível de risco: não conhece o declive, o tipo de solo nem as linhas de água. A previsão é a do modelo ICON na sede do município, e na serra pode chover mais. A chuva caída é a estimativa do IPMA para o município. Nas áreas ardidas faltam os fogos com menos de 10 ha. Os limites de 20 mm, 50 mm e 100 ha só escolhem o que aparece na lista e no ponteado.</p>`,
-  espanha: `<p><strong>Avisos de Espanha</strong></p><p>Avisos da agência espanhola AEMET para as zonas junto a Portugal, no momento escolhido na linha do tempo. O nível é o da AEMET e lê-se na densidade do tracejado e no texto.</p>
+  terreno: `<p><strong>Chuva e terreno</strong></p><p>Reúne três dados no mesmo mapa: a chuva prevista para as 24 h seguintes ao momento escolhido, a chuva dos últimos 7 dias e as áreas ardidas nos últimos 12 meses. A chuva forte causa mais facilmente cheias rápidas e deslizamentos onde o solo está saturado ou perdeu a vegetação.</p>
+    <p class="muted">Não é um aviso nem um nível de risco: não considera o declive, o tipo de solo nem as linhas de água. A previsão é do modelo ICON para a sede do município: nas serras pode chover mais. A chuva caída é a estimativa do IPMA para o município. Nas áreas ardidas faltam os fogos com menos de 10 ha. Os limites de 20 mm, 50 mm e 100 ha só determinam o que aparece na lista e a ponteado.</p>`,
+  espanha: `<p><strong>Avisos de Espanha</strong></p><p>Avisos da agência espanhola AEMET para as zonas junto a Portugal, no momento escolhido na linha do tempo. O nível é o da AEMET, indicado pela densidade do tracejado e no texto.</p>
     <p class="muted">Os critérios da AEMET não são os do IPMA: o mesmo tempo pode ter níveis diferentes dos dois lados da fronteira. São lidos pelo arquivo cerca de uma vez por hora. Uma alteração recente pode ainda não aparecer.</p>`,
   ardida: `<p><strong>Área ardida</strong></p><p>Perímetros dos fogos dos últimos 12 meses, delimitados pelo EFFIS em imagens de satélite, em Portugal e junto à fronteira.</p>
     <p class="muted">Os fogos pequenos muitas vezes não são mapeados, e aqui só entram os de 10 ha ou mais. Os contornos foram simplificados. Não são os números oficiais, que são do ICNF, e não mostra fogos ativos. A linha do tempo não altera esta camada.</p>`,
-  caudal: `<p><strong>Rios (modelo)</strong></p><p>Estimativa do modelo GloFAS para seis pontos de grandes rios, comparada com o que o mesmo modelo dá para esse mês entre 1997 e 2020.</p>
-    <p class="muted">Não é uma medição nem um aviso de cheia, e “acima do habitual” não quer dizer que haja cheia. Os pontos foram comparados com estações hidrométricas. O Sado ficou de fora, porque aí o modelo dá quase o triplo do medido. Para níveis medidos, veja o <a href="https://snirh.apambiente.pt/">SNIRH</a>.</p>`,
+  caudal: `<p><strong>Rios (modelo)</strong></p><p>Estimativa do modelo GloFAS para seis pontos de grandes rios, comparada com os valores do mesmo modelo para esse mês entre 1997 e 2020.</p>
+    <p class="muted">Não é uma medição nem um aviso de cheia, e “acima do habitual” não significa que haja cheia. Os pontos foram comparados com estações hidrométricas. O Sado foi excluído, porque o modelo indica quase o triplo do caudal medido. Para níveis medidos, veja o <a href="https://snirh.apambiente.pt/">SNIRH</a>.</p>`,
   poeiras: `<p><strong>Poeiras (modelo)</strong></p><p>PM10 são as partículas até 10 µm, de qualquer origem: poeiras do deserto, sal do mar, fumo ou tráfego. A outra opção mostra só as poeiras do deserto.</p>
-    <p class="muted">São valores de cada hora de um modelo, que não vê as ruas nem as fontes locais. Não se comparam diretamente com o limite legal, que é para a média de 24 h. Para valores medidos, veja o <a href="https://qualar.apambiente.pt/">QualAr</a>.</p>`,
+    <p class="muted">São valores de cada hora de um modelo, que não representa as fontes locais, como o tráfego de uma rua. Não se comparam diretamente com o limite legal, que é para a média de 24 h. Para valores medidos, veja o <a href="https://qualar.apambiente.pt/">QualAr</a>.</p>`,
   ocorrencias: `<p><strong>Ocorrências em aberto</strong></p><p>Ocorrências da Proteção Civil (ANEPC) ainda em aberto no continente, só as de perigos naturais: cheias e inundações, movimentos de massa, queda de árvores ou estruturas e incêndios rurais.</p>
-    <p class="muted">Um registo diz que houve um pedido de intervenção, não a gravidade. A causa nem sempre é o tempo: uma árvore pode cair por doença. Algumas ficam abertas durante meses. Só é pedido o município, sem morada nem local. O arquivo do projeto guarda quando cada uma abre e fecha. A linha do tempo não altera esta camada. Em emergência ligue 112.</p>`,
+    <p class="muted">Um registo indica um pedido de intervenção, não a sua gravidade. A causa nem sempre é meteorológica: uma árvore pode cair por doença. Algumas ficam abertas durante meses. Só é lido o município, sem morada nem local. O arquivo do projeto regista a abertura e o fecho de cada uma. A linha do tempo não altera esta camada. Em emergência ligue 112.</p>`,
 };
 
 const since = (t) => { const d = local(t); return `${hz.plainDate(d.date).slice(0, 5)} às ${d.time}`; };

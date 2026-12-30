@@ -140,11 +140,11 @@ export function townHtml(town, data, known, areaName, now, part) {
   return `${known ? "" : '<p class="muted">Avisos indisponíveis.</p>'}${svg}
     <p class="readout"></p>
     ${sea ? "" : `<p>Chuva total em 72 h: ${fmt(rainOf(data, now), 0)} mm. Cada barra é a chuva de uma hora.</p>`}
-    ${sea && best && periodAt(data, best.t) ? `<p><strong>Período nas ondas mais altas: ${fmt(periodAt(data, best.t), 0)} s</strong><br>Com a mesma altura, ondas de período mais longo têm mais força na costa. O critério de aviso do IPMA é a potência das ondas, que junta a altura e o período.</p>` : ""}
+    ${sea && best && periodAt(data, best.t) ? `<p><strong>Período nas ondas mais altas: ${fmt(periodAt(data, best.t), 0)} s</strong><br>Com a mesma altura, ondas de período mais longo têm mais energia na costa. O critério de aviso do IPMA é a potência das ondas, que combina a altura e o período.</p>` : ""}
     ${next.length ? `<p><strong>Marés</strong>, hora aproximada<br>Preia-mar (▲): ${list(true)}<br>Baixa-mar: ${list(false)}${near ? `<br>Preia-mar mais próxima das ondas mais altas: ${tideClock(near.t)}` : ""}</p>` : ""}
     <details><summary>Ver em tabela</summary><table><thead><tr><th scope="col">3 h desde</th>${head(sea ? ["Ondas, m", ...(data.period ? ["Período, s"] : [])] : ["Chuva, mm", "Rajada, km/h"])}</tr></thead>
       <tbody>${periods(data, now).map((r) => `<tr><th scope="row">${dayClock(r.t)}</th>${sea ? cell(r.waves, 1) + (data.period ? cell(r.period, 0) : "") : cell(r.rain, 1) + cell(r.gusts, 0)}</tr>`).join("")}</tbody></table></details>
-    <p class="muted">Resultado de um modelo (${sea ? `Météo-France, altura das ondas e nível do mar${data.period ? "; ECMWF, período de pico" : ""}` : "DWD ICON"}) para ${sea ? "o mar em frente" : "a zona da sede do município"}. Não é do IPMA nem um aviso, e os extremos locais podem ser maiores.${next.length ? " Marés não oficiais, não usar para navegação." : ""} <a href="https://open-meteo.com/" lang="en">Weather data by Open-Meteo.com</a></p>`;
+    <p class="muted">Resultado de um modelo (${sea ? `Météo-France, altura das ondas e nível do mar${data.period ? "; ECMWF, período de pico" : ""}` : "DWD ICON"}) para ${sea ? "o mar em frente" : "a zona da sede do município"}. Não é um produto do IPMA nem um aviso. Os extremos locais podem ser maiores.${next.length ? " Marés não oficiais, não usar para navegação." : ""} <a href="https://open-meteo.com/" lang="en">Weather data by Open-Meteo.com</a></p>`;
 }
 const periodAt = (data, t) => data.period?.[data.times.indexOf(t)] ?? null;
 const rainOf = (data, now) => windowOf(data.times, now).hours.slice(1).reduce((a, i) => a + (data.rain[i] ?? 0), 0);

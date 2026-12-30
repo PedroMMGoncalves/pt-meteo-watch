@@ -264,7 +264,7 @@ export function html(s, variable) {
     ${picture ? `<details${open ? " open" : ""}><summary>Ver em tabela</summary>${table(drawn, variable, period)}</details>` : ""}
     <p><a href="episodios.html#estacao=${s.id}">Todo o registo desta estação</a></p>
     ${LONG[s.id] ? `<p><a href="episodios.html#historico=ipma-${LONG[s.id][0]}">Valores desde ${LONG[s.id][1]} (IPMA)</a></p>` : ""}
-    <p class="muted">Só valores desta estação. ${ipma && variable === "temp" ? "A normal é o meio entre a mínima e a máxima, em geral um pouco acima da média das 24 h. " : ""}Dias em hora UTC. ${ipma ? `<a href="${esc(official.source)}">Normais do IPMA</a>. ` : ""}<a href="https://github.com/PedroMMGoncalves/pt-meteo-watch#time-series">Como se tapam as falhas</a></p></div>`;
+    <p class="muted">Só valores desta estação. ${ipma && variable === "temp" ? "A normal é o ponto médio entre a mínima e a máxima, em geral um pouco acima da média das 24 h. " : ""}Dias em hora UTC. ${ipma ? `<a href="${esc(official.source)}">Normais do IPMA</a>. ` : ""}<a href="https://github.com/PedroMMGoncalves/pt-meteo-watch#time-series">Como são preenchidas as falhas</a></p></div>`;
 }
 
 /** Pointer over the chart, and the table that stays open when the panel is drawn again. */

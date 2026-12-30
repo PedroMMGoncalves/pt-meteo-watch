@@ -106,8 +106,8 @@ export async function start(root, to, api, turn) {
     $("daystate").textContent = list.length ? "" : `Sem valores desta medida ${total() ? "nestes dias" : `a ${st.periodName(days[s.i])}`}. ${s.day > last ? "Os do SNIRH chegam um a dois dias depois." : "Experimente a chuva, que tem as séries mais antigas."}`;
     $("daymap").innerHTML = dy.mapHtml(list, at, s.m, s.region, features, s.id, total());
     $("daylist").hidden = !list.length;
-    const good = list.filter((x) => !x.q).length, note = s.net === "I" ? { rain: "Dias das 0 às 23 h UTC, só com as 24 horas.", wind_max: "Hora com o vento médio mais forte. Não é a rajada.", tmax: "Médias horárias: o extremo real é mais acentuado.", tmin: "Médias horárias: o extremo real é mais acentuado." }[s.m]
-      : { rain: "Cada data é a das 24 h até às 09:00 desse dia.", wind_max: "Vento máximo registado pela estação numa hora do dia. Não é a rajada.", tmax: "", tmin: "" }[s.m];
+    const good = list.filter((x) => !x.q).length, note = s.net === "I" ? { rain: "Dias das 00 às 23 h UTC, só com as 24 horas completas.", wind_max: "Hora com o vento médio mais forte. Não é a rajada.", tmax: "Médias horárias: o extremo real é mais acentuado.", tmin: "Médias horárias: o extremo real é mais acentuado." }[s.m]
+      : { rain: "Cada data corresponde às 24 h que terminam às 09:00 desse dia.", wind_max: "Vento máximo registado pela estação numa hora do dia. Não é a rajada.", tmax: "", tmin: "" }[s.m];
     $("daylist").innerHTML = `<h3>${total() ? "Chuva total dos dias da tempestade" : `${title}, ${short(days[s.i])}`}: ${list.length} ${list.length === 1 ? "estação" : "estações"}, ${unit}</h3>${dy.tableHtml(list, at, s.m, days, s.i, s.id, s.all)}<p class="muted">${dy.NETS[s.net]}. ${note} Traço: sem valor.${good < list.length ? " ? é um valor duvidoso, no fim da lista." : ""}</p>${storm ? sr.doubtHtml({ doubtful: storm.doubtful?.filter((d) => d.variable === s.m) }) : ""}`;
     if (key) root.querySelector(key)?.focus({ preventScroll: true });
     history.replaceState(null, "", address());
@@ -128,7 +128,7 @@ export async function start(root, to, api, turn) {
     try {
       const rows = await api.read(`days/${id}.csv`, hs.parseRows, api.HISTORY);
       if (alive() && s.id === id && $("daycard") === box && rows && list.includes(r)) put(dy.placeOf(rows, s.m, one.v, storm ? days : [day]));
-    } catch (e) { console.error(e); if (alive() && s.id === id) box.insertAdjacentHTML("beforeend", '<p role="status">Não foi possível ler a história da estação.</p>'); }
+    } catch (e) { console.error(e); if (alive() && s.id === id) box.insertAdjacentHTML("beforeend", '<p role="status">Não foi possível ler o histórico da estação.</p>'); }
   }
 
   /** Day of the value on the card: with the total of a storm chosen, the highest of the station. */
@@ -152,7 +152,7 @@ export async function start(root, to, api, turn) {
       s.cursor = Math.min(hours.length - 1, Math.max(0, hours.findIndex((h) => h.t === s.time) >= 0 ? hours.findIndex((h) => h.t === s.time) : first + 12));
       box.innerHTML = `${title}${es.pairHtml(r.doubt[i] ? null : r.values[i], es.sameAs(all, s.m, o.net, days[i]), dy.MEASURES[s.m], days[i])}
         <label class="hour">Hora<input type="range" id="hourpick" min="0" max="${hours.length - 1}" value="${s.cursor}"></label><p id="hourtext"></p>
-        ${es.hoursHtml(hours, days)}<p class="muted">${es.sourceText(days, today)} É a média de uma área de vários quilómetros: os extremos de um local ficam muitas vezes por apanhar.</p>`;
+        ${es.hoursHtml(hours, days)}<p class="muted">${es.sourceText(days, today)} É a média de uma área de vários quilómetros: muitas vezes não representa os extremos de um local.</p>`;
       const pick = $("hourpick"), svg = box.querySelector("svg"), show = (k) => {
         s.cursor = k; s.time = hours[k].t; pick.value = k;
         $("hourtext").innerHTML = es.readout(hours[k], Date.now()); pick.setAttribute("aria-valuetext", $("hourtext").textContent);
@@ -184,14 +184,14 @@ export async function start(root, to, api, turn) {
         if (!live()) return;
         const blank = pc.isBlank(picture.data);
         if (!blank) under.setAttribute("href", canvas.toDataURL("image/jpeg", 0.9));
-        note.textContent = blank ? "Não há imagem deste satélite para este dia." : `Nuvens vistas pelos satélites Terra e Aqua, da NASA, entre o fim da manhã e o início da tarde de ${st.periodName(day)}.`;
+        note.textContent = blank ? "Não há imagem deste satélite para este dia." : `Nuvens observadas pelos satélites Terra e Aqua, da NASA, entre o fim da manhã e o início da tarde de ${st.periodName(day)}.`;
       } else {
         const { canvas, c, picture } = await pixels(pc.rainUrl(day, s.hour, box, width), width, height);
         if (!live()) return;
         const wet = pc.recolour(picture.data);
         c.putImageData(picture, 0, 0);
         over.setAttribute("href", canvas.toDataURL());
-        note.innerHTML = wet ? `Chuva <strong>estimada</strong> por satélites às ${two(s.hour)}:00 UTC de ${st.periodName(day)} (IMERG, NASA), em quadrados de cerca de 10 km. Não é radar nem medição: pode falhar chuva fraca e chuva nas serras.` : `Sem chuva estimada, ou sem imagem, às ${two(s.hour)}:00 UTC.`;
+        note.innerHTML = wet ? `Chuva <strong>estimada</strong> por satélites às ${two(s.hour)}:00 UTC de ${st.periodName(day)} (IMERG, NASA), em quadrados de cerca de 10 km. Não é radar nem medição: pode não detetar chuva fraca ou chuva nas serras.` : `Sem chuva estimada, ou sem imagem, às ${two(s.hour)}:00 UTC.`;
       }
     } catch (e) { console.error(e); if (live()) note.textContent = "Não foi possível carregar a imagem."; }
   }

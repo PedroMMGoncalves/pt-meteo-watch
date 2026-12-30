@@ -81,15 +81,15 @@ export function tableHtml(series, m, usual) {
 }
 /** What has to be known before comparing. `loss`: rows of loss.csv by station. */
 export function notesHtml(series, m, loss) {
-  const names = (list) => [...new Set(list.map((s) => esc(s.name)))].join(", "), state = (s) => loss.get(s.id)?.state, out = ["Um mês só aparece com todos os dias medidos na chuva, ou com 5 em falta no máximo nas outras medidas. Sem os 12 meses, o ano não tem total."];
-  if (!MEASURES[m][4]) out.push("Nesta medida o arquivo não guarda o número de dias medidos em cada mês: alguns meses podem estar incompletos.");
+  const names = (list) => [...new Set(list.map((s) => esc(s.name)))].join(", "), state = (s) => loss.get(s.id)?.state, out = ["Na chuva, um mês só aparece com todos os dias medidos. Nas outras medidas, pode ter até 5 dias em falta. O total do ano exige os 12 meses."];
+  if (!MEASURES[m][4]) out.push("Nesta medida, o arquivo não guarda o número de dias medidos por mês: alguns meses podem estar incompletos.");
   if (m === "rain") {
     const late = series.filter((s) => s.year >= "2002"), less = late.filter((s) => state(s) === "less"), unsure = late.filter((s) => state(s) === "unsure");
-    if (less.length) out.push(`<strong>Medem menos chuva do que antes de 2001: ${[...new Set(less.map((s) => `${esc(s.name)} (cerca de ${-loss.get(s.id).change} %)`))].join(", ")}.</strong> A diferença para anos anteriores pode ser do aparelho.`);
-    if (unsure.length) out.push(`Não foi possível confirmar se medem como antes de 2001: ${names(unsure)}. Os valores podem ser baixos demais.`);
+    if (less.length) out.push(`<strong>Registam menos chuva do que antes de 2001: ${[...new Set(less.map((s) => `${esc(s.name)} (cerca de ${-loss.get(s.id).change} %)`))].join(", ")}.</strong> A diferença em relação a anos anteriores pode dever-se ao udómetro.`);
+    if (unsure.length) out.push(`Não foi possível confirmar se os registos são comparáveis aos anteriores a 2001: ${names(unsure)}. Os valores podem ser demasiado baixos.`);
   }
   const none = series.filter((s) => !s.usual);
-  if (none.length) out.push(`Sem anos suficientes para um valor habitual desta medida: ${names(none)}.`);
+  if (none.length) out.push(`Sem anos suficientes para calcular o valor habitual desta medida: ${names(none)}.`);
   return out.map((t) => `<p class="muted">${t}</p>`).join("");
 }
 /** Stations by district, for a list to choose from. */

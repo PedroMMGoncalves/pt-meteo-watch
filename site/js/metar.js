@@ -89,7 +89,7 @@ export function panel(id, list, now) {
     ${last ? `<dl><div><dt>Vento médio</dt><dd>${last.wind === null ? "–" : `${fmt(last.wind, 0)} km/h`}</dd></div><div><dt>Rajada</dt><dd>${last.gust === null ? "Não comunicada" : `${fmt(last.gust, 0)} km/h`}</dd></div></dl>${chart(list, now)}
     <details><summary>Ver em tabela</summary><table><thead><tr><th scope="col">Hora</th><th scope="col">Médio, km/h</th><th scope="col">Rajada, km/h</th></tr></thead><tbody>${list.filter((r) => r.t <= now && now - r.t < 24 * HOUR).reverse().map((r) => `<tr><th scope="row">${dayClock(r.t)}</th><td>${fmt(r.wind, 0)}</td><td>${fmt(r.gust, 0)}</td></tr>`).join("")}</tbody></table></details>` : "<p>Sem comunicados de hoje nem de ontem no arquivo.</p>"}
     <p><a href="episodios.html#estacao=${id}">Todos os dias deste aeródromo</a></p>
-    <p class="muted">Sem rajada comunicada não quer dizer sem vento: só é dita quando se destaca do vento médio. O arquivo recebe os comunicados com uma a várias horas de atraso. <a href="https://aviationweather.gov/">Fonte: NOAA, Aviation Weather Center</a></p>`;
+    <p class="muted">A ausência de rajada não significa ausência de vento: só é comunicada quando excede claramente o vento médio. O arquivo recebe os comunicados com uma a várias horas de atraso. <a href="https://aviationweather.gov/">Fonte: NOAA, Aviation Weather Center</a></p>`;
 }
 
 // -------------------------------------------------------------------- loading

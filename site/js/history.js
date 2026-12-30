@@ -102,7 +102,7 @@ export function map(list, area, features) {
 
 const FORMULA = { ratio: "razão normal", difference: "diferença média", weighted: "média ponderada pela correlação", regression: "regressão múltipla" };
 /** How the estimated months were made, with the error found by hiding known years. */
-export const methodHtml = (method) => `<p><strong>≈ são valores estimados, não medidos.</strong> Vêm de estações próximas, porque a desta faltou nesses meses. No gráfico têm só o contorno.</p>
+export const methodHtml = (method) => `<p><strong>≈ são valores estimados, não medidos.</strong> Foram calculados a partir de estações próximas, por falta de dados desta estação nesses meses. No gráfico, só têm contorno.</p>
   <ul>${method.map((r) => `<li>${{ rain: "Chuva", temp: "Temperatura média", tmin: "Mínima", tmax: "Máxima", humidity: "Humidade" }[r.variable]}: ${FORMULA[r.method.replace("vapour ", "")]}${r.method.startsWith("vapour") ? " da pressão de vapor" : ""}, erro típico de ${fmt(r.rmse)}\u00a0${{ rain: "mm", humidity: "pontos percentuais" }[r.variable] ?? "°C"} num mês</li>`).join("")}</ul>`;
 
 /** Year from which most rain gauges of SNIRH measure less than before, against IPMA and ERA5 (see README). */
@@ -128,11 +128,11 @@ export function droughtHtml(rows, less = false) {
 /** What the comparison with the long series of IPMA says about this gauge, from scripts/build_marks.py:
  *  undefined when it could not be compared, null when the file could not be read. */
 export function lossHtml(loss) {
-  if (!loss) return `<p><strong>Cuidado ao comparar a chuva antes e depois de ${LESS_RAIN}.</strong> Desde então, muitos udómetros do SNIRH registam menos chuva do que antes. ${loss === null ? "Não foi possível ler se esta estação é um deles." : "Esta estação não tem anos suficientes, ou uma série do IPMA por perto, para saber se é um deles."}</p>`;
+  if (!loss) return `<p><strong>Cuidado ao comparar a chuva antes e depois de ${LESS_RAIN}.</strong> Desde então, muitos udómetros do SNIRH registam menos chuva do que antes. ${loss === null ? "Não foi possível verificar se é o caso desta estação." : "Sem anos suficientes, ou sem uma série do IPMA próxima, não é possível verificar se é o caso desta estação."}</p>`;
   const n = loss.references, how = `Comparação com ${n === 1 ? "uma série longa" : `${n} séries longas`} do IPMA a menos de 80 km, em ${loss.years} anos entre ${loss.from} e ${loss.to}`;
-  if (loss.state === "less") return `<p><strong>Esta estação mede menos chuva desde ${LESS_RAIN}: cerca de ${-loss.change} % a menos.</strong> ${how}. A descida não aparece nas séries do IPMA, por isso não deve ser do clima. Não sabemos a causa.</p>`;
-  if (loss.state === "steady") return `<p><strong>Sem perda de chuva detetada depois de ${LESS_RAIN}</strong>, ao contrário de muitos udómetros do SNIRH. ${how}. Para os anos seguintes não há com que comparar.</p>`;
-  return `<p><strong>Esta estação pode medir menos chuva desde ${LESS_RAIN}.</strong> A diferença é de cerca de ${-loss.change} % a menos, mas não chega para ter a certeza. ${how}.</p>`;
+  if (loss.state === "less") return `<p><strong>Esta estação regista menos chuva desde ${LESS_RAIN}: cerca de ${-loss.change} % a menos.</strong> ${how}. A descida não aparece nas séries do IPMA, pelo que não deverá ter origem climática. A causa não é conhecida.</p>`;
+  if (loss.state === "steady") return `<p><strong>Sem perda de chuva detetada depois de ${LESS_RAIN}</strong>, ao contrário de muitos udómetros do SNIRH. ${how}. Para os anos seguintes não há série de comparação.</p>`;
+  return `<p><strong>Esta estação pode registar menos chuva desde ${LESS_RAIN}.</strong> A diferença é de cerca de ${-loss.change} % a menos, mas não é conclusiva. ${how}.</p>`;
 }
 /** Half years with the dates one day off, those that follow each other together: [{from, to, days}]. */
 export function joinShifts(rows) {
@@ -148,15 +148,15 @@ export const shiftText = (days) => `um dia ${days > 0 ? "depois" : "antes"}`;
 export function shiftHtml(rows, note = "") {
   if (!rows?.length) return "";
   const list = joinShifts(rows).map((r) => `<li>${periodName(r.from.slice(0, 7))} a ${periodName(r.to.slice(0, 7))}: ${shiftText(r.days)}</li>`).join("");
-  return `<p><strong>As datas da chuva podem estar trocadas um dia.</strong> Nestes períodos, a chuva desta estação parece-se mais com a do dia ao lado nas estações vizinhas. Os valores não foram mudados.${note}</p><ul>${list}</ul>`;
+  return `<p><strong>As datas da chuva podem ter um dia de desvio.</strong> Nestes períodos, a chuva desta estação coincide melhor com a do dia anterior ou seguinte nas estações vizinhas. Os valores não foram alterados.${note}</p><ul>${list}</ul>`;
 }
 /** Rain of one day that is passed with a chance of 1 in 10 and 1 in 50 in any year. */
 export function rareHtml(rare, less) {
   if (!rare) return "";
   const card = (n, v, a, b) => stat(`1 hipótese em ${n} por ano`, `${fmt(v, 0)}\u00a0mm`, `entre ${fmt(a, 0)} e ${fmt(b, 0)} mm`);
   return `<section><h3>Chuva rara num dia</h3><div class="cards">${card(10, rare.p10, rare.p10_low, rare.p10_high)}${card(50, rare.p50, rare.p50_low, rare.p50_high)}</div>
-    <p>Em cada ano, há 1 hipótese em 50 de um dia com ${fmt(rare.p50, 0)} mm ou mais nesta estação. Pode acontecer em dois anos seguidos.</p>
-    <p class="muted">Estimativa desta página com a maior chuva de cada um de ${rare.years} anos, de ${rare.from} a ${rare.to} (distribuição de Gumbel).${less ? ` Os anos depois de ${LESS_RAIN} não contam, porque a estação passou a medir menos.` : ""} O intervalo é de 90 %. Não serve para dimensionar obras.</p></section>`;
+    <p>Em cada ano, há uma probabilidade de 1 em 50 de ocorrer um dia com ${fmt(rare.p50, 0)} mm ou mais nesta estação. Pode acontecer em dois anos seguidos.</p>
+    <p class="muted">Estimativa desta página com a maior chuva de cada um de ${rare.years} anos, de ${rare.from} a ${rare.to} (distribuição de Gumbel).${less ? ` Os anos depois de ${LESS_RAIN} não contam, porque a estação passou a registar menos chuva.` : ""} O intervalo é de 90 %. Não serve para dimensionar obras.</p></section>`;
 }
 
 /** Days of each year above or below fixed limits. */
@@ -184,8 +184,8 @@ export function periodHtml(s, rows, at, years, near, to = (key) => link(s.id, ke
         ${method.length && !month ? `<a class="step" href="${link(s.id, at, !full)}">${full ? "Mostrar só as medições" : "Mostrar também os meses estimados"}</a>` : ""}</div>
       ${full && !month ? methodHtml(method) : ""}
       ${charts.length ? `<div class="duo">${charts.map(([k, name, unit, l]) => `<div><h4>${name}, ${unit}</h4>${chart(l, k, name)}</div>`).join("")}</div>` : "<p>Sem valores suficientes para um gráfico neste período.</p>"}
-      ${partial ? '<p class="muted">Barra às riscas e sinal ≥: faltam dias, choveu pelo menos esse valor. Com mais de um décimo dos dias em falta, a barra não aparece e o valor fica só na tabela.</p>' : ""}
-      ${doubt ? '<p><strong>? é um valor duvidoso.</strong> Está muito longe do que as estações vizinhas mediram nesses dias. Fica no registo, mas não conta para recordes. Também pode ser verdadeiro, como numa trovoada muito local.</p>' : ""}
+      ${partial ? '<p class="muted">Barra às riscas e sinal ≥: faltam dias e o valor é um mínimo. Com mais de 10 % dos dias em falta, o valor só aparece na tabela.</p>' : ""}
+      ${doubt ? '<p><strong>? é um valor duvidoso.</strong> Difere muito dos valores das estações vizinhas nesses dias. Mantém-se no registo, mas não conta para os recordes. Pode ser real, por exemplo numa trovoada muito local.</p>' : ""}
       ${columns.length ? `<div class="scroll tall" tabindex="0" role="group" aria-label="Tabela dos valores"><table class="stats"><thead><tr><th>${month ? "Dia" : at ? "Mês" : "Ano"}</th>${columns.map(([, n]) => `<th class="n">${n}</th>`).join("")}</tr></thead>
         <tbody>${(at ? list : [...list].reverse()).filter((x) => x.row).map((x) => `<tr><td>${open(x.key) ? `<a href="${to(x.key)}">${upper(x.key.length === 4 ? x.key : periodName(x.key))}</a>` : x.key.length === 10 ? day(x.key).slice(0, -5) : upper(periodName(x.key))}</td>${cells(x)}</tr>`).join("")}</tbody></table></div>` : ""}
       ${note(has)}</section>`;
@@ -201,7 +201,7 @@ export function stationHtml(s, rows, at, years, { full = false, method = [], dro
       ${s.rain_max === null ? "" : stat("Dia com mais chuva", `${fmt(s.rain_max)}\u00a0mm`, `${day(s.rain_max_day)}, em ${Math.max(1, Math.round(s.days_rain / 365.25))} anos de medições`)}${(s.wind_max ?? null) === null ? "" : stat("Vento mais forte", `${fmt(s.wind_max, 0)}\u00a0km/h`, day(s.wind_max_day))}${s.tmax === null ? "" : stat("Mais alta", `${fmt(s.tmax)}\u00a0°C`, day(s.tmax_day))}${s.tmin === null ? "" : stat("Mais baixa", `${fmt(s.tmin)}\u00a0°C`, day(s.tmin_day))}
       ${stat("Dias com chuva medida", fmt(s.days_rain, 0), s.days_temp ? `temperatura: ${fmt(s.days_temp, 0)}` : "sem temperatura")}</div>${lessRain(s) ? lossHtml(loss) : ""}${shiftHtml(shift)}</section>`}
     ${at ? shiftHtml(shift.filter((r) => r.to >= at && r.from.slice(0, at.length) <= at)) : ""}
-    ${periodHtml(s, rows, at, years, near, (key) => link(s.id, key, full), { full, method, all: true, note: (has) => `<p class="muted">${s.source === "IPMA" ? "Temperatura média: meio entre a mínima e a máxima. As séries longas juntam por vezes locais e instrumentos diferentes da mesma estação."
-    : `${full && !month ? "" : "Só valores desta estação. "}A chuva de um dia é a das 24 h até às 09:00 desse dia. ${s.excluded ? `O controlo de qualidade desta página retirou ${fmt(s.excluded, 0)} valores impossíveis, repetidos ou muito diferentes das vizinhas.` : "O controlo de qualidade desta página não retirou valores."}`}${has("et0") ? " A evapotranspiração não é medida: é calculada com a temperatura mínima e máxima (fórmula de Hargreaves)." : ""}</p>` })}
+    ${periodHtml(s, rows, at, years, near, (key) => link(s.id, key, full), { full, method, all: true, note: (has) => `<p class="muted">${s.source === "IPMA" ? "Temperatura média: ponto médio entre a mínima e a máxima. As séries longas reúnem por vezes locais e instrumentos diferentes da mesma estação."
+    : `${full && !month ? "" : "Só valores desta estação. "}A chuva de um dia corresponde às 24 h que terminam às 09:00 desse dia. ${s.excluded ? `O controlo de qualidade desta página retirou ${fmt(s.excluded, 0)} valores impossíveis, repetidos ou muito diferentes das vizinhas.` : "O controlo de qualidade desta página não retirou valores."}`}${has("et0") ? " A evapotranspiração não é medida: é calculada com a temperatura mínima e máxima (fórmula de Hargreaves)." : ""}</p>` })}
     ${at ? "" : rareHtml(rare, loss?.state === "less") + droughtHtml(drought, lessRain(s) && loss?.state !== "steady") + countsHtml(counts)}`;
 }

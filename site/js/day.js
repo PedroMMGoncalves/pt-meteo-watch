@@ -93,7 +93,7 @@ export function tableHtml(list, at, m, days, i, chosen, more) {
 /** The value of a station next to the most extreme day of each of its years. */
 export function placeHtml(place, m, value) {
   const [, unit, dec] = MEASURES[m], f = (v) => fmt(v, dec), what = low(m) ? "mais baixo" : "mais alto";
-  if (place.years.length < 5) return `<p class="muted">Só ${place.years.length === 1 ? "um ano" : `${place.years.length} anos`} com pelo menos 300 dias medidos: são poucos para comparar com a história da estação.</p>`;
+  if (place.years.length < 5) return `<p class="muted">Só ${place.years.length === 1 ? "um ano" : `${place.years.length} anos`} com pelo menos 300 dias medidos: insuficiente para comparar com o histórico da estação.</p>`;
   const all = [...place.years.map((y) => y[0]), value], zero = m === "rain" || m === "wind_max", hi = Math.max(...all), lo = zero ? 0 : Math.min(...all), room = Math.max((hi - lo) * 0.06, 1), a = zero ? 0 : lo - room, b = hi + room;
   const x = (v) => 10 + (680 * (v - a)) / (b - a), step = [1, 2, 5, 10, 20, 25, 50, 100].find((s) => (b - a) / s <= 8) ?? 200, ticks = [];
   for (let v = Math.ceil(a / step) * step; v <= b; v += step) ticks.push(v);
@@ -108,7 +108,7 @@ export function stationHtml(s, r, m, day, place, notes, options) {
   return `<label class="pickstation">Estação<select id="daystation">${options}</select></label>
     <div class="cards">${card(r.v === null ? "–" : `${f(r.v)}${r.q ? " ?" : ""}`, `${name}, ${periodName(day)}`)}
     ${place && r.v !== null ? `${card(`${fmt(place.rank, 0)}.º`, `valor ${low(m) ? "mais baixo" : "mais alto"} em ${fmt(place.days, 0)} dias medidos`)}${place.record ? card(f(place.record[0]), `${low(m) ? "mínimo" : "máximo"} dos outros dias, ${periodName(place.record[1])}`) : ""}` : ""}</div>
-    ${place && r.v !== null ? placeHtml(place, m, r.v) : ""}${r.q ? "<p><strong>? é um valor duvidoso:</strong> está muito longe do que as estações vizinhas mediram. Não entra na lista principal.</p>" : ""}${notes.map((n) => `<p class="muted">${n}</p>`).join("")}
+    ${place && r.v !== null ? placeHtml(place, m, r.v) : ""}${r.q ? "<p><strong>? é um valor duvidoso:</strong> difere muito dos valores das estações vizinhas. Não entra na lista principal.</p>" : ""}${notes.map((n) => `<p class="muted">${n}</p>`).join("")}
     <p><a href="${s.net === "S" ? historyLink(s.id, day.slice(0, 7)) : `#estacao=${s.id}`}">Ver a ficha da estação</a></p>`;
 }
 

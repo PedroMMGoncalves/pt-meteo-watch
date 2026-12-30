@@ -101,12 +101,12 @@ export function chart({ rows }, name) {
 
 export function resultHtml(found, gauge) {
   const source = `<a href="https://www.ioc-sealevelmonitoring.org/station.php?code=${gauge.id}">Fonte: IOC Sea Level Station Monitoring Facility</a>, dados sem controlo de qualidade. Modelo da Météo-France, por Open-Meteo.`;
-  if (found.state === "few") return `<p>O marégrafo tem menos de 13 h de dados recentes. Não chega para comparar.</p><p class="muted">${source}</p>`;
-  if (found.state === "unlike") return `<p>Sem comparação: a maré registada tem ${fmt(found.ratio * 100, 0)} % da altura da do modelo e ${Math.abs(found.late) < 10 ? "a mesma hora" : `${fmt(Math.abs(Math.round(found.late / 5) * 5), 0)} min de ${found.late > 0 ? "atraso" : "avanço"}`}. O aparelho pode estar numa zona abrigada ou com avaria, e não representa o mar aberto.</p><p class="muted">${source}</p>`;
+  if (found.state === "few") return `<p>O marégrafo tem menos de 13 h de dados recentes. São insuficientes para comparar.</p><p class="muted">${source}</p>`;
+  if (found.state === "unlike") return `<p>Sem comparação: a maré registada tem ${fmt(found.ratio * 100, 0)} % da altura prevista pelo modelo e ${Math.abs(found.late) < 10 ? "a mesma hora" : `${fmt(Math.abs(Math.round(found.late / 5) * 5), 0)} min de ${found.late > 0 ? "atraso" : "avanço"}`}. O aparelho pode estar numa zona abrigada ou com avaria, e não representa o mar aberto.</p><p class="muted">${source}</p>`;
   return `${chart(found, gauge.name)}
     <ul class="keys"><li><svg viewBox="0 0 24 12" aria-hidden="true"><path d="M0 6h24" stroke="${BLUE}" stroke-width="2.5"/></svg>Medido</li><li><svg viewBox="0 0 24 12" aria-hidden="true"><path d="M0 6h24" stroke="${PINK}" stroke-width="1.5" stroke-dasharray="4 3"/></svg>Modelo</li></ul>
     <p><strong>Diferença estimada: ${side(found.diff)}</strong>, na hora até ${dayClock(found.t)}. Nas últimas 25 h foi de ${side(found.lo)} a ${side(found.hi)}.</p>
-    <p class="muted">Alturas em metros, médias de 10 min sem os picos isolados. O zero do marégrafo é arbitrário: foi retirada a diferença habitual das últimas 25 h, por isso uma subida que dure mais de um dia não aparece. Até cerca de 10 cm pode ser só erro do modelo ou da hora da maré. O modelo já inclui o efeito da pressão do ar, por isso a diferença não é a sobre-elevação total. ${source}</p>`;
+    <p class="muted">Alturas em metros, médias de 10 min sem os picos isolados. O zero do marégrafo é arbitrário. Foi descontada a diferença habitual das últimas 25 h: uma subida com mais de um dia não é visível. Diferenças até cerca de 10 cm podem ser erro do modelo ou da hora da maré. O modelo já inclui o efeito da pressão atmosférica: a diferença não corresponde à sobre-elevação total. ${source}</p>`;
 }
 
 // -------------------------------------------------------------------- loading
@@ -150,7 +150,7 @@ export function html(town) {
   if (!near) return "";
   const gauge = { id: near.id, ...GAUGES[near.id] }, now = loaded.get(near.id), button = (text) => `<button type="button" class="link" data-gauge="${near.id}">${text}</button>`;
   const place = `marégrafo de ${gauge.name}, a ${fmt(near.km, 0)} km do mar em frente ao município`;
-  if (!now) return `<p><strong>Nível do mar medido</strong><br>${button("Comparar a maré com o medido")} (cerca de ${near.id === "pdas" ? "200 kB" : "1 MB"}), ${place}</p>`;
+  if (!now) return `<p><strong>Nível do mar medido</strong><br>${button("Comparar a maré medida com o modelo")} (cerca de ${near.id === "pdas" ? "200 kB" : "1 MB"}), ${place}</p>`;
   if (now === "loading") return `<p><strong>Nível do mar medido</strong>, ${place}</p><p class="muted" role="status"><button type="button" class="link" data-gauge="${near.id}">A ler o marégrafo…</button></p>`;
   if (now === "error") return `<p><strong>Nível do mar medido</strong>, ${place}<br>Não foi possível ler o marégrafo. ${button("Tentar de novo")}</p>`;
   return `<div id="gauge"><p><strong>Nível do mar medido</strong>, ${place}. Lido às ${clock(now.readAt)}. ${button("Atualizar")}</p>${resultHtml(now.found, gauge)}</div>`;

@@ -64,7 +64,7 @@ test("notices: the newest first, only addresses of the service, titles escaped",
   assert.ok(["ANEPC", "Açores", "Madeira", "novo", "Nenhum aviso", "Não foi possível"].every((x) => all.includes(x)));
 });
 test("the islands: no data is not said as no occurrences", () => {
-  for (const r of ["a", "m"]) assert.match(noOccurrences(r), /Sem dados públicos.*Não quer dizer/);
+  for (const r of ["a", "m"]) assert.match(noOccurrences(r), /Sem dados públicos.*Isto não significa/);
   assert.match(noFireIndex("m"), /rcm\.md/);
   assert.doesNotMatch(noFireIndex("a"), /rcm\.md/);
 });

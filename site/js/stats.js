@@ -79,7 +79,7 @@ export const partial = (list, key) => { const gone = new Set(silent(list)); retu
 export const since = (last) => (last === null ? "sem dados desde o início do arquivo, 27 de dezembro de 2026" : `sem dados desde ${+local(last).date.slice(8)} de ${MONTHS[local(last).date.slice(5, 7) - 1]}, ${local(last).time}`);
 
 export const TESTS = {
-  range: "Valor impossível em Portugal", spike: "Salto numa só hora", stuck: "Mesmo valor 12 h ou mais, com as vizinhas a variar", spatial: "Muito diferente das vizinhas",
+  range: "Valor impossível em Portugal", spike: "Variação brusca numa hora", stuck: "Mesmo valor 12 h ou mais, com as vizinhas a variar", spatial: "Muito diferente das vizinhas",
   calm: "Vento zero todo o dia, com vento nas vizinhas", dry: "Sem chuva todo o dia, com 10 mm ou mais nas vizinhas", alone: "20 mm ou mais numa hora, sem chuva nas vizinhas",
 };
 export const FIELD = { temp: ["Temperatura", "°C"], rain: ["Chuva", "mm"], wind: ["Vento médio", "km/h"] };
@@ -103,7 +103,7 @@ const card = (title, value, unit, note) => `<div class="stat"><span>${title}</sp
 export function cards(row, stations, wholeNote) {
   const name = (id) => esc(stations.get(id)?.name ?? ""), n = (k, what = "estações") => (k ? `média de ${k} ${k === 1 ? what.replace(/ões$/, "ão").replace(/s$/, "") : what}` : wholeNote);
   return `<div class="cards">${card("Temperatura média", row.temp, "°C", n(row.n_temp))}${card("Mais baixa", row.tmin, "°C", name(row.tmin_station))}${card("Mais alta", row.tmax, "°C", name(row.tmax_station))}
-    ${card("Chuva, média", row.rain, "mm", n(row.n_rain))}${card("Chuva, estação com mais", row.rain_max, "mm", row.rain_max > 0 ? name(row.rain_station) : row.rain_max === 0 ? "sem chuva medida" : "")}
+    ${card("Chuva, média", row.rain, "mm", n(row.n_rain))}${card("Chuva máxima numa estação", row.rain_max, "mm", row.rain_max > 0 ? name(row.rain_station) : row.rain_max === 0 ? "sem chuva medida" : "")}
     ${card("Vento médio", row.wind, "km/h", n(row.n_wind))}${card("Vento, hora mais forte", row.wind_max, "km/h", name(row.wind_station))}</div>`;
 }
 

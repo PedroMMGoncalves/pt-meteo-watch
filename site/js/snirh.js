@@ -43,7 +43,7 @@ export function panel(s) {
     <p class="muted">Estação do SNIRH, com valores de ${s.from} a ${s.to}</p>
     ${has.length ? `<ul>${has.map((k) => `<li>${VALUE[k](s).replace(/^./, (c) => c.toUpperCase())}</li>`).join("")}</ul>` : "<p>Sem valores nos últimos 30 dias.</p>"}
     <p><a href="episodios.html#historico=${s.id}">Todo o registo desta estação</a></p>
-    <p class="muted">Recebido uma vez por dia: não mostra o que se passa agora. Fonte: SNIRH, Agência Portuguesa do Ambiente.</p>`;
+    <p class="muted">Dados recebidos uma vez por dia: não mostram a situação atual. Fonte: SNIRH, Agência Portuguesa do Ambiente.</p>`;
 }
 
 // -------------------------------------------------------------------- loading

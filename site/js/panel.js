@@ -32,7 +32,7 @@ function madeiraHtml(files, now, region) {
     missing.length ? `<p class="muted">Não foi possível ler: ${missing.join(", ")}.</p>` : ""}${
     before.length ? `<details><summary>Anteriores (${before.length})</summary>${list(before)}</details>` : ""}${
     region ? `<details><summary>Proteção civil nas 11 câmaras</summary><ul class="towns">${TOWN_PAGES.map(([name, url]) => `<li><a href="${url}">${name}</a></li>`).join("")}</ul></details>` : ""}
-    <p class="muted">${read.length ? `Lido ${dayClock(oldest)}. ` : ""}Fontes: Serviço Regional e câmaras de Santa Cruz, Funchal e Porto Santo. As outras câmaras não têm uma lista de avisos que se possa ler. <a href="${CIVIL.m[2]}">Página do serviço regional</a></p>`;
+    <p class="muted">${read.length ? `Lido ${dayClock(oldest)}. ` : ""}Fontes: Serviço Regional e câmaras de Santa Cruz, Funchal e Porto Santo. Nas outras câmaras não foi encontrada uma lista de avisos. <a href="${CIVIL.m[2]}">Página do serviço regional</a></p>`;
 }
 /** Days that a notice stays on the page: the lists do not say in a fixed way when it ends. */
 const KEEP = 90;
@@ -50,9 +50,9 @@ export function noticesHtml(files, now, region = "") {
   }).join("");
 }
 /** What to say where there is no public list of occurrences: no data is not the same as no occurrences. */
-export const noOccurrences = (region) => `<p><strong>Sem dados públicos de ocorrências ${region === "a" ? "nos Açores" : "na Madeira"}.</strong> Não quer dizer que não haja ocorrências.</p>
+export const noOccurrences = (region) => `<p><strong>Sem dados públicos de ocorrências ${region === "a" ? "nos Açores" : "na Madeira"}.</strong> Isto não significa que não haja ocorrências.</p>
   <p class="muted">A ANEPC só cobre o continente. Aqui responde ${region === "a" ? 'o <a href="https://www.prociv.azores.gov.pt/">Serviço Regional de Proteção Civil e Bombeiros dos Açores</a>' : 'o <a href="https://procivmadeira.pt/">Serviço Regional de Proteção Civil da Madeira</a>'}.</p>`;
-export const noFireIndex = (region) => (region === "m" ? '<p>O IPMA publica este índice para a Madeira só em mapa, sem valores por município. <a href="https://www.ipma.pt/pt/riscoincendio/rcm.md/index.jsp">Ver o mapa no IPMA</a></p>' : '<p class="muted">Não encontrámos este índice do IPMA para os Açores.</p>');
+export const noFireIndex = (region) => (region === "m" ? '<p>O IPMA publica este índice para a Madeira só em mapa, sem valores por município. <a href="https://www.ipma.pt/pt/riscoincendio/rcm.md/index.jsp">Ver o mapa no IPMA</a></p>' : '<p class="muted">Não foi encontrado este índice do IPMA para os Açores.</p>');
 export const TABS = ["resumo", "avisos", "protecao", "tempo", "mar", "arquivo"];
 
 /** Age from which the occurrences are said to be old. */

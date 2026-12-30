@@ -74,15 +74,15 @@ test("what is known about a gauge: lost rain, shifted dates and rare days", () =
   const loss = { state: "less", change: -28, from: "2002", to: "2018", years: 14, references: 3 };
   assert.match(h.lossHtml(loss), /cerca de 28 % a menos.*3 séries longas.*14 anos entre 2002 e 2018/);
   assert.match(h.lossHtml({ ...loss, state: "steady", change: 3, references: 1 }), /Sem perda.*uma série longa/);
-  assert.match(h.lossHtml({ ...loss, state: "unsure", change: -12 }), /pode medir menos.*12 %/);
-  assert.match(h.lossHtml(undefined), /não tem anos suficientes/);
-  assert.match(h.lossHtml(null), /Não foi possível ler/);
+  assert.match(h.lossHtml({ ...loss, state: "unsure", change: -12 }), /pode registar menos.*12 %/);
+  assert.match(h.lossHtml(undefined), /Sem anos suficientes/);
+  assert.match(h.lossHtml(null), /Não foi possível verificar/);
   const half = (from, to, days) => ({ from, to, days });
   assert.deepEqual(h.joinShifts([half("1934-01-01", "1934-06-30", 1), half("1933-07-01", "1933-12-31", 1), half("1934-07-01", "1934-12-31", -1)]),
     [half("1933-07-01", "1934-06-30", 1), half("1934-07-01", "1934-12-31", -1)]);
   assert.match(h.shiftHtml([half("1933-07-01", "1933-12-31", 1)]), /julho de 1933 a dezembro de 1933: um dia depois/);
   const [rare] = h.parseRows("id,years,from,to,p10,p10_low,p10_high,p50,p50_low,p50_high\nx,91,1916,2026,82,74,89,107,95,119\n");
-  assert.match(h.rareHtml(rare), /1 hipótese em 50 de um dia com 107 mm ou mais/);
+  assert.match(h.rareHtml(rare), /probabilidade de 1 em 50 de ocorrer um dia com 107 mm ou mais/);
   assert.doesNotMatch(h.rareHtml(rare), /passou a medir menos/);
   assert.equal(h.shiftHtml([]) + h.rareHtml(undefined), "");
 });
@@ -120,6 +120,6 @@ test("the loss of rain of SNIRH since 2001 is said where the series has those ye
 
 test("the sheet separates a gauge that cannot be compared from a file that was not read", () => {
   const s = { ...leiria, to: "2020-01-01", days_rain: 9000 };
-  assert.match(h.stationHtml(s, [], "", [], { loss: undefined }), /não tem anos suficientes/);
-  assert.match(h.stationHtml(s, [], "", [], { loss: null }), /Não foi possível ler/);
+  assert.match(h.stationHtml(s, [], "", [], { loss: undefined }), /Sem anos suficientes/);
+  assert.match(h.stationHtml(s, [], "", [], { loss: null }), /Não foi possível verificar/);
 });

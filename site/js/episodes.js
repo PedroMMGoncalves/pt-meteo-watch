@@ -92,7 +92,7 @@ export function stateOf(e, versions, now, checked) {
     return { key: "past", text: "Terminado", note: blind > 3 ? `Sem verificação nas últimas ${whole(blind)} antes do fim: pode ter mudado ou sido retirado.` : "" };
   }
   const old = now - checked > STALE ? `Segundo a última verificação do arquivo, ${when(checked)}. Pode ter mudado depois.` : "";
-  if (now >= e.end_last) return { key: "past", text: "Terminado", note: `Período já passado. ${old || "O arquivo ainda vai confirmar o fim."}` };
+  if (now >= e.end_last) return { key: "past", text: "Terminado", note: `Período já passado. ${old || "Fim ainda por confirmar pelo arquivo."}` };
   const level = levelAt(versions?.at(-1)?.segments ?? [], now);
   if (now < e.start_last) return { key: "future", text: "Ainda não começou", note: old };
   return { key: "on", text: level ? `Em vigor, ${LEVEL_NAME[level]}` : "Em vigor", note: old };
@@ -157,7 +157,7 @@ export function route(hash) {
 // -------------------------------------------------------------------- stations
 
 export const METRIC = {
-  rain_1h: "Chuva em 1\u00a0h", rain_6h: "Chuva em 6\u00a0h", rain_day: "Chuva num dia (0 às 23 h UTC)", wind_mean: "Vento médio",
+  rain_1h: "Chuva em 1\u00a0h", rain_6h: "Chuva em 6\u00a0h", rain_day: "Chuva num dia (00 às 23 h UTC)", wind_mean: "Vento médio",
   temp_max: "Temperatura mais alta", temp_min: "Temperatura mais baixa",
 };
 const BY_TYPE = {
@@ -167,8 +167,8 @@ const BY_TYPE = {
   "neve": [["temp_min", "rain_1h"], "As estações não medem a neve. Os valores servem só de contexto."],
   "trovoada": [["rain_1h", "wind_mean"], "As estações não registam trovoada. Os valores servem só de contexto."],
   "nevoeiro": [[], "As estações não medem a visibilidade."],
-  "tempo quente": [["temp_max"], "O critério usa a máxima do dia durante pelo menos 48 h. As estações dão a média de cada hora, que fica abaixo da máxima."],
-  "tempo frio": [["temp_min"], "O critério usa a mínima do dia durante pelo menos 48 h. As estações dão a média de cada hora, que fica acima da mínima."],
+  "tempo quente": [["temp_max"], "O critério usa a máxima do dia durante pelo menos 48 h. As estações registam a média horária, que é inferior à máxima."],
+  "tempo frio": [["temp_min"], "O critério usa a mínima do dia durante pelo menos 48 h. As estações registam a média horária, que é superior à mínima."],
 };
 const ENOUGH = 0.8; // same rule as scripts/compare.py
 
@@ -225,8 +225,8 @@ export function noReport(month, index, now) {
   const name = monthName(month)[0].toUpperCase() + monthName(month).slice(1);
   if (ends <= first) return `${name} é anterior ao arquivo, que começou a ${longDay(first)}.`;
   if (first > begins) return `${name} não tem relatório, porque está incompleto: o arquivo só começou a ${longDay(first)}, às ${local(first).time}.`;
-  if (now < ends) return `${name} ainda não terminou. O relatório é feito a partir de 2 de ${monthName(after)}.`;
-  return `O relatório de ${monthName(month)} ainda não foi feito. É feito depois de fechado o último dia de observações.`;
+  if (now < ends) return `${name} ainda não terminou. O relatório é criado a partir de 2 de ${monthName(after)}.`;
+  return `O relatório de ${monthName(month)} ainda não está disponível. É criado depois de concluído o último dia de observações.`;
 }
 /** Months from the start of the archive to the present, newest first. */
 export function monthsSince(index, now) {

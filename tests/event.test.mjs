@@ -57,7 +57,7 @@ test("the tables escape names, mark records and lower limits, and the CSV has ev
   const html = ev.variableHtml("rain", d);
   assert.ok(html.includes("A, &#60;b&#62;") && html.includes("o mais alto da série, desde 1980") && html.includes("≥ 5"));
   assert.match(ev.variableHtml("tmin", d), /Sem medições/);
-  assert.match(ev.warningsHtml(d), /não os tem/);
+  assert.match(ev.warningsHtml(d), /não abrange/);
   assert.match(ev.summaryHtml(d), /80.mm/);
   assert.doesNotMatch(ev.summaryHtml(d), /muito mais forte/); // no wind to doubt
   const wind = { ...d, snirh: { wind_max: [{ id: "s1", best: 75, day: "2026-01-28", values: [75], sum: 75 }] } };
@@ -109,8 +109,8 @@ test("notes about a gauge in the days of the report", () => {
   const marks = { rare: [{ id: "a", p10: 60, p50: 100 }], loss: [{ id: "a", state: "less", change: -28 }], shift: [{ id: "a", from: "2003-01-01", to: "2003-06-30", days: -1 }] };
   const days = ["2003-02-01", "2003-02-02"], r = { id: "a", best: 70 };
   assert.equal(ev.notesOf(r, days, marks).length, 3);
-  assert.match(ev.notesOf(r, days, marks)[0], /60 mm, que têm 1 hipótese em 10/);
-  assert.match(ev.notesOf({ ...r, best: 120 }, days, marks)[0], /1 hipótese em 50/);
+  assert.match(ev.notesOf(r, days, marks)[0], /60 mm, valor com probabilidade de 1 em 10/);
+  assert.match(ev.notesOf({ ...r, best: 120 }, days, marks)[0], /probabilidade de 1 em 50/);
   assert.deepEqual(ev.notesOf({ ...r, best: 120, doubt: true }, ["1990-01-01"], marks), []);
   assert.deepEqual(ev.notesOf({ id: "b", best: 500 }, days, marks), []);
   assert.deepEqual(ev.notesOf(r, days, undefined), []);

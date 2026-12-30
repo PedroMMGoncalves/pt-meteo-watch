@@ -38,7 +38,7 @@ test("place of a value in the history of the station", () => {
   assert.equal(dy.placeOf(rows, "rain", 99, []).rank, 1);
   assert.equal(dy.placeOf(rows, "tmin", -4, []).rank, 1);
   assert.equal(dy.placeOf(rows, "rain", 99, [p.record[1]]).record[1] === p.record[1], false);
-  assert.match(dy.placeHtml(p, "rain", 98), /poucos/);
+  assert.match(dy.placeHtml(p, "rain", 98), /insuficiente/);
   assert.doesNotMatch(dy.placeHtml({ years: Array.from({ length: 6 }, (_, i) => [-i, `200${i}-01-01`]) }, "tmin", -3), /NaN|undefined/);
 });
 test("colours of the satellite rain", () => {
