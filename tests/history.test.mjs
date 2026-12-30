@@ -117,3 +117,9 @@ test("the loss of rain of SNIRH since 2001 is said where the series has those ye
   assert.doesNotMatch(h.droughtHtml(rows), /mais seca do que houve/);
   assert.doesNotMatch(h.droughtHtml(rows.slice(0, 125), true), /mais seca do que houve/);
 });
+
+test("the sheet separates a gauge that cannot be compared from a file that was not read", () => {
+  const s = { ...leiria, to: "2020-01-01", days_rain: 9000 };
+  assert.match(h.stationHtml(s, [], "", [], { loss: undefined }), /não tem anos suficientes/);
+  assert.match(h.stationHtml(s, [], "", [], { loss: null }), /Não foi possível ler/);
+});

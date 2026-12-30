@@ -192,7 +192,7 @@ export function periodHtml(s, rows, at, years, near, to = (key) => link(s.id, ke
 }
 
 /** One station: the whole series, one year or one month. `rows` are months and years, or days. */
-export function stationHtml(s, rows, at, years, { full = false, method = [], drought = [], counts = [], loss = null, shift = [], rare = null } = {}) {
+export function stationHtml(s, rows, at, years, { full = false, method = [], drought = [], counts = [], loss, shift = [], rare = null } = {}) {
   const month = at.length === 7, year = at.slice(0, 4), i = years.indexOf(year);
   const near = month ? [-1, 1].map((n) => new Date(Date.UTC(+year, +at.slice(5) - 1 + n, 1)).toISOString().slice(0, 7)).map((k) => (years.includes(k.slice(0, 4)) ? k : null)) : at ? [years[i - 1], years[i + 1]] : [];
   return `<p><a href="#estacoes">Todas as estações</a>${at ? ` › <a href="${link(s.id, "", full)}">${esc(s.name)}</a>` : ""}${month ? ` › <a href="${link(s.id, year)}">${year}</a>` : ""}</p>
