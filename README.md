@@ -55,6 +55,7 @@ what was warned can be compared with what was measured.
 | `data/notices/notices.csv`, `latest*.json` | Title, date and address of the notices to the population of civil protection: ANEPC, Azores, Madeira and three of its municipalities | read every 3 h |
 | `data/population.csv` | Residents of the 308 municipalities (INE, estimate at the end of the year) | once a year |
 | `data/occurrences/YYYY-MM.csv` | Civil protection occurrences of natural hazards on the mainland: opened, changed, closed, by municipality | every run |
+| `data/checks/YYYY-MM.csv` | Whether the images are recent and the radar shows the rain of the gauges | every run |
 | `data/runs/YYYY-MM.csv` | Log of every run, failures included | every run |
 
 **Reading the warnings.** A snapshot holds until the next one. An empty list
@@ -121,6 +122,19 @@ at the ground.
 - Not adjusted to rain gauges, false echoes included, and not yet compared with real rain here
   (the first two days were dry). Madeira and the Azores are not included.
 - The store keeps between one and two days. Each reading looks for every hour still there.
+
+**Checks of the content** (`scripts/content.py`): one row for each measurement, with `time`,
+`check`, `value`, `reference` and `detail`. It says whether the data make sense, which the log
+of the runs does not.
+
+- `images`, every run: how many of the image sources of the page are too old, of how many, and which.
+- `radar_por`, `radar_azo` and `radar_pst`, for each hour with 0.5 mm or more in at least three
+  gauges: in how many of them the images of IPMA show rain within 1.5 km, of how many, and the
+  gauges where they do not. Without a value, there were fewer than 9 of the 12 images.
+- `scripts/check.py --content` reads this file, the radar rain and the stations once a day, and an
+  issue is opened when something looks wrong. Its limits are in the text of the script. Until 7
+  January 2027 the result only goes to the log.
+- The radar sees rain above the ground, and a faulty gauge counts as rain that the radar missed.
 
 **Fronts** (`scripts/keep.py fronts`): `published`, `hours` (0 is an analysis of DWD, the others
 are forecasts of NOAA), `valid` and `lines`, as in `data/fronts.json`: kinds 1 cold, 2 warm,
@@ -264,6 +278,12 @@ comes from `data/warnings`.
   2026, when the archive starts, and lost Coruche at 12 h on 29 December: on 30 December it
   missed rain in the northwest that the gauges and the images of IPMA show. Up to now the
   radar takes the place of the rain forecast on the map, when both are chosen.
+- Snow on the ground: Snow RGB of Meteosat, only from 10 to 14 h UTC. With a low sun the high
+  clouds take the red of the snow. Outside those hours the page keeps the last image.
+- Wind on the sea: arrows of the ASCAT radars of Metop-B and Metop-C, drawn by EUMETSAT (OSI SAF,
+  12.5 km), morning and evening, 3 to 5 h late. The page joins the orbits of one morning or evening, newest on top,
+  and changes the colours to its own classes of wind, at limits of the Beaufort scale. The times
+  shown are the start of the first orbit and the end of the last, so each arrow is within them.
 - Wind particles follow the mean wind at 10 m. They stop on request, and start still when
   the system asks for reduced motion.
 - Municipal forecast: rain and gusts (ICON) at the point that IPMA uses for its own
@@ -740,6 +760,7 @@ python scripts/spain.py          # warnings of Spain
 python scripts/burnt.py          # burnt areas
 python scripts/occurrences.py    # occurrences opened and closed
 python scripts/check.py          # parts of the archive that stopped; nothing when all is well
+python scripts/check.py --content  # data that look wrong (on trial until 7 January 2027)
 python -m unittest discover -s tests
 node --test tests/*.test.mjs
 python -m http.server -d site   # dashboard at http://localhost:8000

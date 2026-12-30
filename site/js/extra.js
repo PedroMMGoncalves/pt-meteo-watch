@@ -3,7 +3,7 @@
 import { HOUR, local, utc } from "./model.js";
 import { get } from "./satellite.js";
 
-export const EXTRAS = { incendio: "Perigo de incêndio", sismos: "Sismos recentes", inundacao: "Zonas inundáveis" };
+export const EXTRAS = { incendio: "Perigo de incêndio", sismos: "Sismos recentes", inundacao: "Zonas inundáveis", ventomar: "Vento no mar" };
 
 /** Classes 1 to 5 of IPMA. The official colours are those of the warnings, so the page
  *  uses one hue from dark to light instead. */

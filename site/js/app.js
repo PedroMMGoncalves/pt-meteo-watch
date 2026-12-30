@@ -10,6 +10,7 @@ import * as rd from "./radar.js";
 import * as isl from "./islands.js";
 import { contours, labels, refine } from "./isobars.js";
 import * as ex from "./extra.js";
+import * as sw from "./seawind.js";
 import * as hm from "./hazardmap.js";
 import { EXTRAS as MORE } from "./hazards.js";
 import * as tw from "./town.js";
@@ -33,7 +34,7 @@ const STATIONS = `${IPMA}observation/meteorology/stations/`;
 const ARCHIVE = "https://raw.githubusercontent.com/PedroMMGoncalves/pt-meteo-watch/main/data/";
 const REFRESH = 5 * 60e3;
 const EXTRAS = { ...ex.EXTRAS, ...MORE };
-const EXTRA_GROUPS = { "Avisado ou previsto": ["terreno", "espanha", "incendio", "caudal", "poeiras"], Registado: ["ocorrencias", "sismos", "ardida"], Cartografia: ["inundacao"] };
+const EXTRA_GROUPS = { "Avisado ou previsto": ["terreno", "espanha", "incendio", "caudal", "poeiras"], Registado: ["ocorrencias", "sismos", "ardida", "ventomar"], Cartografia: ["inundacao"] };
 const REGION = { p: "Tudo", c: "Continente", a: "Açores", m: "Madeira", n: "Atlântico" };
 const wide = (r) => r === "p" || r === "n"; // views without insets
 const FIT = { n: [[24, -46], [59, 6]], p: [[32.3, -31.4], [42.3, -6.1]], c: [[36.85, -9.6], [42.25, -6.1]], a: [[36.8, -31.5], [39.9, -24.8]], m: [[32.35, -17.35], [33.2, -16.2]] };
@@ -367,6 +368,7 @@ function showRegion(r) {
 }
 
 function drawImageTime() {
+  setNote("snow", state.product === "snow" && !state.imageError ? "A vermelho: neve no solo" : "");
   const el = $("imagetime");
   if (state.latest === null || state.imageError) {
     el.textContent = state.imageError ? "Imagem de satélite indisponível. Nova tentativa em breve" : "A carregar a imagem…";
@@ -376,6 +378,7 @@ function drawImageTime() {
   if (sat.PRODUCTS[state.product].daily) { el.textContent = `Imagem do dia ${m.local(t).day}, passagens da manhã`; return; }
   const age = Math.round((now() - t) / 60e3);
   const ago = age < 60 ? `${age} min` : `${Math.floor(age / 60)} h ${String(age % 60).padStart(2, "0")}`;
+  if (sat.PRODUCTS[state.product].sunlit && age > 120) { el.textContent = `Última com sol: ${m.plainClock(t, now())}`; return; }
   el.textContent = cursor() > now() + 60e3 ? `Última imagem: ${m.clock(t)}, há ${ago}` : `Imagem ${m.clock(t)}, há ${ago}`;
 }
 
@@ -1326,6 +1329,8 @@ const EXTRA_INFO = {
     <p class="muted">Entre o Golfo de Cádis e Gibraltar o limite não é uma linha única, mas uma faixa larga de deformação. Os dados mais recentes são automáticos e podem ser revistos. A linha do tempo não altera esta camada.</p>`,
   inundacao: `<p><strong>Zonas inundáveis</strong></p><p>Áreas cartografadas pela APA para uma cheia com período de retorno de 100 anos, ou seja, com 1 % de probabilidade em cada ano.</p>
     <p class="muted">Não é uma previsão nem mostra cheias em curso. Só foram cartografadas algumas zonas críticas: uma zona sem cor também pode ser inundada. Os dados são do 2.º ciclo da Diretiva das Inundações no continente e do 1.º na Madeira. Sem dados para os Açores.</p>`,
+  ventomar: `<p><strong>Vento no mar</strong></p><p>Vento a 10 m de altura sobre o mar, obtido pelos radares ASCAT dos satélites Metop-B e Metop-C a partir da ondulação da superfície. Cada seta indica para onde o vento sopra, e a cor indica a força.</p>
+    <p class="muted">Os satélites passam de manhã e à noite, e os dados chegam cerca de 3 a 5 h depois. Entre as faixas de cada passagem há zonas sem dados. Junto à costa e com chuva forte, os valores são menos fiáveis. Não inclui rajadas. A linha do tempo não altera esta camada. Fonte: EUMETSAT, OSI SAF.</p>`,
 };
 let floodTimer = 0;
 const onMainland = (slot) => wide(slot.region) || slot.region === "c";
@@ -1339,12 +1344,13 @@ async function loadExtra() {
   try {
     if (key === "incendio") [state.fire, state.municipalities] = await Promise.all([ex.loadFire(), state.municipalities ?? ex.loadMunicipalities()]);
     if (key === "sismos") state.quakes = await ex.loadQuakes();
+    if (key === "ventomar") await loadSeaWind();
     if (hm.has(key)) await hm.load(key);
   } catch (e) { console.error(e); if (key === state.extra) state.extraError = true; }
   if (key === state.extra) drawExtra();
 }
 
-function drawExtra() { drawFire(); drawQuakes(); drawFloods(); hm.draw(); drawExtraScale(); }
+function drawExtra() { drawFire(); drawQuakes(); drawFloods(); drawSeaWind(); hm.draw(); drawExtraScale(); }
 
 function drawFire() {
   const day = state.extra === "incendio" && state.municipalities ? ex.fireAt(state.fire, cursor()) : null;
@@ -1359,6 +1365,33 @@ function drawFire() {
       });
     }
     slot.fire.addTo(slot.map);
+  }
+}
+/** Last passes over each visible map. The arrows keep the size that EUMETSAT gives them, so the image has the size of the map on the screen. */
+async function loadSeaWind() {
+  await Promise.all(slots.filter((s) => s.el.clientWidth).map(async (slot) => {
+    slot.seaWind ??= { region: "" };
+    const { region, map } = slot, [a, b] = sat.bounds(region).map((p) => map.latLngToLayerPoint(p));
+    const wind = await sw.load(region, Math.min(1600, Math.max(400, Math.round((b.x - a.x) / unit() / 100) * 100)), now());
+    if (slot.region === region) slot.seaWind = { region, wind };
+  }));
+}
+/** "Passagens de hoje, entre as 08:54 e as 14:15" */
+function passes({ from, to }) {
+  const [a, b] = [from, to].map((t) => m.plainClock(t, now())), [day, ...hour] = a.split(" "), same = b.startsWith(`${day} `);
+  return same ? `Passagens de ${day}, entre ${hour.join(" ").replace(/^à/, "a")} e ${b.slice(day.length + 1).replace(/^à/, "a")}` : `Passagens entre ${a} e ${b}`;
+}
+function drawSeaWind() {
+  // Another region was chosen: its image is asked for once
+  const missing = state.extra === "ventomar" ? slots.filter((s) => s.el.clientWidth && s.seaWind && s.seaWind.region !== s.region) : [];
+  if (missing.length) { missing.forEach((s) => { s.seaWind = null; }); loadSeaWind().then(() => { drawSeaWind(); drawExtraScale(); }, (e) => { console.error(e); state.extraError = true; drawExtraScale(); }); }
+  for (const slot of slots) {
+    const wind = state.extra === "ventomar" && slot.seaWind?.region === slot.region ? slot.seaWind.wind : null;
+    if (slot.layers.seaWind?.canvas === wind?.canvas) continue;
+    dropLayer(slot, "seaWind");
+    if (!wind) continue;
+    wind.canvas.setAttribute("aria-hidden", "true");
+    slot.layers.seaWind = { canvas: wind.canvas, overlay: L.svgOverlay(wind.canvas, sat.bounds(slot.region), { className: "seawind", pane: "plates" }).addTo(slot.map) };
   }
 }
 /** Name and class of the municipality under the pointer. */
@@ -1470,6 +1503,8 @@ function quakeSizes() {
 }
 
 function drawExtraScale() {
+  const sea = state.extra === "ventomar" && slots[0].seaWind?.region === slots[0].region ? slots[0].seaWind.wind : null;
+  setNote("seawind", state.extra !== "ventomar" ? "" : sea ? `Vento no mar: p${passes(sea).slice(1)}` : state.extraError ? "Vento no mar indisponível. Nova tentativa em breve" : slots[0].seaWind?.wind === null ? "Vento no mar: sem passagens nas últimas 24 h" : "A carregar o vento no mar…", !sea && !state.extraError);
   const key = state.extra, failed = state.extraError ? "<small>Dados indisponíveis. Nova tentativa em breve</small>" : "";
   if (!key) { setLegend("extrascale", ""); return; }
   if (hm.has(key)) { setLegend("extrascale", ...hm.legend(key, failed)); if (key === "terreno") hm.here(state.groundAt); return; }
@@ -1486,6 +1521,11 @@ function drawExtraScale() {
       <small class="ring">Contorno branco: sentido pela população, até 30 dias</small>
       <small>${felt ? `Último sentido: ${quakeText(felt).replace(/<[^>]+>/g, "")}` : "Nenhum sentido nesta vista em 30 dias"}</small>` : failed ? "" : "<small>A carregar…</small>"}${failed}
       <small class="plate">Limite de placas tectónicas, posição aproximada</small><small>Fontes: IPMA; Bird (2003)</small>`);
+  } else if (key === "ventomar") {
+    const { region, wind } = slots[0].seaWind ?? {}, mine = region === slots[0].region;
+    setLegend("extrascale", "Vento no mar, km/h", `${ramp(sw.SCALE.colors.map((c, i) => [c, i ? fmt(sw.SCALE.from[i - 1]) : "0"]))}
+      <small>${failed ? "" : !mine ? "A carregar…" : wind ? passes(wind) : "Sem passagens nas últimas 24 h"}</small>${failed}
+      <small>Zonas sem setas: sem dados</small><small>Fonte: EUMETSAT, satélites Metop</small>`);
   } else if (key === "inundacao") {
     setLegend("extrascale", "Zonas inundáveis", `<p class="kinds"><span style="--c:#FF6FD8">Cheia com período de retorno de 100 anos</span></p><small>${state.main === "a" ? "Sem dados para os Açores" : failed ? "" : state.floodsLeft > 0 ? "A carregar…" : "Aproxime o mapa para ver o detalhe"}</small>${failed}
       <small>Não é uma previsão. Fonte: Agência Portuguesa do Ambiente</small>`);
@@ -1791,7 +1831,7 @@ function playLabel() {
     $(id).setAttribute("aria-label", name);
     $(id).setAttribute("aria-pressed", "false");
   }
-  $("playpast").disabled = Boolean(sat.PRODUCTS[state.product].daily);
+  $("playpast").disabled = Boolean(sat.PRODUCTS[state.product].daily) || (state.latest !== null && sat.frames(state.product, now(), state.latest).length < 2);
 }
 /** On a phone the buttons, and the time are right below the map, to be seen with it. */
 function placePlay() {
@@ -1894,6 +1934,7 @@ async function loadImage() {
     if (product !== state.product) return;
     state.latest = t;
     state.imageError = false;
+    if (!state.playing) playLabel();
     drawImages();
   } catch (e) { console.error(e); if (product === state.product && state.latest === null) state.imageError = true; }
   drawImageTime();

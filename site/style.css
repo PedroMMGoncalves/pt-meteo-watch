@@ -108,6 +108,8 @@ aside{grid-area:side;display:flex;flex-direction:column;padding:0 1.25rem 0 1.12
 .radar canvas,canvas.radar{opacity:.9}
 .islands{opacity:.9;image-rendering:pixelated}
 .floods{filter:url(#tint);opacity:.85}
+/* A dark edge, for arrows over clouds */
+.seawind{filter:drop-shadow(0 0 1px #0B1216) drop-shadow(0 0 1px #0B1216)}
 .frontmark svg{position:absolute;width:1.5rem;height:1.5rem;left:-.75rem;top:-.75rem;filter:drop-shadow(0 0 1px #0B1216)}
 .isobar span{position:absolute;transform:translate(-50%,-50%);padding:0 .25rem;border-radius:.1875rem;background:#0B1216D9;color:#fff;font:600 var(--fs-1)/1rem Barlow,sans-serif}
 .centre{display:flex;flex-direction:column;align-items:center;justify-content:center;font:600 1.375rem/1.25rem Barlow,sans-serif;text-shadow:0 0 3px #000,0 0 3px #000,0 0 2px #000;pointer-events:none}

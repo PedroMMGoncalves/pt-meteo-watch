@@ -23,6 +23,8 @@ export const PRODUCTS = {
     read: "Destinada à noite: nevoeiro e nuvens baixas surgem em tons de verde-claro a azulado. De dia, a leitura não é fiável." },
   dust: { name: "Poeiras", layers: ["mtg_fd:rgb_dust"], step: 10, source: MTG,
     read: "Poeiras em suspensão surgem em magenta ou rosa. Nuvens altas e espessas surgem em vermelho-escuro, e as finas quase pretas." },
+  snow: { name: "Neve no solo", layers: ["mtg_fd:rgb_snow"], step: 10, sunlit: true, source: `${MTG}, produto Snow RGB`,
+    read: "A neve no solo surge a vermelho. O nevoeiro e as nuvens baixas são brancos, e as nuvens altas são alaranjadas. Só mostra imagens entre as 10:00 e as 14:00 UTC, porque com o sol baixo as cores enganam. Fora dessas horas, fica a última. Debaixo de nuvens não se vê a neve." },
   vapour: { name: "Vapor de água", layers: ["msg_fes:wv062"], step: 15, source: `${MSG}, 6,2 µm`,
     read: "Mostra a humidade nas camadas médias e altas. Claro é húmido ou nublado, escuro é seco. Não representa as condições junto ao solo." },
   airmass: { name: "Massas de ar", layers: ["msg_fes:rgb_airmass"], step: 15, source: MSG,
@@ -63,6 +65,14 @@ export function frameUrl(product, region, t) {
     format: "image/jpeg", bgcolor: "0x14202A", time: new Date(t).toISOString().slice(0, 19) + "Z" })}`;
 }
 
+/** Images that need the sun: the last one at or before t between 10 and 14 h UTC. With a low sun the
+ *  high clouds get the red of the snow. */
+export function sunny(t) {
+  const day = Math.floor(t / (24 * HOUR)) * 24 * HOUR, from = day + 10 * HOUR, to = day + 14 * HOUR;
+  return t < from ? to - 24 * HOUR : Math.min(t, to);
+}
+const lit = (product, t) => (PRODUCTS[product].sunlit ? sunny(t) : t);
+
 /** Newest time that every layer of the product has. */
 export async function newest(product) {
   const { layers, step } = PRODUCTS[product];
@@ -75,20 +85,20 @@ export async function newest(product) {
   }));
   // The day of a daily image counts once its morning passes over the Azores are in.
   if (PRODUCTS[product].daily) return Math.floor((Math.min(...times) - 14 * HOUR) / (24 * HOUR)) * 24 * HOUR + 12 * HOUR;
-  return Math.floor(Math.min(...times) / (step * 60e3)) * step * 60e3;
+  return lit(product, Math.floor(Math.min(...times) / (step * 60e3)) * step * 60e3);
 }
 
 /** Frame to show at time t: the last one available at or before it. */
 export const frameAt = (product, t, latest) => {
   if (PRODUCTS[product].daily) return latest;
   const ms = PRODUCTS[product].step * 60e3;
-  return Math.min(latest, Math.floor(t / ms) * ms);
+  return lit(product, Math.min(latest, Math.floor(t / ms) * ms));
 };
 export function frames(product, now, latest) {
   if (PRODUCTS[product].daily) return [latest];
   const ms = PRODUCTS[product].step * 60e3, out = [];
-  for (let t = Math.ceil((now - 3 * HOUR) / ms) * ms; t <= latest; t += ms) out.push(t);
-  return out;
+  for (let t = Math.ceil((now - 3 * HOUR) / ms) * ms; t <= latest; t += ms) if (lit(product, t) === t) out.push(t);
+  return out.length ? out : [latest];
 }
 
 /** GET with a time limit and one retry: the sources fail now and then. */
