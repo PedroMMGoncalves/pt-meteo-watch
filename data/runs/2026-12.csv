@@ -118,3 +118,9 @@ fetched_at,dataset,status,source_last_modified,n_records,n_kept,changed,message
 2026-12-30T13:07:42Z,forecasts,ok,"Wed, 30 Dec 2026 12:31:01 GMT",117,0,0,
 2026-12-30T13:07:47Z,metar,ok,,100,35,1,
 2026-12-30T13:08:00Z,occurrences,ok,,6,2,1,
+2026-12-30T13:52:32Z,criteria,ok,,107,0,0,
+2026-12-30T13:52:33Z,fire,ok,,278,0,0,
+2026-12-30T13:52:34Z,notices_azores,ok,,2,2,1,
+2026-12-30T13:52:34Z,notices_madeira,error,,,,,RemoteDisconnected: Remote end closed connection without response
+2026-12-30T13:52:35Z,metar,ok,,104,18,1,
+2026-12-30T13:52:51Z,occurrences,ok,,6,4,1,

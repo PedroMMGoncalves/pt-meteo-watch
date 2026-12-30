@@ -47,3 +47,7 @@ seen_at,event,number,code,type,municipality,started_at
 2026-12-30T12:11:31Z,closed,20261835608,3301,Queda de Árvore,Ourém,2026-12-30T11:05:00Z
 2026-12-30T13:08:00Z,open,20261836067,3301,Queda de Árvore,Aljezur,2026-12-30T12:22:00Z
 2026-12-30T13:08:00Z,closed,20261835816,3301,Queda de Árvore,Aljezur,2026-12-30T11:37:00Z
+2026-12-30T13:52:51Z,open,20261836377,3301,Queda de Árvore,Odivelas,2026-12-30T13:22:00Z
+2026-12-30T13:52:51Z,open,20261836380,3301,Queda de Árvore,Aljezur,2026-12-30T13:27:00Z
+2026-12-30T13:52:51Z,closed,20261835640,3301,Queda de Árvore,Braga,2026-12-30T11:10:00Z
+2026-12-30T13:52:51Z,closed,20261836067,3301,Queda de Árvore,Aljezur,2026-12-30T12:22:00Z
