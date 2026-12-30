@@ -406,7 +406,7 @@ function drawHeadline() {
     const first = [mine && pl.nameOf(state.place, state.towns), !live && (mine ? m.plainClock(t, now()) : m.typeName(m.plainClock(t, now())))].filter(Boolean).join(", ");
     const title = doubt() ? says.title.replace(/^Sem avisos( em vigor)?( nem previstos)?/, "Avisos por confirmar") : says.title;
     $("title").textContent = first ? `${first}: ${title[0].toLowerCase()}${title.slice(1)}` : title;
-    $("next").innerHTML = says.next.map((r) => `<li class="${r.level}"><i aria-hidden="true"></i>${m.riseText(r, now())}</li>`).join("");
+    $("next").innerHTML = says.next.map((r) => { const [level, when] = m.riseText(r, now()).split(": "); return `<li><span class="chip ${r.level}">${level}<span class="vh">:</span></span> ${when}</li>`; }).join("");
     $("next").hidden = !says.next.length;
     // What it is and where. For one place, when it ends instead of the number of areas.
     const kinds = (state) => { const list = here.filter((w) => m.stateAt(w, t) === state).sort((a, b) => a.start - b.start); return { list, names: [...new Set(list.map((w) => m.typeName(w.type)))] }; };

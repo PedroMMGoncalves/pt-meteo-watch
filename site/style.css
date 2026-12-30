@@ -72,16 +72,19 @@ main{--side:clamp(26.5rem,28vw,38rem);--bar:4.375rem;--time:clamp(12rem,23svh,21
 display:grid;grid-template-columns:minmax(0,1fr) var(--side);grid-template-rows:auto minmax(0,1fr) auto;
 grid-template-areas:"map head" "map side" "time side"}
 #headline{grid-area:head;padding:.25rem 1.25rem .5rem 1.125rem}
-/* The bar has the colour of the highest warning in force. */
-#status{padding:.875rem 1rem;border-left:.3125rem solid var(--c,#6E8088);border-radius:var(--r);background:color-mix(in srgb,var(--c,#6E8088) 16%,var(--bg))}
-/* Not in force yet: only the edge has the colour. */
-#status.future{background:var(--card)}
+/* A warning in force fills the box with its colour. Without one there is no box, and the
+   warnings to come have the outline that they also have in the timeline. */
+#status{padding:.5rem 0 .625rem}
+#status:is(.yellow,.orange,.red):not(.future){padding:.875rem 1rem;border-radius:.25rem;background:var(--c);color:#14100A}
+#status.red:not(.future){background:#C81E26;color:#fff}
+#status:is(.yellow,.orange,.red):not(.future) #when{color:inherit}
 #title{font-size:1.75rem;line-height:1.12;text-wrap:balance}
 #next{margin:.5rem 0 0;padding:0;list-style:none;font-size:var(--fs-4)}
 #next[hidden]{display:none}
-#next li{display:flex;align-items:center;gap:.5rem;line-height:1.5}
-#next i{flex:none;width:.75rem;height:.75rem;border-radius:.1875rem;background:var(--c)}
-#when{text-wrap:pretty;margin-top:.25rem;min-height:1.25rem}
+#next{display:grid;gap:.375rem}
+#next li{display:flex;align-items:center;gap:.625rem;line-height:1.4}
+#next .chip{flex:none;min-width:4.5rem;text-align:center;background:color-mix(in srgb,var(--c) 14%,var(--bg))}
+#when{text-wrap:pretty;margin-top:.5rem;min-height:1.25rem}
 /* The place in three steps. */
 #place{display:grid;grid-template-columns:repeat(auto-fit,minmax(5.6rem,1fr));gap:.5rem;margin-top:.5rem}
 #place label{color:var(--muted);font-size:var(--fs-2)}
@@ -355,7 +358,7 @@ thead th{color:var(--muted);font-size:var(--fs-2);padding-top:.25rem}
 .chip.on{background:var(--c);color:#1A1200}
 .yellow{--c:var(--yellow)}.orange{--c:var(--orange)}.red{--c:var(--red)}.green{--c:var(--green)}
 .red.chip{--c:#FF7376}.red.chip.on{--c:var(--red);color:#fff;background:#C81E26}
-.calm{margin-top:.375rem;padding:.75rem;border-left:3px solid var(--green);background:#12201C}
+.calm{margin-top:.375rem;padding:.25rem 0}
 .change{display:grid;grid-template-columns:3.125rem 1fr;padding:.375rem 0;border-bottom:1px solid var(--line);font-size:var(--fs-3)}
 #changes>p{padding:.375rem 0;font-size:var(--fs-2)}
 .extremes{display:grid;grid-template-columns:auto 1fr;gap:0;margin:.25rem 0;font-size:var(--fs-3)}
@@ -548,7 +551,7 @@ footer>div{max-width:95rem}
   #read{margin-left:0}
   /* Room for the final text, so that the page does not move while it loads. */
   #read:empty::before{content:"Avisos do IPMA das 00:00";visibility:hidden}
-  #status{padding-block:.625rem;min-height:7.25rem}
+  #status{min-height:8rem}
   .bar{min-height:0}
   #mapnow>.key{display:none}
   #title{font-size:1.5rem}
