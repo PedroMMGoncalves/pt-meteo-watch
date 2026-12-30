@@ -168,3 +168,12 @@ test("the sheet of an aerodrome never reads a missing gust as zero", () => {
   assert.match(mt.panel("LPOV", undefined, T), /Sem comunicados/);
   assert.doesNotMatch(html, /NaN|undefined/);
 });
+
+test("the closest long record: near enough, long enough and of SNIRH only", async () => {
+  const { longRecord, longText } = await import("../site/js/networks.js");
+  const s = (id, lat, from, to) => ({ id, name: `N ${id}`, lat, lon: -8, from, to }), at = { lat: 40, lon: -8 };
+  const list = [s("ipma-1", 40, "1900", "2000"), s("snirh-1", 40.01, "2010", "2020"), s("snirh-2", 40.1, "1932-01", "2024-05"), s("snirh-3", 41, "1932", "2024")];
+  assert.equal(longRecord(at, list).s.id, "snirh-2");
+  assert.equal(longRecord(at, list.slice(3)), null);
+  assert.match(longText(longRecord(at, list), "#x"), /a 11 km, de 1932 a 2024/);
+});

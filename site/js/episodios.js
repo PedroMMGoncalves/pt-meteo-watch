@@ -10,6 +10,7 @@ import * as sx from "./stations.js";
 import * as mt from "./metar.js";
 import * as dv from "./dayview.js";
 import * as cv from "./compareview.js";
+import { longRecord } from "./networks.js";
 import { chart, parseTable } from "./series.js";
 import { AREAS, areaName, clock, esc, fmt, fmtColumn, HOUR, LEVEL_NAME, LEVELS, local, regionOf, typeName } from "./model.js";
 import { get } from "./satellite.js";
@@ -261,7 +262,7 @@ async function stats(_, { period, area }) {
   const evolution = ["temp", "rain", "wind"].map((c) => [c, st.slots(steps, c)]).filter(([, l]) => l.filter((s) => s.measured).length > 1);
   const others = (areas ?? []).filter((r) => r.period === chosen && r.area.length === 3 && (!(area in st.REGIONS) || regionOf(r.area) === area)).sort((a, b) => ORDER.indexOf(a.area) - ORDER.indexOf(b.area));
   const v = (n) => (n === null ? "–" : fmtColumn(n));
-  return `${heading("Estatísticas das estações")}
+  return `${heading("Estatísticas por dia, mês ou ano")}
     <p class="muted">Médias, extremos e chuva medidos pelas estações do IPMA, depois do controlo de qualidade desta página. Dias em horas UTC, desde 28 de dezembro de 2026.</p>
     <div class="statbar"><div class="kinds" role="group" aria-label="Período">${Object.entries(KINDS).map(([k, n]) => `<a href="${statsLink(to(k), area)}"${k === kind ? ' aria-current="true"' : ""}>${n}</a>`).join("")}</div>
       <label>${{ day: "Dia", month: "Mês", year: "Ano" }[kind]}<select id="period">${[...has[kind]].reverse().map((p) => `<option value="${p}"${p === chosen ? " selected" : ""}>${upper(st.periodName(p))}</option>`).join("")}</select></label>
@@ -281,7 +282,7 @@ async function stats(_, { period, area }) {
 
 async function stationsView(_, { area, net }) {
   const [today, old, features] = await Promise.all([read("stats/stations.csv", st.parseStations), read("stations.csv", hs.parseRows, HISTORY).catch((e) => { console.error(e); return null; }), local$("data/areas.json")]);
-  return `${heading("Estações")}<p class="muted">Lista de todas as estações com dados neste arquivo. A ficha de cada estação tem o registo completo e os ficheiros CSV.</p>
+  return `${heading("Estatísticas por estação")}<p class="muted">Escolha uma estação no mapa, na lista ou pelo nome. A ficha tem médias, extremos e valores por dia, mês e ano, e os ficheiros CSV.</p>
     ${sx.listHtml(sx.join(today ?? [], old ?? [], st.silent(today ?? [])), { area, net }, features.features)}
     ${old ? "" : "<p>Não foi possível ler a lista do SNIRH e das séries longas.</p>"}
     <p class="caption">Listas: ${link("stats/stations.csv", "IPMA")} e <a href="${HISTORY}stations.csv">SNIRH e séries longas</a> (CSV). Fontes: IPMA; <a href="https://snirh.apambiente.pt/">SNIRH, Agência Portuguesa do Ambiente</a>; <a href="https://aviationweather.gov/">NOAA, Aviation Weather Center</a>.</p>`;
@@ -299,7 +300,7 @@ async function stationView(index, { id, at }, now) {
   if (!s) return `${heading("Estação desconhecida")}<p>Essa estação não existe. <a href="#estacoes">Ver todas as estações</a></p>`;
   const years = stats?.years ?? [], [periods, open, ...daily] = await Promise.all([read(`series/periods/${id}.csv`, parseTable), read("series/open.csv", parseTable), ...years.map((y) => read(`series/daily/${y}/${id}.csv`, parseTable))]);
   const record = sx.recordOf(daily.flatMap((d) => d ?? []), (open ?? []).filter((r) => r.idEstacao === id), periods ?? []), when = sx.periodOf(record, at);
-  return `${heading(s.name)}${sx.ipmaHtml(s, record, when, long?.find((r) => r.now === id), st.silent(list).includes(s) ? st.since(s.last) : "")}
+  return `${heading(s.name)}${sx.ipmaHtml(s, record, when, long?.find((r) => r.now === id), st.silent(list).includes(s) ? st.since(s.last) : "", long?.some((r) => r.now === id) ? null : longRecord(s, long ?? []))}
     <p class="caption">Dados: ${[...record.files].map((y) => link(`series/daily/${y}/${id}.csv`, `dias de ${y}`)).concat(periods ? [link(`series/periods/${id}.csv`, "meses e anos")] : []).join(", ")}${record.files.size || periods ? " (CSV, vento em m/s). " : ""}<a href="https://api.ipma.pt/">Fonte: IPMA</a></p>`;
 }
 async function stateView() {
@@ -438,9 +439,9 @@ const VIEWS = { list, episode: sheet, report, compare, stats, stations: stations
 /** Views that go on working after they are on the page. */
 const api = { read, local: local$, HISTORY, current: (n) => n === turn };
 const START = { storm: (to, n) => dv.start(view, to, api, n), day: (to, n) => dv.start(view, to, api, n), side: (to, n) => cv.start(view, to, api, n) };
-/** The five subjects of the menu, with the pages of each. */
-const GROUPS = { warnings: [["list", "#", "Episódios"], ["compare", "#comparacao", "Comparação"]], stations: [["stations", "#estacoes", "Lista"], ["side", "#comparar", "Comparar estações"], ["state", "#estado", "Estado das estações"]],
-  stats: [["stats", "#estatisticas", ""]], days: [["day", "#dia", "Qualquer dia"], ["storms", "#tempestades", "Tempestades"]], reports: [["event", "#evento", "De um evento"], ["report", "#relatorio", "Mensal"]] };
+/** The four subjects of the menu, with the pages of each. */
+const GROUPS = { warnings: [["list", "#", "Episódios"], ["compare", "#comparacao", "Comparação"]], stations: [["stations", "#estacoes", "Por estação"], ["stats", "#estatisticas", "Por dia, mês ou ano"], ["side", "#comparar", "Comparar estações"], ["state", "#estado", "Estado das estações"]],
+  days: [["day", "#dia", "Qualquer dia"], ["storms", "#tempestades", "Tempestades"]], reports: [["event", "#evento", "De um evento"], ["report", "#relatorio", "Mensal"]] };
 const PARENT = { episode: "list", station: "stations", history: "stations", storm: "storms" };
 let withData = new Set();
 /** Pages without data yet are left out, except the open one. */

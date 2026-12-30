@@ -15,6 +15,16 @@ export function ofField(field) {
 /** Why a network cannot be chosen for a variable. */
 export const missing = (variable) => (netsOf(variable).length === 1 ? "Só o IPMA tem esta variável." : has(variable, "A") ? "" : "Os aeródromos só têm vento.");
 
+/** Closest station of SNIRH with a long record, for one of IPMA whose own is still short. */
+export function longRecord({ lat, lon }, list, { km = 20, years = 20 } = {}) {
+  const near = list.filter((s) => s.id.startsWith("snirh-") && s.lat !== null && s.from && s.to.slice(0, 4) - s.from.slice(0, 4) >= years)
+    .map((s) => ({ s, km: 111.2 * Math.hypot(lat - s.lat, (lon - s.lon) * Math.cos((lat * Math.PI) / 180)) })).sort((a, b) => a.km - b.km)[0];
+  return near && near.km <= km ? near : null;
+}
+export const longText = ({ s, km }, href) => `Histórico mais próximo: <a href="${href}">${s.name.replace(/[<&]/g, "")}</a> (SNIRH), a ${Math.max(1, Math.round(km))} km, de ${s.from.slice(0, 4)} a ${s.to.slice(0, 4)}. É outra estação: os valores podem ser diferentes.`;
+/** The way from a station on the map to its statistics, the same for the three networks. */
+export const toStats = (href, what, more = "") => `<div class="tostats"><a class="cta" href="${href}">Estatísticas desta estação</a><small>${what}</small>${more ? `<small>${more}</small>` : ""}</div>`;
+
 const n = (v) => +v.toFixed(1);
 /** Outline of a symbol: circle for IPMA, triangle for aerodromes, square for SNIRH and diamond for Spain. */
 export function shape(net, x, y, r) {

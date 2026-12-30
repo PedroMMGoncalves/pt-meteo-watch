@@ -4,7 +4,7 @@
 import * as hs from "./history.js";
 import { areaAt, areaName, dayClock, esc, fmt } from "./model.js";
 import { AERODROMES, chart, wire } from "./metar.js";
-import { icon, NETS } from "./networks.js";
+import { icon, longText, NETS } from "./networks.js";
 import { areaOptions, periodName, placeName } from "./stats.js";
 
 export const link = (id, at = "") => `#estacao=${id}${at ? `&em=${at}` : ""}`;
@@ -62,10 +62,10 @@ export function periodOf({ periods }, at) {
   return has.includes(at) ? at : has.findLast((p) => p.length === 7) ?? "";
 }
 const best = (days, k, low) => days.filter((r) => (r[k] ?? null) !== null).reduce((a, r) => (!a || (low ? r[k] < a[k] : r[k] > a[k]) ? r : a), null);
-export function ipmaHtml(s, record, at, long, silent) {
+export function ipmaHtml(s, record, at, long, silent, older = null) {
   const { days, periods } = record, [hot, cold, wet, wind] = [best(days, "tmax"), best(days, "tmin", true), best(days, "rain"), best(days, "wind_max")], year = at.slice(0, 4), years = [...new Set(periods.map((r) => r.period.slice(0, 4)))];
   const intro = `<p><a href="#estacoes">Todas as estações</a>${at.length === 7 ? ` › <a href="${link(s.id, year)}">${year}</a>` : ""}</p>
-    <p class="muted">Estação do IPMA, ${esc(areaName(s.area))}. ${days.length ? `Valores deste arquivo desde ${periodName(days[0].date)}.` : ""}${long ? ` <a href="${hs.link(long.id)}">Série longa, de ${long.from.slice(0, 4)} a ${long.to.slice(0, 4)}</a>` : ""}</p>${silent ? `<p>Esta estação está ${esc(silent)}.</p>` : ""}`;
+    <p class="muted">Estação do IPMA, ${esc(areaName(s.area))}. ${days.length ? `Valores deste arquivo desde ${periodName(days[0].date)}.` : ""}${long ? ` <a href="${hs.link(long.id)}">Série longa, de ${long.from.slice(0, 4)} a ${long.to.slice(0, 4)}</a>` : ""}</p>${older ? `<p>${longText(older, hs.link(older.s.id))}</p>` : ""}${silent ? `<p>Esta estação está ${esc(silent)}.</p>` : ""}`;
   if (!days.length) return `${intro}<section><p>O arquivo ainda não tem dias com valores desta estação.</p></section>`;
   const card = (title, r, k, unit, digits = 1) => (r ? `<div class="stat"><span>${title}</span><strong>${fmt(r[k], digits)}\u00a0${unit}</strong><small>${periodName(r.date)}</small></div>` : "");
   const list = at.length === 7 ? days.filter((r) => r.date.startsWith(at)) : periods.filter((r) => r.period.length === 7 && r.period.startsWith(at));

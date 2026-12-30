@@ -243,7 +243,7 @@ svg.synoptic{display:block;width:100%;height:auto;border-radius:.5rem;background
   .archive .kinds button{padding:0 .75rem}
   .daystep{width:100%}.daystep input{flex:1}
   .compare,svg.synoptic,.gustline,.hourline{min-width:36rem}
-  .archive nav:not(#sub){grid-template-columns:repeat(3,1fr)}
+  .archive nav:not(#sub){grid-template-columns:repeat(2,1fr)}
   .siderow{grid-template-columns:1.25rem minmax(0,1fr) 5.75rem 2.75rem}
 }
 @media print{.daybar,#dayback,#siderows .print,#sidebar,#charthours .kinds{display:none!important}.daymapbox{position:static}.daygrid{display:block}.stationmap.daymap.upright{height:26rem}}

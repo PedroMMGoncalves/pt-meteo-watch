@@ -1,6 +1,7 @@
 // Gusts reported by aerodromes (METAR and SPECI), from the archive of scripts/metar.py.
 // A gust is reported only when it stands out from the mean wind: no gust is not zero.
 // The functions above "loading" are pure and tested in tests/.
+import { toStats } from "./networks.js";
 import { clock, dayClock, esc, fmt, HOUR, utc } from "./model.js";
 import { get } from "./satellite.js";
 
@@ -88,7 +89,7 @@ export function panel(id, list, now) {
     <p class="muted">Comunicados METAR, em geral de meia em meia hora. ${last ? `Último recebido: ${dayClock(last.t)}.` : ""}</p>
     ${last ? `<dl><div><dt>Vento médio</dt><dd>${last.wind === null ? "–" : `${fmt(last.wind, 0)} km/h`}</dd></div><div><dt>Rajada</dt><dd>${last.gust === null ? "Não comunicada" : `${fmt(last.gust, 0)} km/h`}</dd></div></dl>${chart(list, now)}
     <details><summary>Ver em tabela</summary><table><thead><tr><th scope="col">Hora</th><th scope="col">Médio, km/h</th><th scope="col">Rajada, km/h</th></tr></thead><tbody>${list.filter((r) => r.t <= now && now - r.t < 24 * HOUR).reverse().map((r) => `<tr><th scope="row">${dayClock(r.t)}</th><td>${fmt(r.wind, 0)}</td><td>${fmt(r.gust, 0)}</td></tr>`).join("")}</tbody></table></details>` : "<p>Sem comunicados de hoje nem de ontem no arquivo.</p>"}
-    <p><a href="episodios.html#estacao=${id}">Todos os dias deste aeródromo</a></p>
+    ${toStats(`episodios.html#estacao=${id}`, "Vento médio e rajadas de cada dia, desde dezembro de 2026")}
     <p class="muted">A ausência de rajada não significa ausência de vento: só é comunicada quando excede claramente o vento médio. O arquivo recebe os comunicados com uma a várias horas de atraso. <a href="https://aviationweather.gov/">Fonte: NOAA, Aviation Weather Center</a></p>`;
 }
 

@@ -1699,6 +1699,12 @@ function chart(rows) {
     <p class="readout muted" data-text="${esc(text)}">${text}</p>`;
 }
 
+/** Statistics of a station of IPMA. Its record here is recent, so an older one is offered too. */
+function statsLink(s) {
+  const long = sr.LONG[s.id], near = long ? null : nt.longRecord(s, [...(state.snirh?.values() ?? [])]);
+  return nt.toStats(`episodios.html#estacao=${s.id}`, "Médias, extremos e valores por dia, mês e ano, desde dezembro de 2026",
+    long ? `<a href="episodios.html#historico=ipma-${long[0]}">Série longa do IPMA, desde ${long[1]}</a>` : near ? nt.longText(near, `episodios.html#historico=${near.s.id}`) : "");
+}
 function drawStation() {
   const el = $("station"), s = state.stations.get(state.station), other = state.snirh?.get(state.station);
   const aerodrome = state.station in mt.AERODROMES;
@@ -1728,6 +1734,7 @@ function drawStation() {
     ${state.observations ? `<p>Chuva em 24 h: ${!rain24 ? "sem dados" : rain24.least ? `pelo menos ${fmt(rain24.value)} mm, com dados de ${rain24.hours} h` : `${fmt(rain24.value)} mm`}</p>` : ""}
     ${state.sums?.size ? `<p>${Object.entries(rs.DAYS).map(([k, n]) => `Chuva em ${n} dias: ${rs.sumText(state.sums.get(s.id)?.[k])}`).join("<br>")}</p>` : ""}
     <p>${esc(m.areaName(area))}${approx}: ${warned}</p>
+    ${statsLink(s)}
     <div class="tabs" role="group" aria-label="Variável do gráfico">${Object.entries(CHARTS).map(([k, c]) => `<button type="button" data-chart="${k}" aria-pressed="${k === state.chart}">${c.name}</button>`).join("")}</div>
     ${sr.tabs(s.id)}
     ${sr.active() ? sr.html(s, state.chart) : rows ? chart(rows) : `<p class="muted">${state.observationsError ? "Não foi possível ler as últimas 24 h." : "A ler as últimas 24 h…"}</p>`}`;

@@ -394,7 +394,9 @@ aside #station{border-color:var(--accent);background:var(--raised)}
 .tabs{display:flex;gap:.25rem}
 .tabs button{height:2.25rem;padding:0 .625rem;border-radius:.3125rem;color:var(--link)}
 .tabs button[aria-pressed=true]{background:var(--sel);color:#fff;font-weight:600}
-#station p+.tabs{margin-top:.75rem}
+#station :is(p,.tostats)+.tabs{margin-top:.75rem}
+.tostats{margin:.75rem 0}.tostats small{display:block;margin-top:.375rem;color:var(--muted);font-size:var(--fs-2)}
+.cta{display:flex;align-items:center;justify-content:center;min-height:2.75rem;border:1px solid var(--accent);border-radius:.5rem;color:#fff;font-weight:600;text-decoration:none}.cta:hover{background:var(--sel)}
 #station:focus,h2:focus{outline:0}
 #station svg{display:block;width:100%;height:auto;margin-top:.375rem;touch-action:pan-y}
 #station svg text{fill:var(--muted);font-size:12px}
