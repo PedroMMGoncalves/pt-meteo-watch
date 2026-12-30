@@ -145,11 +145,21 @@ export const introHtml = () => `<section><h3>O que tem o relatório</h3><p>Escol
     <p>Exemplos: <a href="${link("LRA", "2026-01-27", "2026-01-29")}">Leiria, 27 a 29 de janeiro de 2026</a>, <a href="${link("1010", "2026-01-27", "2026-01-29")}">Marinha Grande, nos mesmos dias</a>, <a href="${link("LSB", "1967-11-25", "1967-11-26")}">Lisboa, 25 e 26 de novembro de 1967</a>.</p></section>`;
 
 /** One table of stations: the first ones, and the others behind a button. */
-function tableHtml(list, variable, days, names, records) {
+/** What is known about a gauge in these days: rare rain, less rain than before, dates one day off. */
+export function notesOf(r, days, marks) {
+  const own = (k) => marks?.[k]?.filter((m) => m.id === r.id) ?? [], [rare] = own("rare"), [loss] = own("loss"), out = [];
+  const passed = !r.doubt && rare && [[50, rare.p50], [10, rare.p10]].find(([, v]) => r.best >= v);
+  if (passed) out.push(`dia raro: passa os ${fmt(passed[1], 0)} mm, que têm 1 hipótese em ${passed[0]} por ano`);
+  if (loss?.state === "less" && days.at(-1) >= "2002") out.push(`mede cerca de ${-loss.change} % menos chuva do que antes de 2001`);
+  const shift = own("shift").find((m) => m.from <= days.at(-1) && m.to >= days[0]);
+  if (shift) out.push(`a chuva parece estar registada um dia ${shift.days > 0 ? "depois" : "antes"}`);
+  return out;
+}
+function tableHtml(list, variable, days, names, records, marks) {
   const rain = variable === "rain", many = days.length > 7, unit = UNIT[variable], f = (v) => (v === null ? "–" : fmtColumn(v, digits(variable)));
   const line = (r) => {
     const s = names.get(r.id), old = records?.get(r.id), record = old && old.day === r.day && old.years >= 10;
-    return `<tr><td>${s?.href ? `<a href="${s.href}">${esc(s.name)}</a>` : esc(s?.name ?? r.id)}${s?.area ? `<small>${esc(areaName(s.area))}</small>` : ""}${r.doubt ? "<small>Valor duvidoso: não bate certo com as estações vizinhas</small>" : ""}${record ? `<small>${variable === "tmin" ? "o mais baixo" : "o mais alto"} da série, desde ${old.since}</small>` : ""}${s?.km === undefined ? "" : `<small>a ${fmt(s.km, 0)} km</small>`}</td>
+    return `<tr><td>${s?.href ? `<a href="${s.href}">${esc(s.name)}</a>` : esc(s?.name ?? r.id)}${s?.area ? `<small>${esc(areaName(s.area))}</small>` : ""}${r.doubt ? "<small>Valor duvidoso: não bate certo com as estações vizinhas</small>" : ""}${record ? `<small>${variable === "tmin" ? "o mais baixo" : "o mais alto"} da série, desde ${old.since}</small>` : ""}${rain ? notesOf(r, days, marks).map((n) => `<small>${n}</small>`).join("") : ""}${s?.km === undefined ? "" : `<small>a ${fmt(s.km, 0)} km</small>`}</td>
       ${rain ? `<td class="n"><strong>${r.whole ? "" : "≥ "}${f(r.sum)}${r.doubt ? " ?" : ""}</strong></td>` : ""}${many ? `<td class="n">${rain ? f(r.best) : `<strong>${f(r.best)}</strong>`}</td><td>${short(r.day)}</td>` : r.values.map((v) => `<td class="n">${!rain && v === r.best ? `<strong>${f(v)}</strong>` : f(v)}</td>`).join("")}</tr>`;
   };
   const head = `<thead><tr><th>Estação</th>${rain ? `<th class="n">Total, ${unit}</th>` : ""}${many ? `<th class="n">${rain ? "Dia com mais" : { tmin: "Mais baixa", tmax: "Mais alta" }[variable] ?? "Mais alto"}, ${unit}</th><th>Dia</th>` : days.map((d) => `<th class="n">${short(d)}</th>`).join("")}</tr></thead>`;
@@ -164,10 +174,10 @@ export function variableHtml(variable, d) {
     const list = sorted(d[source]?.[variable] ?? [], variable);
     if (!list.length) return "";
     const days = daysOf(plus(d.from, source === "snirh" ? SHIFT[variable] : 0), plus(d.to, source === "snirh" ? SHIFT[variable] : 0));
-    return `<h4>${source === "snirh" ? "SNIRH" : "IPMA"}, ${UNIT[variable]}: ${list.length} ${list.length === 1 ? "estação" : "estações"}</h4>${tableHtml(list, variable, days, d.names, source === "snirh" ? d.records[variable] : null)}<p class="muted">${note}</p>`;
+    return `<h4>${source === "snirh" ? "SNIRH" : "IPMA"}, ${UNIT[variable]}: ${list.length} ${list.length === 1 ? "estação" : "estações"}</h4>${tableHtml(list, variable, days, d.names, source === "snirh" ? d.records[variable] : null, source === "snirh" ? d.marks : null)}<p class="muted">${note}</p>`;
   };
   const html = part("ipma", { rain: "Dias das 0 às 23 h UTC.", wind_max: "Hora com o vento médio mais forte. O IPMA não publica as rajadas das estações.", tmax: "Médias horárias: o extremo real é mais acentuado.", tmin: "Médias horárias: o extremo real é mais acentuado." }[variable])
-    + part("snirh", { rain: `Cada data é a das 24 h até às 09:00 desse dia, por isso os valores vão do dia seguinte ao primeiro até ao dia seguinte ao último. As estações com valores duvidosos ficam no fim da lista.${d.to >= "2001" ? " Desde 2001, muitos udómetros do SNIRH medem menos chuva do que antes: o total real pode ter sido maior." : ""}`, wind_max: "Vento máximo registado pela estação numa hora do dia. Numa tempestade uma estação pode falhar antes do pior: um traço quer dizer que não há valor.", tmax: "Valores do dia.", tmin: "Valores do dia." }[variable]);
+    + part("snirh", { rain: `Cada data é a das 24 h até às 09:00 desse dia, por isso os valores vão do dia seguinte ao primeiro até ao dia seguinte ao último. As estações com valores duvidosos ficam no fim da lista.${d.to >= "2001" ? " Desde 2001, muitos udómetros do SNIRH medem menos chuva do que antes: o total real pode ter sido maior. As estações em que isso se confirmou estão assinaladas." : ""}`, wind_max: "Vento máximo registado pela estação numa hora do dia. Numa tempestade uma estação pode falhar antes do pior: um traço quer dizer que não há valor.", tmax: "Valores do dia.", tmin: "Valores do dia." }[variable]);
   const gusts = variable === "wind_max" && d.gusts?.length ? `<h4>Rajadas comunicadas pelos aeródromos</h4><ul>${d.gusts.map((g) => `<li>${g.name}: ${g.gust === null ? "nenhuma comunicada" : `<strong>${fmt(g.gust, 0)} km/h</strong>, ${when(g.t)}`}${g.km ? `, a ${fmt(g.km, 0)} km` : ""}${g.stopped ? `. Deixou de medir o vento depois de ${when(g.stopped)}: pode ter havido rajadas mais fortes` : ""}</li>`).join("")}</ul>` : "";
   return `<section><h3>${say[0]}</h3>${variable === "rain" ? d.map ?? "" : ""}${html + gusts || `<p>Sem medições de ${say[1]} neste local e período.</p>`}</section>`;
 }

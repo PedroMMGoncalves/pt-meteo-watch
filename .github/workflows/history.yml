@@ -54,6 +54,9 @@ jobs:
       - name: Estimated months and drought index
         run: python3 scripts/build_completed.py out
 
+      - name: Marks of the rain gauges
+        run: python3 scripts/build_marks.py out
+
       - name: Last value of each series
         run: python3 scripts/snirh.py state raw out/snirh.json
 

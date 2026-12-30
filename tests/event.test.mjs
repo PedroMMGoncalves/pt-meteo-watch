@@ -104,3 +104,14 @@ test("the values of IPMA for a municipality are marked when the rate cannot happ
   assert.ok(!ev.municipalHtml([rows[1]], "x").includes("duvidosa"));
   assert.equal(ev.municipalHtml([], "x"), "");
 });
+
+test("notes about a gauge in the days of the report", () => {
+  const marks = { rare: [{ id: "a", p10: 60, p50: 100 }], loss: [{ id: "a", state: "less", change: -28 }], shift: [{ id: "a", from: "2003-01-01", to: "2003-06-30", days: -1 }] };
+  const days = ["2003-02-01", "2003-02-02"], r = { id: "a", best: 70 };
+  assert.equal(ev.notesOf(r, days, marks).length, 3);
+  assert.match(ev.notesOf(r, days, marks)[0], /60 mm, que têm 1 hipótese em 10/);
+  assert.match(ev.notesOf({ ...r, best: 120 }, days, marks)[0], /1 hipótese em 50/);
+  assert.deepEqual(ev.notesOf({ ...r, best: 120, doubt: true }, ["1990-01-01"], marks), []);
+  assert.deepEqual(ev.notesOf({ id: "b", best: 500 }, days, marks), []);
+  assert.deepEqual(ev.notesOf(r, days, undefined), []);
+});

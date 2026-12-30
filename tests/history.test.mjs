@@ -70,6 +70,22 @@ test("drought index and yearly counts", () => {
   assert.match(h.countsHtml(h.parseRows("year,days_rain,rain_10,rain_20,rain_50,dry_run,days_temp,frost,tropical,hot\n2010,365,20,5,1,60,0,,,")), /50 mm ou mais/);
 });
 
+test("what is known about a gauge: lost rain, shifted dates and rare days", () => {
+  const loss = { state: "less", change: -28, from: "2002", to: "2018", years: 14, references: 3 };
+  assert.match(h.lossHtml(loss), /cerca de 28 % a menos.*3 séries longas.*14 anos entre 2002 e 2018/);
+  assert.match(h.lossHtml({ ...loss, state: "steady", change: 3, references: 1 }), /Sem perda.*uma série longa/);
+  assert.match(h.lossHtml({ ...loss, state: "unsure", change: -12 }), /pode medir menos.*12 %/);
+  assert.match(h.lossHtml(undefined), /não tem anos suficientes/);
+  const half = (from, to, days) => ({ from, to, days });
+  assert.deepEqual(h.joinShifts([half("1934-01-01", "1934-06-30", 1), half("1933-07-01", "1933-12-31", 1), half("1934-07-01", "1934-12-31", -1)]),
+    [half("1933-07-01", "1934-06-30", 1), half("1934-07-01", "1934-12-31", -1)]);
+  assert.match(h.shiftHtml([half("1933-07-01", "1933-12-31", 1)]), /julho de 1933 a dezembro de 1933: um dia depois/);
+  const [rare] = h.parseRows("id,years,from,to,p10,p10_low,p10_high,p50,p50_low,p50_high\nx,91,1916,2026,82,74,89,107,95,119\n");
+  assert.match(h.rareHtml(rare), /1 hipótese em 50 de um dia com 107 mm ou mais/);
+  assert.doesNotMatch(h.rareHtml(rare), /passou a medir menos/);
+  assert.equal(h.shiftHtml([]) + h.rareHtml(undefined), "");
+});
+
 test("stations of a district or of a region", () => {
   assert.deepEqual(h.inPlace([ipma, leiria], "LRA").map((s) => s.id), ["snirh-1"]);
   assert.equal(h.inPlace([ipma, leiria], "c").length, 2);

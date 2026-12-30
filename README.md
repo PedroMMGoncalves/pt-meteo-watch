@@ -243,7 +243,7 @@ comes from `data/warnings`.
 - Wind particles follow the mean wind at 10 m. They stop on request, and start still when
   the system asks for reduced motion.
 - Municipal forecast: rain and gusts (ICON) at the point that IPMA uses for its own
-  municipal forecast, and waves and sea level (Météo-France models) at a point about 4 km
+  municipal forecast, and waves and sea level (Météo-France models) with the peak period of the waves (ECMWF) at a point about 4 km
   offshore for the 82 coastal municipalities, all from Open-Meteo. The page shows values,
   the time of the peak and IPMA's warnings, and never derives a level of risk. Points and
   outlines are built by `scripts/build_towns.py`.
@@ -415,6 +415,9 @@ so that the archive runs do not have to read them:
 | `completed/<id>.csv` | Months with the gaps estimated, each value marked 0 (measured) or 1 (estimated) |
 | `completed/methods.csv` | Formula, error and stations used for each completed series |
 | `drought/<id>.csv` | Standardized precipitation index (SPI) of 1, 3, 6 and 12 months |
+| `loss.csv` | Each SNIRH gauge against IPMA's long series, before and after 2001: `less`, `unsure` or `steady`, with the change in % |
+| `shift.csv` | Half years in which the dates of a gauge seem to be one day late (1) or early (-1) |
+| `rare.csv` | Rain of one day with a chance of 1 in 10 and 1 in 50 in any year, with its 90 % interval |
 | `recent.csv` | Last day of each SNIRH station with a value in 30 days, for the main map |
 | `quality.csv` | Values left out (`excluded`) or doubtful but kept (`suspect`), with the test |
 
@@ -490,6 +493,16 @@ or more 4 times in the series, which is an error code and also removes the mean 
 from the median of 3 or more stations within 30 km, a month without rain when they had 60 mm,
 100 mm in a day when none had 10 mm, and a maximum wind of 30 m/s when none had 10 m/s. All of these values are left out. Small offsets and
 changes of instrument or place are not corrected.
+
+**Marks of the rain gauges.** `python scripts/build_marks.py` writes what is known about each gauge and changes no
+value. The rules and limits are at the top of the script. Results of 30 December 2026:
+
+- Lost rain: of 486 gauges that can be compared with IPMA's long series up to 80 km, 167 measure at least 20 % less
+  since 2001 and 122 show no loss. The loss grows: medians of 12 % in 2002-2005, 17 % in 2006-2010 and 32 % in
+  2011-2018. The same test in years without the problem marks 2 to 8 % of the gauges, not 34 %.
+- Shifted dates: 752 half years, most of them before 1950 and from 1970 to 1999.
+- Rare days: 331 gauges with 30 years or more. The highest day measured passes the 1 in 50 value in 69 % of the
+  series, and 67 % was expected from their length.
 
 **Estimated months.** `python scripts/build_completed.py` fills gaps of temperature and monthly
 rain from other stations of the same history, never from a model. The page shows them only on

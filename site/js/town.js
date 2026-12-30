@@ -2,10 +2,10 @@
 // It shows values and the time of the peak. It never derives a level of risk.
 // The functions above "loading" are pure and tested in tests/.
 import { stored } from "./forecast.js";
-import { clock, dayClock, esc, fmt, FUTURE_H, HOUR, LEVEL_NAME, local, midnights, typeShort } from "./model.js";
+import { clock, dayClock, esc, fmt, fmtColumn, FUTURE_H, HOUR, LEVEL_NAME, local, midnights, typeShort } from "./model.js";
 import { get } from "./satellite.js";
 
-const WAVES = "wave_height_meteofrance_wave", LEVEL = "sea_level_height_msl_meteofrance_currents";
+const WAVES = "wave_height_meteofrance_wave", LEVEL = "sea_level_height_msl_meteofrance_currents", PERIOD = "wave_peak_period_ecmwf_wam";
 const usable = (list, times) => (list?.length === times.length && list.some((v) => v !== null) ? list : null);
 
 /** Join the two answers of Open-Meteo. `sea` is null inland or when its request failed. */
@@ -14,7 +14,7 @@ export function parseTown(weather, sea) {
   if (!times?.length || !h.precipitation || !h.wind_gusts_10m) throw new Error("Previsão do município incompleta");
   const same = sea?.hourly?.time?.[0] === h.time[0];
   return { times, rain: h.precipitation, gusts: h.wind_gusts_10m,
-    waves: same ? usable(sea.hourly[WAVES], times) : null, level: same ? usable(sea.hourly[LEVEL], times) : null };
+    waves: same ? usable(sea.hourly[WAVES], times) : null, level: same ? usable(sea.hourly[LEVEL], times) : null, period: same ? usable(sea.hourly[PERIOD], times) : null };
 }
 
 /** Hours of the chart: from the current hour to 72 h ahead. Rain at a given time fell in
@@ -52,7 +52,7 @@ export function periods(data, now) {
   for (let t = from; t < to; t += 3 * HOUR) {
     const rain = data.times.flatMap((x, i) => (x > t && x <= t + 3 * HOUR ? [i] : []));
     const values = rain.map((i) => data.rain[i]).filter((v) => v !== null);
-    out.push({ t, rain: values.length === 3 ? values.reduce((a, b) => a + b, 0) : null, gusts: top(data.gusts, rain), waves: top(data.waves, rain) });
+    out.push({ t, rain: values.length === 3 ? values.reduce((a, b) => a + b, 0) : null, gusts: top(data.gusts, rain), waves: top(data.waves, rain), period: top(data.period, rain) });
   }
   return out;
 }
@@ -63,7 +63,7 @@ export function readout(data, t, part = null) {
   if (!(i >= 0 && i < data.times.length)) return "";
   const say = (name, v, unit, digits = 1) => (v === null || v === undefined ? "" : `${name} ${fmt(v, digits)} ${unit}`);
   return `${dayClock(data.times[i] - HOUR)} às ${clock(data.times[i])}: ${[...(part === "sea" ? [] : [say("chuva", data.rain[i], "mm"), say("rajadas", data.gusts[i], "km/h", 0)]),
-    part === "weather" ? "" : say("ondas", data.waves?.[i], "m")].filter(Boolean).join(", ")}`;
+    part === "weather" ? "" : say("ondas", data.waves?.[i], "m"), data.waves ? say("período", data.period?.[i], "s", 0) : ""].filter(Boolean).join(", ")}`;
 }
 
 const W = 400, LEFT = 30, RIGHT = 6, PLOT = 54, GAP = 38;
@@ -136,15 +136,17 @@ export function townHtml(town, data, known, areaName, now, part) {
   const list = (high) => next.filter((k) => k.high === high).slice(0, 4).map((k) => tideClock(k.t)).join(", ");
   const { hours } = windowOf(data.times, now), best = sea && peak(data.waves, data.times, hours);
   const near = best && data.level && tides(data.times, data.level).filter((k) => k.high).sort((a, b) => Math.abs(a.t - best.t) - Math.abs(b.t - best.t))[0];
-  const cell = (v, digits) => `<td>${fmt(v, digits)}</td>`, head = (names) => names.map((n) => `<th scope="col">${n}</th>`).join("");
+  const cell = (v, digits) => `<td>${fmtColumn(v, digits)}</td>`, head = (names) => names.map((n) => `<th scope="col">${n}</th>`).join("");
   return `${known ? "" : '<p class="muted">Avisos indisponíveis.</p>'}${svg}
     <p class="readout"></p>
     ${sea ? "" : `<p>Chuva total em 72 h: ${fmt(rainOf(data, now), 0)} mm. Cada barra é a chuva de uma hora.</p>`}
+    ${sea && best && periodAt(data, best.t) ? `<p><strong>Período nas ondas mais altas: ${fmt(periodAt(data, best.t), 0)} s</strong><br>Com a mesma altura, ondas de período mais longo têm mais força na costa. O critério de aviso do IPMA é a potência das ondas, que junta a altura e o período.</p>` : ""}
     ${next.length ? `<p><strong>Marés</strong>, hora aproximada<br>Preia-mar (▲): ${list(true)}<br>Baixa-mar: ${list(false)}${near ? `<br>Preia-mar mais próxima das ondas mais altas: ${tideClock(near.t)}` : ""}</p>` : ""}
-    <details><summary>Ver em tabela</summary><table><thead><tr><th scope="col">3 h desde</th>${head(sea ? ["Ondas, m"] : ["Chuva, mm", "Rajada, km/h"])}</tr></thead>
-      <tbody>${periods(data, now).map((r) => `<tr><th scope="row">${dayClock(r.t)}</th>${sea ? cell(r.waves, 1) : cell(r.rain, 1) + cell(r.gusts, 0)}</tr>`).join("")}</tbody></table></details>
-    <p class="muted">Resultado de um modelo (${sea ? "Météo-France, ondas e nível do mar" : "DWD ICON"}) para ${sea ? "o mar em frente" : "a zona da sede do município"}. Não é do IPMA nem um aviso, e os extremos locais podem ser maiores.${next.length ? " Marés não oficiais, não usar para navegação." : ""} <a href="https://open-meteo.com/" lang="en">Weather data by Open-Meteo.com</a></p>`;
+    <details><summary>Ver em tabela</summary><table><thead><tr><th scope="col">3 h desde</th>${head(sea ? ["Ondas, m", ...(data.period ? ["Período, s"] : [])] : ["Chuva, mm", "Rajada, km/h"])}</tr></thead>
+      <tbody>${periods(data, now).map((r) => `<tr><th scope="row">${dayClock(r.t)}</th>${sea ? cell(r.waves, 1) + (data.period ? cell(r.period, 0) : "") : cell(r.rain, 1) + cell(r.gusts, 0)}</tr>`).join("")}</tbody></table></details>
+    <p class="muted">Resultado de um modelo (${sea ? `Météo-France, altura das ondas e nível do mar${data.period ? "; ECMWF, período de pico" : ""}` : "DWD ICON"}) para ${sea ? "o mar em frente" : "a zona da sede do município"}. Não é do IPMA nem um aviso, e os extremos locais podem ser maiores.${next.length ? " Marés não oficiais, não usar para navegação." : ""} <a href="https://open-meteo.com/" lang="en">Weather data by Open-Meteo.com</a></p>`;
 }
+const periodAt = (data, t) => data.period?.[data.times.indexOf(t)] ?? null;
 const rainOf = (data, now) => windowOf(data.times, now).hours.slice(1).reduce((a, i) => a + (data.rain[i] ?? 0), 0);
 /** Total rain, highest gust and highest waves of the next 72 h. */
 export function highlights(data, now) {
@@ -165,7 +167,7 @@ export async function loadTown(town, now = Date.now()) {
     start_hour: hour(now - 3 * HOUR), end_hour: hour(now + 78 * HOUR), timezone: "GMT", ...more })}`);
   const [weather, sea] = await Promise.allSettled([
     ask("https://api.open-meteo.com/v1/forecast", town.at, { hourly: "precipitation,wind_gusts_10m", models: "icon_seamless" }),
-    town.sea ? ask("https://marine-api.open-meteo.com/v1/marine", town.sea, { hourly: "wave_height,sea_level_height_msl", models: "meteofrance_wave,meteofrance_currents" }) : null]);
+    town.sea ? ask("https://marine-api.open-meteo.com/v1/marine", town.sea, { hourly: "wave_height,sea_level_height_msl,wave_peak_period", models: "meteofrance_wave,meteofrance_currents,ecmwf_wam" }) : null]);
   if (weather.status === "rejected") throw weather.reason;
   if (sea.status === "rejected") console.error(sea.reason);
   return parseTown(weather.value, sea.value ?? null);

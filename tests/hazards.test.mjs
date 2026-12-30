@@ -126,3 +126,13 @@ test("the readout of a municipality names the hour that the rain covers", async 
   const { readout } = await import("../site/js/town.js"), t = Date.parse("2026-12-29T10:00:00Z");
   assert.equal(readout({ times: [t, t + 36e5], rain: [0, 5], gusts: [20, 30], waves: null }, t + 36e5).replace(/\u00a0/g, " "), "ter 10:00 às 11:00: chuva 5 mm, rajadas 30 km/h");
 });
+
+test("the period of the highest waves is said, and missing without it", () => {
+  const T0 = Date.parse("2026-12-30T00:00Z"), times = Array.from({ length: 80 }, (_, i) => T0 + i * 36e5);
+  const data = { times, rain: times.map(() => 0), gusts: times.map(() => 10), waves: times.map((_, i) => (i === 30 ? 5 : 2)), level: null, period: times.map((_, i) => (i === 30 ? 15.8 : 9)) };
+  const town = { areas: ["LRA"], sea: [39.8, -9.1] }, html = tw.townHtml(town, data, [], (a) => a, T0, "sea");
+  assert.ok(html.includes("Período nas ondas mais altas: 16 s") && html.includes("Período, s") && html.includes("ECMWF"));
+  assert.match(tw.readout(data, times[30], "sea"), /ondas 5 m, período 16 s/);
+  const without = tw.townHtml(town, { ...data, period: null }, [], (a) => a, T0, "sea");
+  assert.ok(!/Período|ECMWF/.test(without));
+});
