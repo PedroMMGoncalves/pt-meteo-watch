@@ -9122,11 +9122,11 @@ snirh-920685032,rain,2016-03-01,2016-03-01,1,alone,excluded
 snirh-920685032,rain,2016-03-02,2016-03-06,5,far,suspect
 snirh-920685034,wind,2010-05-29,2010-06-03,116,stuck,excluded
 snirh-920685034,wind,2026-10-06,2026-12-12,1605,stuck,excluded
-snirh-920685034,wind,2026-12-12,2026-12-29,412,stuck,excluded
+snirh-920685034,wind,2026-12-12,2026-12-30,424,stuck,excluded
 snirh-920685034,wind_max,2005-07-05,2005-07-05,1,order,excluded
 snirh-920685034,wind_max,2010-05-29,2010-06-03,116,stuck,excluded
 snirh-920685034,wind_max,2026-10-06,2026-12-12,1605,stuck,excluded
-snirh-920685034,wind_max,2026-12-12,2026-12-29,412,stuck,excluded
+snirh-920685034,wind_max,2026-12-12,2026-12-30,424,stuck,excluded
 snirh-920685036,rain,2023-12-01,2023-12-31,31,empty,suspect
 snirh-920685036,rain,2025-02-01,2025-03-31,59,long,suspect
 snirh-920685036,rain,2025-04-01,2025-04-30,30,dry,excluded
