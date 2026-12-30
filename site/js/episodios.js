@@ -440,7 +440,7 @@ const VIEWS = { list, episode: sheet, report, compare, stats, stations: stations
 const api = { read, local: local$, HISTORY, current: (n) => n === turn };
 const START = { storm: (to, n) => dv.start(view, to, api, n), day: (to, n) => dv.start(view, to, api, n), side: (to, n) => cv.start(view, to, api, n) };
 /** The four subjects of the menu, with the pages of each. */
-const GROUPS = { warnings: [["list", "#", "Episódios"], ["compare", "#comparacao", "Comparação"]], stations: [["stations", "#estacoes", "Por estação"], ["stats", "#estatisticas", "Por dia, mês ou ano"], ["side", "#comparar", "Comparar estações"], ["state", "#estado", "Estado das estações"]],
+const GROUPS = { warnings: [["list", "#", "Episódios"], ["compare", "#comparacao", "Comparação"]], stations: [["stations", "#estacoes", "Por estação", "Estação"], ["stats", "#estatisticas", "Por dia, mês ou ano", "Período"], ["side", "#comparar", "Comparar estações", "Comparar"], ["state", "#estado", "Estado das estações", "Estado"]],
   days: [["day", "#dia", "Qualquer dia"], ["storms", "#tempestades", "Tempestades"]], reports: [["event", "#evento", "De um evento"], ["report", "#relatorio", "Mensal"]] };
 const PARENT = { episode: "list", station: "stations", history: "stations", storm: "storms" };
 let withData = new Set();
@@ -450,7 +450,7 @@ function menu(view) {
   for (const a of nav) if (a.dataset.group === group) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
   const some = pages.filter(([v]) => v === own || !["report", "compare"].includes(v) || withData.has(v));
   sub.hidden = some.length < 2;
-  sub.innerHTML = some.map(([v, href, name]) => `<a href="${href}"${v === own ? ` aria-current="${v === view ? "page" : "true"}"` : ""}>${name}</a>`).join("");
+  sub.innerHTML = some.map(([v, href, name, short]) => `<a href="${href}"${v === own ? ` aria-current="${v === view ? "page" : "true"}"` : ""}${short ? `><span class="namelong">${name}</span><span class="namebrief">${short}</span>` : `>${name}`}</a>`).join("");
 }
 async function draw(focus) {
   const to = x.route(location.hash), mine = ++turn, now = Date.now();

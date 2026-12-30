@@ -122,6 +122,8 @@
 @media (max-width:53.6875em){
   .archive .tostats .cta{width:auto}
   .archive .picker .kinds{width:100%}.picker .kinds a{padding:0 .5rem}
+  .cards.three{grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}
+  .statbar .year+.step{padding:0}
   .picker{margin-bottom:.25rem}.picker .step{padding:0}
   .statbar label.year{display:flex;align-items:center;gap:.5rem;width:auto}.statbar label.year select{width:auto}
 }
@@ -140,6 +142,9 @@
 .stationmap .netA{fill:#0B1216;stroke:#DCE8EC;stroke-width:1.75}
 .stationmap.history a:hover path{stroke:#fff;stroke-width:2}
 #sub{padding-top:0}
+#sub .namebrief{display:none}
+.stats td:first-child:not(:has(small)){white-space:nowrap}
+@media (max-width:21.5em){.archive nav:not(#sub){grid-template-columns:repeat(2,1fr)!important}}
 #sub a{border-bottom:2px solid transparent;min-height:2.75rem;padding:0 .625rem;border-radius:0;color:var(--link);font-size:var(--fs-3)}
 #sub a[aria-current]{border-bottom:2px solid var(--accent);background:none;box-shadow:none;color:#fff}
 .keys2 .sym,.stats .sym{width:1rem;height:1rem;vertical-align:-.1875rem}
@@ -255,7 +260,12 @@ svg.synoptic{display:block;width:100%;height:auto;border-radius:.5rem;background
   .archive .kinds button{padding:0 .75rem}
   .daystep{width:100%}.daystep input{flex:1}
   .compare,svg.synoptic,.gustline,.hourline{min-width:36rem}
-  .archive nav:not(#sub){grid-template-columns:repeat(2,1fr)}
+  .archive nav{padding-bottom:.25rem}
+  .archive nav:not(#sub){grid-template-columns:repeat(4,auto);padding-top:0}
+  #sub{gap:0 .25rem}#sub a{padding:0 .5rem}
+  #sub .namelong{display:none}#sub .namebrief{display:inline}
+  .archive header>.back{order:1;margin-left:auto}
+  .archive main{padding-top:.25rem}
   .siderow{grid-template-columns:1.25rem minmax(0,1fr) 5.75rem 2.75rem}
 }
 @media print{.daybar,#dayback,#siderows .print,#sidebar,#charthours .kinds{display:none!important}.daymapbox{position:static}.daygrid{display:block}.stationmap.daymap.upright{height:26rem}}

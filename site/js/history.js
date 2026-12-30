@@ -102,6 +102,7 @@ export const slots = (list, variable) => list.map((s) => {
 export const inPlace = (list, area) => list.filter((s) => s.area && (s.area === area || (area in REGIONS && regionOf(s.area) === area)));
 const day = (d) => `${+d.slice(8)} ${SHORT[d.slice(5, 7) - 1]} ${d.slice(0, 4)}`;
 const upper = (s) => s[0].toUpperCase() + s.slice(1);
+const monthOnly = (key) => upper(periodName(key).split(" ")[0]); // the title has the year
 const stat = (title, value, note) => `<div class="stat"><span>${title}</span><strong>${value}</strong><small>${note}</small></div>`;
 const status = { ativa: "ativa no SNIRH", extinta: "extinta", desativada: "desativada", suspensa: "suspensa" };
 
@@ -215,14 +216,14 @@ export function periodHtml(s, rows, at, years, near, to = (key) => link(s.id, ke
   return `<section><h3>${at ? upper(periodName(at)) : "Ano a ano"}</h3>
       <div class="statbar"><label class="year">Ano<select id="histyear" data-id="${s.id}">${all ? '<option value="">Todos</option>' : ""}${[...years].reverse().map((y) => `<option${y === year ? " selected" : ""}>${y}</option>`).join("")}</select></label>
         ${near.map((k, n) => (k ? `<a class="step" href="${to(k)}">${n ? `${k.length === 7 ? periodName(k) : k} ›` : `‹ ${k.length === 7 ? periodName(k) : k}`}</a>` : "")).join("")}
-        ${guessed.length && !month ? `<a class="step" href="${link(s.id, at, !full, show)}">${full ? "Mostrar só as medições" : "Mostrar também os meses estimados"}</a>` : ""}</div>
+        ${guessed.length && !month ? `<a class="step" href="${link(s.id, at, !full, show)}">${full ? "Só medições" : "Mostrar meses estimados"}</a>` : ""}</div>
       ${full && !month && guessed.length ? methodHtml(guessed) : ""}
       ${charts.length ? `<div class="duo${size ? " one" : ""}">${charts.map(([k, name, unit, l]) => `<div><h4>${name}, ${unit}</h4>${chart(l, k, name, size)}</div>`).join("")}</div>` : ""}
       ${short.length ? `<p class="muted">Poucos valores para um gráfico: ${short.join(", ")}. ${short.length > 1 ? "Estão" : "Está"} na tabela.</p>` : ""}
       ${partial ? '<p class="muted">Barra às riscas e sinal ≥: faltam dias e o valor é um mínimo. Com mais de 10 % dos dias em falta, o valor só aparece na tabela.</p>' : ""}
       ${doubt ? '<p><strong>? é um valor duvidoso.</strong> Difere muito dos valores das estações vizinhas nesses dias. Mantém-se no registo, mas não conta para os recordes. Pode ser real, por exemplo numa trovoada muito local.</p>' : ""}
       ${columns.length ? `<div class="scroll tall" tabindex="0" role="group" aria-label="Tabela dos valores"><table class="stats${columns.length === 1 ? " narrow" : ""}"><thead><tr><th>${month ? "Dia" : at ? "Mês" : "Ano"}</th>${columns.map(([, n]) => `<th class="n">${n}</th>`).join("")}</tr></thead>
-        <tbody>${(at ? list : [...list].reverse()).filter((x) => columns.some(([k]) => (x.row?.[k] ?? null) !== null)).map((x) => `<tr><td>${open(x.key) ? `<a href="${to(x.key)}">${upper(x.key.length === 4 ? x.key : periodName(x.key))}</a>` : x.key.length === 10 ? day(x.key).slice(0, -5) : upper(periodName(x.key))}</td>${cells(x)}</tr>`).join("")}</tbody></table></div>` : ""}
+        <tbody>${(at ? list : [...list].reverse()).filter((x) => columns.some(([k]) => (x.row?.[k] ?? null) !== null)).map((x) => `<tr><td>${open(x.key) ? `<a href="${to(x.key)}">${x.key.length === 4 ? x.key : monthOnly(x.key)}</a>` : x.key.length === 10 ? day(x.key).slice(0, -5) : monthOnly(x.key)}</td>${cells(x)}</tr>`).join("")}</tbody></table></div>` : ""}
       ${note(has)}</section>`;
 }
 
@@ -231,14 +232,14 @@ export function stationHtml(s, rows, at, years, { full = false, method = [], dro
   const month = at.length === 7, year = at.slice(0, 4), i = years.indexOf(year);
   const near = month ? [-1, 1].map((n) => new Date(Date.UTC(+year, +at.slice(5) - 1 + n, 1)).toISOString().slice(0, 7)).map((k) => (years.includes(k.slice(0, 4)) ? k : null)) : at ? [years[i - 1], years[i + 1]] : [];
   const choice = pick(rows, at, asked), { show } = choice, less = lessRain(s), measured = (n) => (n ? stat("Dias medidos", fmt(n, 0), `${fmt(n / 365.25, 0)} anos somados`) : "");
-  const cards = { rain: `${s.rain_year === null ? "" : stat("Chuva por ano, média", `${fmt(s.rain_year, 0)}\u00a0mm`, `${s.years} anos completos`)}${s.rain_max === null ? "" : stat("Dia com mais chuva", `${fmt(s.rain_max)}\u00a0mm`, day(s.rain_max_day))}${measured(s.days_rain)}`,
+  const cards = { rain: `${s.rain_year === null ? "" : stat("Média por ano", `${fmt(s.rain_year, 0)}\u00a0mm`, `${s.years} anos completos`)}${s.rain_max === null ? "" : stat("Dia mais chuvoso", `${fmt(s.rain_max)}\u00a0mm`, day(s.rain_max_day))}${measured(s.days_rain)}`,
     temp: `${s.tmax === null ? "" : stat("Mais alta", `${fmt(s.tmax)}\u00a0°C`, day(s.tmax_day))}${s.tmin === null ? "" : stat("Mais baixa", `${fmt(s.tmin)}\u00a0°C`, day(s.tmin_day))}${measured(s.days_temp)}`,
     wind: `${(s.wind_max ?? null) === null ? "" : stat("Vento mais forte", `${fmt(s.wind_max, 0)}\u00a0km/h`, day(s.wind_max_day))}${measured(s.days_wind)}` }[show || "rain"] ?? "";
   const quality = !show || show === "rain" ? qualityHtml(loss, less, shift) : "";
   return `<p><a href="#estacoes">Todas as estações</a>${at ? ` › <a href="${link(s.id, "", full, show)}">${esc(s.name)}</a>` : ""}${month ? ` › <a href="${link(s.id, year, false, show)}">${year}</a>` : ""}</p>
     <p class="muted">${s.source === "IPMA" ? "Série longa do IPMA" : `Estação ${esc(s.code)} do SNIRH${s.status ? `, ${status[s.status] ?? esc(s.status)}` : ""}`}${s.area ? `, ${esc(areaName(s.area))}` : ""}${s.altitude !== null ? `, ${fmt(s.altitude, 0)} m de altitude` : ""}. Valores de ${s.from.slice(0, 4)} a ${s.to.slice(0, 4)}.${s.now ? ` <a href="#estacao=${s.now}">Valores desde dezembro de 2026</a>` : ""}</p>
     ${pickerHtml(choice, (g) => link(s.id, at, full, g), compareLink(s, periods, show, year))}
-    ${at || !(cards || quality) ? "" : `<section><h3>Toda a série</h3>${cards ? `<div class="cards">${cards}</div>` : ""}${quality}</section>`}
+    ${at || !(cards || quality) ? "" : `<section><h3>Toda a série</h3>${cards ? `<div class="cards three">${cards}</div>` : ""}${quality}</section>`}
     ${at && show === "rain" ? shiftHtml(shift.filter((r) => r.to >= at && r.from.slice(0, at.length) <= at)) : ""}
     ${periodHtml(s, rows, at, years, near, (key) => link(s.id, key, full, show), { full, method, all: true, show, note: (has) => `<p class="muted">${s.source === "IPMA" ? `${has("temp") ? "Temperatura média: ponto médio entre a mínima e a máxima. " : ""}As séries longas reúnem por vezes locais e instrumentos diferentes da mesma estação.`
     : `${full && !month ? "" : "Só valores desta estação. "}${has("rain") ? "A chuva de um dia corresponde às 24 h que terminam às 09:00 desse dia. " : ""}${s.excluded ? `O controlo de qualidade desta página retirou ${fmt(s.excluded, 0)} valores impossíveis, repetidos ou muito diferentes das vizinhas.` : "O controlo de qualidade desta página não retirou valores."}`}${has("et0") ? " A evapotranspiração não é medida: é calculada com a temperatura mínima e máxima (fórmula de Hargreaves)." : ""}</p>` })}
