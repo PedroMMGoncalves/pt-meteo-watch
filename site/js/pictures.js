@@ -71,6 +71,11 @@ export function blockOf(day, last) {
 export function pressureUrl({ from, to }) {
   return `https://archive-api.open-meteo.com/v1/archive?latitude=${POINTS.map((p) => p[0]).join()}&longitude=${POINTS.map((p) => p[1]).join()}&start_date=${from}&end_date=${to}&hourly=pressure_msl&models=era5&timeformat=unixtime&timezone=GMT`;
 }
+/** What to say when Open-Meteo refuses for too many requests: it has a limit a minute, an hour and a day. */
+export function limitText(reason = "") {
+  const when = /daily/i.test(reason) ? "amanhã" : /hourly/i.test(reason) ? "na próxima hora" : "daqui a um minuto";
+  return `Sem isóbaras: foi atingido o limite de pedidos ao Open-Meteo. Escolha de novo a hora da carta ${when}.`;
+}
 /** {first: ms, series: one list of hourly values for each point} */
 export function parsePressure(json) {
   if (!Array.isArray(json) || json.length !== POINTS.length) throw new Error("Pressão com formato diferente");

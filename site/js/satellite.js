@@ -96,10 +96,10 @@ export async function get(url, options) {
   for (let attempt = 0; ; attempt++) {
     try {
       const r = await fetch(url, { signal: AbortSignal.timeout(25e3), ...options });
-      if (!r.ok) throw Object.assign(new Error(`HTTP ${r.status}`), { status: r.status });
+      if (!r.ok) throw Object.assign(new Error(`HTTP ${r.status}`), { status: r.status, reason: r.status === 429 ? await r.text().catch(() => "") : "" });
       return r;
     } catch (e) {
-      if (attempt || e.status === 404) throw e;
+      if (attempt || e.status === 404 || e.status === 429) throw e; // another request would only add to the count
       await new Promise((ok) => setTimeout(ok, 1500));
     }
   }

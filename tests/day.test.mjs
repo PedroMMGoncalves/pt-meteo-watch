@@ -94,3 +94,9 @@ test("the map keeps every station inside", () => {
   const [x, y] = dy.project("c", -9.6, 42.2);
   assert.deepEqual([x, y], [0, 0]);
 });
+
+test("the message about too many requests says when to try again", () => {
+  assert.match(pc.limitText('{"reason":"Hourly API request limit exceeded. Please try again in the next hour."}'), /na próxima hora/);
+  assert.match(pc.limitText('{"reason":"Daily API request limit exceeded. Please try again tomorrow."}'), /amanhã/);
+  assert.match(pc.limitText('{"reason":"Minutely API request limit exceeded. Please try again in one minute."}'), /um minuto/);
+});

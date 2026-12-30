@@ -203,7 +203,7 @@ export async function start(root, to, api, turn) {
         if (!live()) return;
         if (values) $("chartlines").innerHTML = pc.chartHtml(values, lines, 960);
         said.isobars = values ? "Isóbaras de 4 em 4 hPa: reanálise ERA5 (ECMWF, Copernicus), por Open-Meteo. É um modelo ajustado às observações da época. A: alta pressão. B: baixa pressão, com o valor aproximado do centro." : "Sem isóbaras para esta hora.";
-      } catch (e) { console.error(e); said.isobars = e.status === 429 ? "O Open-Meteo limita os pedidos: escolha de novo a hora daqui a um minuto para ver as isóbaras." : "Não foi possível carregar as isóbaras."; }
+      } catch (e) { console.error(e); said.isobars = e.status === 429 ? pc.limitText(e.reason) : "Não foi possível carregar as isóbaras."; }
     };
     tell();
     await Promise.all([sky, isobars].map((f) => f().then(() => { if (live()) tell(); })));
