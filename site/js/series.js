@@ -187,8 +187,9 @@ export function nearest([lat, lon], stations) {
 // -------------------------------------------------------------------- loading
 
 const KEEP = 10 * 60e3;
-// Stations of today that continue a long series of IPMA (scripts/build_history.py), and its first year
-export const LONG = { 1200522: ["522", 1865], 1200535: ["535", 1856], 1200554: ["554", 1966], 1200562: ["562", 1901], 1200568: ["568", 1883], 1200570: ["205", 1950], 1200571: ["571", 1950], 1200575: ["575", 1950] };
+// Stations of today that continue a long series of IPMA (scripts/build_history.py), with its first and last years
+export const LONG = { 1200522: ["522", 1865, 2018], 1200535: ["535", 1856, 2018], 1200554: ["554", 1966, 2018], 1200562: ["562", 1901, 2018], 1200568: ["568", 1883, 2018], 1200570: ["205", 1950, 2018], 1200571: ["571", 1950, 2018],
+  1200575: ["575", 1950, 2018], 1210611: ["11", 1879, 2019], 1210707: ["107", 1950, 2018], 1210734: ["132", 1955, 2018], 1210770: ["170", 1950, 2018], 1240546: ["546", 1863, 2010] };
 const config = { archive: "", redraw() {} };
 const loaded = new Map(); // station: {t, data} or {t, loading}
 let official = null; // normals of IPMA

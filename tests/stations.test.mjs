@@ -177,3 +177,16 @@ test("the closest long record: near enough, long enough and of SNIRH only", asyn
   assert.equal(longRecord(at, list.slice(3)), null);
   assert.match(longText(longRecord(at, list), "#x"), /a 11 km, de 1932 a 2024/);
 });
+
+test("the page and the history agree on the stations that continue a long series", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { LONG } = await import("../site/js/series.js"), { OLD, longRecord, longText } = await import("../site/js/networks.js");
+  const text = readFileSync(new URL("../scripts/build_history.py", import.meta.url), "utf8");
+  const made = [...text.slice(text.indexOf("LONG = {"), text.indexOf("LISBON =")).matchAll(/"(\w+)": \("[^"]+", [-\d.]+, [-\d.]+, \d+, "(\d*)"\)/g)].map((m) => [m[1], m[2]]);
+  assert.equal(made.length, 17);
+  assert.deepEqual(made.filter(([, now]) => now).sort((a, b) => a[1] - b[1]), Object.entries(LONG).map(([now, [code]]) => [code, now]));
+  assert.deepEqual(made.filter(([, now]) => !now).map(([code]) => `ipma-${code}`).sort(), OLD.map((s) => s.id).sort());
+  assert.equal(LONG[1240546][0], "546"); // Serra do Pilar
+  const evora = longRecord({ lat: 38.5365, lon: -7.8879 }, []);
+  assert.match(longText(evora, "x"), /Évora<\/a> \(IPMA\), a 4 km, de 1871 a 2008\. Pode não ser a mesma estação/);
+});

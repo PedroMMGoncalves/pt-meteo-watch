@@ -54,12 +54,13 @@ SERIES = {"rain": "413026594", "tavg": "490270830", "tmax": "1852", "tmin": "185
           "humidity": "439882260", "radiation": "490269378", "evaporation": "100733600"}
 WORKERS = 4              # requests at the same time: a public service
 # Position, from the description in each file. Ponta Delgada has the position of another station
-# there, so its own is used. `now` is the station of today that continues the same series.
-LONG = {"11": ("Montalegre", 41.82, -7.78, 1005, ""), "107": ("Coimbra, Bencanta", 40.20, -8.45, 35, ""),
-        "132": ("Santarém, Fonte Boa", 39.20, -8.73, 73, ""), "170": ("Setúbal", 38.53, -8.88, 35, ""),
+# there, so its own is used. `now` is the station of today with the same
+# place in its name. The other four are in OLD, in site/js/networks.js.
+LONG = {"11": ("Montalegre", 41.82, -7.78, 1005, "1210611"), "107": ("Coimbra, Bencanta", 40.20, -8.45, 35, "1210707"),
+        "132": ("Santarém, Fonte Boa", 39.20, -8.73, 73, "1210734"), "170": ("Setúbal", 38.53, -8.88, 35, "1210770"),
         "205": ("Castelo Branco", 39.84, -7.48, 386, "1200570"), "320": ("Angra do Heroísmo", 38.66, -27.23, 52, ""),
         "360": ("Ponta Delgada", 37.74, -25.67, 36, ""), "522": ("Funchal", 32.63, -16.88, 58, "1200522"),
-        "535": ("Lisboa, Geofísico", 38.717, -9.149, 77, "1200535"), "546": ("Porto, Serra do Pilar", 41.13, -8.60, 93, ""),
+        "535": ("Lisboa, Geofísico", 38.717, -9.149, 77, "1200535"), "546": ("Porto, Serra do Pilar", 41.13, -8.60, 93, "1240546"),
         "549": ("Coimbra, Geofísico", 40.207, -8.417, 141, ""), "554": ("Faro", 37.017, -7.967, 8, "1200554"),
         "557": ("Évora", 38.57, -7.90, 309, ""), "562": ("Beja", 38.02, -7.87, 246, "1200562"),
         "568": ("Penhas Douradas", 40.42, -7.55, 1380, "1200568"), "571": ("Portalegre", 39.294, -7.421, 597, "1200571"),

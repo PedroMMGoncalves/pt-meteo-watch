@@ -15,13 +15,18 @@ export function ofField(field) {
 /** Why a network cannot be chosen for a variable. */
 export const missing = (variable) => (netsOf(variable).length === 1 ? "Só o IPMA tem esta variável." : has(variable, "A") ? "" : "Os aeródromos só têm vento.");
 
-/** Closest station of SNIRH with a long record, for one of IPMA whose own is still short. */
+/** Long series of IPMA that no station of today surely continues (scripts/build_history.py). */
+export const OLD = [["320", "Angra do Heroísmo", 38.66, -27.23, "1865", "2010"], ["360", "Ponta Delgada", 37.74, -25.67, "1865", "2010"], ["549", "Coimbra, Geofísico", 40.207, -8.417, "1865", "2010"], ["557", "Évora", 38.57, -7.9, "1871", "2008"]]
+  .map(([code, name, lat, lon, from, to]) => ({ id: `ipma-${code}`, source: "IPMA", name, lat, lon, from, to }));
+/** Closest long record, for a station of IPMA whose own is still short: a series of IPMA up to 10 km
+ *  away, or else a station of SNIRH. */
 export function longRecord({ lat, lon }, list, { km = 20, years = 20 } = {}) {
-  const near = list.filter((s) => s.id.startsWith("snirh-") && s.lat !== null && s.from && s.to.slice(0, 4) - s.from.slice(0, 4) >= years)
-    .map((s) => ({ s, km: 111.2 * Math.hypot(lat - s.lat, (lon - s.lon) * Math.cos((lat * Math.PI) / 180)) })).sort((a, b) => a.km - b.km)[0];
-  return near && near.km <= km ? near : null;
+  const nearest = (some, most) => some.map((s) => ({ s, km: 111.2 * Math.hypot(lat - s.lat, (lon - s.lon) * Math.cos((lat * Math.PI) / 180)) })).filter((x) => x.km <= most).sort((a, b) => a.km - b.km)[0] ?? null;
+  return nearest(OLD, 10) ?? nearest(list.filter((s) => s.id.startsWith("snirh-") && s.lat !== null && s.from && s.to.slice(0, 4) - s.from.slice(0, 4) >= years), km);
 }
-export const longText = ({ s, km }, href) => `Histórico mais próximo: <a href="${href}">${s.name.replace(/[<&]/g, "")}</a> (SNIRH), a ${Math.max(1, Math.round(km))} km, de ${s.from.slice(0, 4)} a ${s.to.slice(0, 4)}. É outra estação: os valores podem ser diferentes.`;
+/** The place of the old series of IPMA is not exact, so they may be of the same station. */
+export const notSame = (s) => (s.source === "IPMA" ? "Pode não ser a mesma estação" : "É outra estação");
+export const longText = ({ s, km }, href) => `Histórico mais próximo: <a href="${href}">${s.name.replace(/[<&]/g, "")}</a> (${s.source === "IPMA" ? "IPMA" : "SNIRH"}), a ${Math.max(1, Math.round(km))} km, de ${s.from.slice(0, 4)} a ${s.to.slice(0, 4)}. ${notSame(s)}: os valores podem ser diferentes.`;
 /** The way from a station on the map to its statistics, the same for the three networks. */
 export const toStats = (href, what, more = "") => `<div class="tostats"><a class="cta" href="${href}">Estatísticas desta estação</a><small>${what}</small>${more ? `<small>${more}</small>` : ""}</div>`;
 

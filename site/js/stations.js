@@ -4,7 +4,7 @@
 import * as hs from "./history.js";
 import { areaAt, areaName, dayClock, esc, fmt } from "./model.js";
 import { AERODROMES, chart, wire } from "./metar.js";
-import { icon, NETS } from "./networks.js";
+import { icon, NETS, notSame } from "./networks.js";
 import { areaOptions, periodName, placeName } from "./stats.js";
 
 export const link = (id, at = "", show = "") => `#estacao=${id}${at ? `&em=${at}` : ""}${show ? `&ver=${show}` : ""}`;
@@ -17,7 +17,7 @@ const plain = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerC
 export function join(today, old, silent = []) {
   const long = new Map(old.filter((s) => s.now).map((s) => [s.now, s])), here = new Set(today.map((s) => s.id)), off = new Set(silent.map((s) => s.id));
   const years = (n) => (n >= 365 ? `${fmt(n / 365.25, 0)} ${n < 548 ? "ano" : "anos"}` : `${fmt(n, 0)} dias`);
-  return [...today.map((s) => ({ net: "I", id: s.id, name: s.name, area: s.area, lat: s.lat, lon: s.lon, href: link(s.id), from: long.get(s.id)?.from.slice(0, 4) ?? FIRST, to: "hoje",
+  return [...today.map((s) => ({ net: "I", id: s.id, name: s.name, area: s.area, lat: s.lat, lon: s.lon, href: link(s.id), from: long.get(s.id)?.from.slice(0, 4) ?? FIRST, to: "hoje", gap: long.get(s.id)?.to.slice(0, 4),
       has: off.has(s.id) ? (s.last === null ? "Nunca enviou dados" : "Deixou de enviar dados") : [["temp", "temperatura"], ["rain", "chuva"], ["wind", "vento"], ["pressure", "pressão"]].filter(([k]) => s[k] !== null).map(([, n]) => n).join(", ") })),
     ...Object.entries(AERODROMES).map(([id, [name, lat, lon]]) => ({ net: "A", id, name, area: null, lat, lon, href: link(id), from: FIRST, to: "hoje", has: "vento e rajadas" })),
     ...old.filter((s) => !here.has(s.now)).map((s) => ({ net: s.source === "IPMA" ? "I" : "S", id: s.id, name: s.name, area: s.area, lat: s.lat, lon: s.lon, href: hs.link(s.id), from: s.from.slice(0, 4), to: s.to.slice(0, 4),
@@ -37,7 +37,7 @@ export function listHtml(all, { area, net }, features) {
       <ul class="keys2">${[["I", "full", "#fff"], ["A", "open", ""], ["S", "full", "#3E9FCF"]].map(([k, look, color]) => `<li>${icon(k, look, color)} ${NETS[k]} (${count(k)})</li>`).join("")}</ul>
       ${area === "c" && mean && net !== "S" && net !== "A" ? `<p><a href="${mean.href}">Média de Portugal continental desde 1931</a> (IPMA)</p>` : ""}
       ${list.length ? `<div class="scroll tall" tabindex="0" role="group" aria-label="Tabela das estações"><table class="stats"><thead><tr><th scope="col">Estação</th><th scope="col">Período</th><th scope="col">Valores</th></tr></thead>
-      <tbody>${list.map((s) => `<tr data-name="${esc(plain(s.name))}"><td><a href="${s.href}">${esc(s.name)}</a><small>${icon(s.net, "open")} ${s.net === "A" ? "Aeródromo" : NETS[s.net]}, ${esc(areaName(s.area))}</small></td><td>${s.from === s.to ? s.from : `${s.from} a ${s.to}`}</td><td>${s.has || "–"}</td></tr>`).join("")}</tbody></table></div>` : `<p>Sem estações desta rede neste local.</p>`}
+      <tbody>${list.map((s) => `<tr data-name="${esc(plain(s.name))}"><td><a href="${s.href}">${esc(s.name)}</a><small>${icon(s.net, "open")} ${s.net === "A" ? "Aeródromo" : NETS[s.net]}, ${esc(areaName(s.area))}</small></td><td>${s.gap ? `${s.from} a ${s.gap} e desde ${FIRST}` : s.from === s.to ? s.from : `${s.from} a ${s.to}`}</td><td>${s.has || "–"}</td></tr>`).join("")}</tbody></table></div>` : `<p>Sem estações desta rede neste local.</p>`}
       <p class="muted">Os anos do SNIRH são a soma dos dias com valores: quase todas as séries têm falhas. O arquivo das estações do IPMA e dos aeródromos começou em dezembro de 2026.</p></section>`;
 }
 
@@ -66,9 +66,9 @@ export function periodOf({ periods }, at) {
 const best = (days, k, low) => days.filter((r) => (r[k] ?? null) !== null).reduce((a, r) => (!a || (low ? r[k] < a[k] : r[k] > a[k]) ? r : a), null);
 export function ipmaHtml(s, record, at, long, silent, older = null, asked = "") {
   const { days, periods } = record, [hot, cold, wet, wind] = [best(days, "tmax"), best(days, "tmin", true), best(days, "rain"), best(days, "wind_max")], year = at.slice(0, 4), years = [...new Set(periods.map((r) => r.period.slice(0, 4)))];
-  const few = days.length < FEW, choice = few ? { have: [], show: "" } : hs.pick(at.length === 7 ? days : periods, at, asked), { show } = choice, n = days.length;
+  const n = days.filter((r) => !r.part || (r.temp ?? null) !== null).length, few = n < FEW, choice = few ? { have: [], show: "" } : hs.pick(at.length === 7 ? days : periods, at, asked), { show } = choice; // a day with some hours only is not counted
   const intro = `<p><a href="#estacoes">Todas as estações</a>${at.length === 7 && !few ? ` › <a href="${link(s.id, year, show)}">${year}</a>` : ""}</p>
-    <p class="muted">Estação do IPMA, ${esc(areaName(s.area))}. ${n ? `${fmt(n, 0)} ${n === 1 ? "dia" : "dias"} de dados, desde ${periodName(days[0].date)}.` : ""}</p>${long ? `<div class="tostats"><a class="cta" href="${hs.link(long.id)}">Série longa, de ${long.from.slice(0, 4)} a ${long.to.slice(0, 4)}</a></div>` : older ? `<div class="tostats"><a class="cta" href="${hs.link(older.s.id)}">Histórico de ${esc(older.s.name)}, de ${older.s.from.slice(0, 4)} a ${older.s.to.slice(0, 4)}</a><small>Estação do ${older.s.source === "IPMA" ? "IPMA" : "SNIRH"} a ${Math.max(1, Math.round(older.km))} km. É outra estação: os valores podem ser diferentes.</small></div>` : ""}${silent ? `<p>Esta estação está ${esc(silent)}.</p>` : ""}`;
+    <p class="muted">Estação do IPMA, ${esc(areaName(s.area))}. ${n ? `${fmt(n, 0)} ${n === 1 ? "dia" : "dias"} de dados, desde ${periodName(days[0].date)}.` : ""}</p>${long ? `<div class="tostats"><a class="cta" href="${hs.link(long.id)}">Série longa, de ${long.from.slice(0, 4)} a ${long.to.slice(0, 4)}</a></div>` : older ? `<div class="tostats"><a class="cta" href="${hs.link(older.s.id)}">Histórico de ${esc(older.s.name)}, de ${older.s.from.slice(0, 4)} a ${older.s.to.slice(0, 4)}</a><small>Estação do ${older.s.source === "IPMA" ? "IPMA" : "SNIRH"} a ${Math.max(1, Math.round(older.km))} km. ${notSame(older.s)}: os valores podem ser diferentes.</small></div>` : ""}${silent ? `<p>Esta estação está ${esc(silent)}.</p>` : ""}`;
   if (!days.length) return `${intro}<section><p>O arquivo ainda não tem dias com valores desta estação.</p></section>`;
   const card = (title, r, k, unit, digits = 1) => (r ? `<div class="stat"><span>${title}</span><strong>${fmt(r[k], digits)}\u00a0${unit}</strong><small>${periodName(r.date)}</small></div>` : "");
   const list = at.length === 7 ? days.filter((r) => r.date.startsWith(at)) : periods.filter((r) => r.period.length === 7 && r.period.startsWith(at));

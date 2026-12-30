@@ -1703,7 +1703,7 @@ function chart(rows) {
 function statsLink(s) {
   const long = sr.LONG[s.id], near = long ? null : nt.longRecord(s, [...(state.snirh?.values() ?? [])]);
   return nt.toStats(`episodios.html#estacao=${s.id}`, "Médias, extremos e valores por dia, mês e ano, desde dezembro de 2026",
-    long ? `<a href="episodios.html#historico=ipma-${long[0]}">Série longa do IPMA, desde ${long[1]}</a>` : near ? nt.longText(near, `episodios.html#historico=${near.s.id}`) : "");
+    long ? `<a href="episodios.html#historico=ipma-${long[0]}">Série longa do IPMA, de ${long[1]} a ${long[2]}</a>` : near ? nt.longText(near, `episodios.html#historico=${near.s.id}`) : "");
 }
 function drawStation() {
   const el = $("station"), s = state.stations.get(state.station), other = state.snirh?.get(state.station);
