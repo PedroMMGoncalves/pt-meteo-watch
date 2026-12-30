@@ -6,10 +6,12 @@ data/snirh. The tests, means, estimated months and drought index are then made b
 .github/workflows/history.yml.
 
 Usage:
-    python scripts/snirh.py update    # download, commit and push: use a clone only for this
+    python snirh.py update CLONE    # download, commit and push: use a clone only for this
     python scripts/snirh.py state RAW OUT    # last value of each series, for the next download
 
-scripts/install_snirh.ps1 makes the clone and the daily task of Windows. The start of each
+scripts/install_snirh.ps1 makes the clone and the daily task of Windows. The task runs a copy of
+the scripts outside the clone, so that a change on GitHub never runs on the computer by itself.
+The clone has only data, and CLONE cannot be the folder of the running script. The start of each
 download is the last value on GitHub, so days without the computer are recovered.
 New stations and sensors are found from the lists of SNIRH, which are kept in data/snirh/lists.
 
@@ -33,7 +35,8 @@ from pathlib import Path
 from archive import to_csv
 from build_history import LINE, SERIES, WORKERS, ask, data_url, fetch_lists, listed_stations, series_text, stations, values
 
-ROOT = Path(__file__).resolve().parents[1]
+CODE = Path(__file__).resolve().parents[1]
+ROOT = CODE              # the clone; `update` changes it to CLONE
 STATE = "https://raw.githubusercontent.com/PedroMMGoncalves/pt-meteo-watch/history/snirh.json"
 AGAIN = 45               # days read again, because values arrive late
 ACTIVE = 400             # days without values after which a series is asked for only once in ROUND days
@@ -200,11 +203,16 @@ def make_state(raw: Path, out: Path) -> None:
 
 
 def main() -> int:
+    global ROOT
     if sys.argv[1:2] == ["state"]:
         make_state(Path(sys.argv[2]), Path(sys.argv[3]))
         return 0
-    if sys.argv[1:] != ["update"]:
+    if len(sys.argv) != 3 or sys.argv[1] != "update":
         print(__doc__)
+        return 2
+    ROOT = Path(sys.argv[2]).resolve()
+    if ROOT == CODE or not (ROOT / ".git").exists():
+        print("CLONE has to be another folder, with a clone")
         return 2
     if sys.stdout is None:   # started by the task, without a window
         sys.stdout = sys.stderr = (ROOT.parent / "snirh.log").open("w", encoding="utf-8", buffering=1)

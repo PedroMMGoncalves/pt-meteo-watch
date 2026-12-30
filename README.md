@@ -438,12 +438,13 @@ git clone https://github.com/PedroMMGoncalves/pt-meteo-watch.git
 powershell -ExecutionPolicy Bypass -File pt-meteo-watch\scripts\install_snirh.ps1
 ```
 
-The task runs every day at 10:30, or when the computer is on again. Nothing is kept only on
+The task runs a copy of the scripts, made by the installer outside the clone: a change on GitHub does not run on
+that computer until somebody reads it and runs the installer again. The task runs every day at 10:30, or when the computer is on again. Nothing is kept only on
 that computer: each download starts 45 days before the last value on GitHub, so missed days
 are recovered. After 7 days without new values, the workflow opens an issue. New
 stations of SNIRH are added when they appear in its list; series without values for 400 days,
-or never seen, are asked for once in 30 days. On other systems, run `python scripts/snirh.py update` in a
-clone used only for this.
+or never seen, are asked for once in 30 days. On other systems, run `python scripts/snirh.py update CLONE`, where
+CLONE is another clone, used only for this.
 
 | `data/snirh/YYYY-MM.csv` | |
 |---|---|
@@ -640,9 +641,9 @@ python -m http.server -d site   # dashboard at http://localhost:8000
 - The shape tells where a value comes from: solid line and full dot, measured; dashed line,
   model; hollow dot, estimated; coloured band, warned by IPMA. Yellow, orange and red are only
   for IPMA warnings.
-- Logos in the footer name the origin of the data. The Copernicus logo is used unaltered under its
-  [licence](https://www.copernicus.eu/en/access-data/copyright-and-licences). EUMETSAT is named in text,
-  because its logo needs written authorisation.
+- Logos in the footer name the origin of the data. Only the logo of IPMA is used. Copernicus is
+  named in text, because its [terms](https://www.copernicus.eu/en/access-data/copyright-and-licences) limit its use beside other logos, and
+  EUMETSAT too, because its logo needs written authorisation.
 - Four fixed words in the page: avisado, medido, previsto, estimado.
 - First what happens, then when, then the source. Missing data are named, never shown as calm weather.
 

@@ -31,7 +31,7 @@ button{border:0;background:none;padding:0;text-align:left}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 header a b{display:none;font-weight:400}
 /* Icons take the colour of the text beside them. */
-.pick>span::before,.tool::before,#plays button::before,#legendtoggle::before,.enlarge::before,.glyph::before{content:"";flex:none;width:1.125rem;height:1.125rem;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
+.pick>span::before,.tool::before,#plays button::before,#legendtoggle::before,#layersbtn::before,.enlarge::before,.glyph::before{content:"";flex:none;width:1.125rem;height:1.125rem;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
 .tool.radar{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 12 18.500 5.500M12 3a9 9 0 1 0 9 9M12 7.500a4.500 4.500 0 1 0 4.500 4.500'/%3E%3C/svg%3E")}
 .sat{--i:var(--sat)}.model{--i:var(--model)}.gauge{--i:var(--gauge)}.hazard{--i:var(--hazard)}.iso{--i:var(--iso)}.front{--i:var(--front)}.info{--i:var(--info)}.enlarge{--i:var(--zoom)}
 /* One symbol for each phenomenon. */
@@ -44,7 +44,8 @@ header a b{display:none;font-weight:400}
 .hot{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.400 1.400M17.600 17.600 19 19M5 19l1.400-1.400M17.600 6.400 19 5'/%3E%3C/svg%3E")}
 .cold{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 14V5a2 2 0 1 1 4 0v9a4 4 0 1 1-4 0zM18 5h4M18 9h3'/%3E%3C/svg%3E")}
 .other{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4 2.500 20h19zM12 10v4M12 17v.1'/%3E%3C/svg%3E")}
-#legendtoggle{--i:var(--layers)}#plays button{--i:var(--play)}#plays button[aria-pressed=true]{--i:var(--pause)}
+#legendtoggle,#layersbtn{--i:var(--layers)}
+#layersbtn{display:none}#plays button{--i:var(--play)}#plays button[aria-pressed=true]{--i:var(--pause)}
 select{appearance:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%239AD8F0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2 4 4 4 4-4'/%3E%3C/svg%3E") right .75rem center/.75rem no-repeat var(--bg);padding-right:2rem!important}
 button,select,.pick{transition:background-color .15s,border-color .15s}
 
@@ -434,7 +435,17 @@ footer>div{max-width:95rem}
 /* Phones, upright or sideways, and small tablets: controls and legends go below the map. The same condition is in small(), in app.js. */
 @media (max-width:53.6875em),(max-width:62.5em) and (max-height:31.25em){
   :root{--name:7.375rem}
-  main{--maph:clamp(18rem,46svh,40rem);--bar:0rem}
+  /* The panel comes right after the map: the timeline is long and its times are in the headline. */
+  main{--maph:clamp(17rem,40svh,40rem);--bar:0rem;grid-template-areas:"head" "map" "side" "time"}
+  #layersbtn{display:flex;align-items:center;gap:.5rem;width:calc(100% - 1.75rem);min-height:2.75rem;margin:.5rem .875rem 0;padding:0 .75rem;border:1px solid var(--line);border-radius:.5rem;color:var(--link)}
+  #layersbtn::after{content:"";flex:none;margin-left:auto;width:.4375rem;height:.4375rem;border:solid var(--link);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px)}
+  #layersbtn[aria-expanded=true]::after{transform:rotate(225deg) translate(-2px,-2px)}
+  #layersbtn[aria-expanded=false]+#controls{display:none}
+  #mapnow button,#legendtoggle,#stationlist .link,.scalebox summary,.scalebox button,.bar button{min-height:2.75rem}
+  .scale{height:4rem}
+  #rows{max-height:none}
+  #slider{height:2.75rem}
+  .axis>.muted{padding-bottom:.875rem}
   header{min-height:3rem;padding:.5rem .875rem;gap:.25rem .75rem}
   .about{display:none}
   /* All the tabs in sight, three on each line. */

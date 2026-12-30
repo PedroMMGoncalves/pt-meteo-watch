@@ -129,6 +129,19 @@ function createMaps() {
   assignRegions();
 }
 
+/** The main map around the chosen district or island. For the rest, the whole region. */
+function fitPlace() {
+  const slot = slots[0], group = state.place.group;
+  fit(slot);
+  if (!slot || !group || !slot.el.clientWidth) return;
+  const areas = myAreas(), towns = state.towns.filter((t) => t.group === group), box = L.latLngBounds(towns.map((t) => t.at)).pad(0.15);
+  // An area of the islands can have several of them, so there only the municipalities count
+  if (state.place.region === "c") for (const layer of slot.areas.getLayers()) if (areas.includes(layer.feature.properties.code)) box.extend(layer.getBounds());
+  const side = small() ? 16 : 60 * unit(), left = small() || slot.el.clientWidth < 1000 * unit() ? side : 290 * unit(); // the boxes of the islands
+  // Closer than this the satellite image is a blur, and the districts around are lost
+  slot.map.fitBounds(box, { animate: false, maxZoom: slot.map.getMinZoom() + 1.5, paddingTopLeft: [left, side], paddingBottomRight: [small() ? 16 : slot.el.clientWidth > 780 * unit() ? 296 * unit() : side, side] });
+}
+
 /** The station closest to a touch, up to 22 px away: the symbols are smaller than a finger. */
 function nearMark(point) {
   const [{ map, region }] = slots, inside = L.latLngBounds(sat.bounds(region));
@@ -437,7 +450,9 @@ function setPlace(next, { save = true, move = true } = {}) {
   state.townData = null;
   if (move) {
     state.selected = state.place.group ? { areas: myAreas() } : null;
-    if (state.place.region && state.place.region !== before.region && state.place.region !== state.main && !wide(state.main)) showRegion(state.place.region); else render();
+    const region = state.place.group ? state.place.region : state.place.region !== before.region && !wide(state.main) ? state.place.region || "p" : state.main;
+    if (region !== state.main) showRegion(region); else render();
+    if (state.place.group !== before.group) fitPlace();
     $("said").textContent = $("title").textContent; // for screen readers, only when the person chooses
   }
   state.listAll = false;
@@ -498,7 +513,9 @@ function drawTimeline() {
       return `<b class="${b > 64 && a < 36 ? `inside ${own[0].level} ${m.stateAt(own[0], t)}` : ""}" style="${side};top:${i * lane}rem">${esc(`${m.typeShort(own[0].type)}, ${m.LEVEL_NAME[own.reduce((x, w) => (m.LEVELS[w.level] > m.LEVELS[x] ? w.level : x), "yellow")]}`)}</b>`;
     }).join("");
     const spoken = r.warnings.map((w) => `${m.typeName(w.type)} ${m.LEVEL_NAME[w.level]}, de ${m.dayClock(w.start)} a ${m.dayClock(w.end)}`).join("; ");
-    return `<button type="button" class="row" data-area="${esc(r.area)}" aria-pressed="${chosen.includes(r.area)}" aria-label="${esc(`${m.areaName(r.area)}: ${spoken}`)}" style="height:${count * lane}rem"><span>${mine.includes(r.area) ? "★ " : ""}${esc(m.areaName(r.area))}</span><span class="lanes">${bars}</span></button>`;
+    // One row is at least the size of a finger on a phone, with its bars in the middle
+    const height = small() ? Math.max(2.75, count * lane) : count * lane, off = (height - count * lane) / 2;
+    return `<button type="button" class="row" data-area="${esc(r.area)}" aria-pressed="${chosen.includes(r.area)}" aria-label="${esc(`${m.areaName(r.area)}: ${spoken}`)}" style="height:${height}rem"><span>${mine.includes(r.area) ? "★ " : ""}${esc(m.areaName(r.area))}</span><span class="lanes"${off ? ` style="height:${count * lane}rem"` : ""}>${bars}</span></button>`;
   }).join("");
   const guides = nights.map((n) => `<u style="left:${m.toPos(n, t0)}%"></u>`).join("");
   const empty = shown() ? "Nenhuma área com avisos nos próximos 3 dias." : state.warningsError ? "Avisos indisponíveis." : "";
@@ -1842,7 +1859,8 @@ function listen() {
   let saved = "";
   try { saved = localStorage.getItem("legends") ?? ""; } catch { /* storage blocked */ }
   for (const id of LEGENDS) { $(id).open = !saved.split(",").includes(id); $(id).addEventListener("toggle", saveLegends); }
-  foldLegends(saved.split(",").includes("all"));
+  foldLegends(saved ? saved.split(",").includes("all") : small()); // on a phone they start closed
+  $("layersbtn").onclick = () => $("layersbtn").setAttribute("aria-expanded", String($("layersbtn").getAttribute("aria-expanded") !== "true"));
   $("legendtoggle").onclick = () => { foldLegends(!$("legends").classList.contains("closed")); saveLegends(); };
   $("isobars").onclick = () => { stop(); state.isobars = !state.isobars; state.autoIsobars = false; loadForecast(); };
   $("fronts").onclick = () => { state.fronts = !state.fronts; state.autoFronts = false; stop(); loadFronts(); drawInfo(); };

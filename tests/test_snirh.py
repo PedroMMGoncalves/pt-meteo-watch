@@ -2,6 +2,9 @@
 import datetime as dt
 import sys
 import tempfile
+import re
+import shutil
+import subprocess
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -71,6 +74,29 @@ class Snirh(unittest.TestCase):
             self.assertEqual((old / "x").read_text(), "12:00 a b c")
             with mock.patch.object(s, "fetch_lists"), self.assertRaises(ValueError):
                 s.read_lists(old, {"a", "b", "c", "d"})
+
+
+class Program(unittest.TestCase):
+    """The daily task runs a copy of the scripts, never the clone that follows GitHub."""
+
+    def test_the_copy_has_every_script_it_needs(self):
+        scripts = Path(__file__).resolve().parents[1] / "scripts"
+        listed = re.search(r"foreach \(\$name_ in ([^)]*)\)", (scripts / "install_snirh.ps1").read_text("utf-8"))[1]
+        with tempfile.TemporaryDirectory() as t:
+            for name in re.findall(r"\w+", listed):
+                shutil.copy(scripts / f"{name}.py", t)
+
+            def run(*args):
+                return subprocess.run([sys.executable, "-X", "utf8", str(Path(t) / "snirh.py"), *args], cwd=t, stdin=subprocess.DEVNULL,
+                                      capture_output=True, text=True, encoding="utf-8", timeout=30)
+            self.assertEqual(run("update").returncode, 2)
+            self.assertIn("update CLONE", run().stdout)
+            self.assertIn("another folder", run("update", t).stdout)  # not a clone
+
+    def test_the_task_does_not_run_the_clone(self):
+        text = (Path(__file__).resolve().parents[1] / "scripts/install_snirh.ps1").read_text("utf-8")
+        self.assertIn('$script = Join-Path $program "snirh.py"', text)
+        self.assertNotIn("sparse-checkout set scripts", text)
 
 
 if __name__ == "__main__":
