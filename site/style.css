@@ -462,7 +462,6 @@ footer{display:flex;gap:1.5rem;align-items:flex-start;margin-top:1rem;padding:1.
 footer>div{max-width:95rem}
 .name{display:grid;gap:.125rem}
 .name h1{line-height:1.1}
-.about{font-size:var(--fs-2);line-height:1.1}
 .logos{display:grid;flex:none;gap:.5rem;width:9.75rem}
 .logos .logo{display:grid;place-items:center;box-sizing:border-box;width:100%;min-height:2.625rem}
 .logos .dark{padding:.375rem;border:1px solid #2B3C46;background:none;color:var(--text,#EFF5F7);font-weight:600;letter-spacing:.04em;text-decoration:none}
@@ -528,7 +527,6 @@ footer>div{max-width:95rem}
   .closed #scales{display:block}
   .axis>.muted{padding-bottom:.875rem}
   header{min-height:3rem;padding:.5rem .875rem;gap:.25rem .75rem}
-  .about{display:none}
   /* All the tabs in sight, three on each line. */
   #tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:.375rem;border:0}
   #tabs button{display:flex;align-items:center;justify-content:center;gap:.5rem;min-height:2.75rem;padding:.25rem;border:1px solid var(--line);border-radius:.5rem;text-align:left}

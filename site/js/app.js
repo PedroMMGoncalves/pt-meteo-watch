@@ -734,7 +734,7 @@ function drawEstimate(field, scale, hour, recordOf) {
   }
   const { said } = main.layers.estimate, names = { c: "continente", a: "Açores", m: "Madeira" };
   return `${said.length ? '<small class="keep only">A cor do fundo é um mapa estimado</small>' : ""}<small>${said.length ? `Mapa estimado entre estações${field === "temp" ? ", com a altitude" : ". Tracejado: de 1 em 1 hPa"}. Erro típico nesta hora: ${said.map(([r, x]) => `${fmt(x.error)} ${scale.unit} (${names[r]}, ${x.stations.length} estações)`).join("; ")}`
-    : "Estações a menos para estimar o mapa desta região"}</small>${button}`;
+    : "Estações insuficientes para estimar o mapa desta região"}</small>${button}`;
 }
 const range = (a, b, step) => Array.from({ length: Math.floor((b - a) / step) + 1 }, (_, i) => a + i * step);
 async function loadEstimate() {
@@ -763,7 +763,7 @@ const DOTS_INFO = {
   gust: `<p><strong>Rajadas em aeródromos</strong></p><p>Rajadas comunicadas pelos aeródromos (METAR), em geral de meia em meia hora. As estações do IPMA só publicam o vento médio.</p>
     <p class="muted">A rajada só é comunicada quando se destaca do vento médio, em regra 19 km/h ou mais acima dele. Sem rajada comunicada não quer dizer sem vento nem zero. O comunicado descreve os 10 min anteriores, por isso podem faltar rajadas entre comunicados, e o aeródromo não representa o distrito. Os dados chegam pelo arquivo, com uma a várias horas de atraso.</p>`,
   rain7: `<p><strong>Chuva em 7 e 30 dias</strong></p><p>Soma das horas medidas em cada estação, até à última hora do arquivo. Não muda com a linha do tempo.</p>
-    <p class="muted">As horas em falta não são estimadas. Quando faltam, o valor é um mínimo: pode ter chovido mais. O arquivo começou em 27 de dezembro de 2026. Os valores são só do local da estação.</p>`,
+    <p class="muted">As horas em falta não são estimadas. Quando faltam, o valor é um mínimo: pode ter chovido mais. O arquivo começou a 27 de dezembro de 2026. Os valores são só do local da estação.</p>`,
 };
 DOTS_INFO.rain30 = DOTS_INFO.rain7;
 DOTS_INFO.snirh_rain = DOTS_INFO.snirh_wind = DOTS_INFO.snirh_temp = `<p><strong>Estações do SNIRH</strong></p><p>Rede da Agência Portuguesa do Ambiente. Cada quadrado mostra o último dia recebido dessa estação, que não é o mesmo em todas. Não muda com a linha do tempo.</p>
@@ -796,7 +796,7 @@ function sumPoints(field, scale) {
   });
   const c = state.sums?.size && rs.coverage(state.sums, field);
   return { points, waiting, legend: waiting || (!c ? "<small>O arquivo ainda não tem estes dados</small>" : `<small>${c.whole ? `De ${m.fullClock(c.since)} a ${m.fullClock(c.end)}` : `<strong>O arquivo só cobre ${fmt(c.days)} de ${rs.DAYS[field]} dias</strong>, de ${m.fullClock(c.since)} a ${m.fullClock(c.end)}`}</small>
-    ${key("I", "ring", "Faltam horas: choveu pelo menos isto", "#5FA3FA")}${key("I", "none", "Faltam horas e as medidas não têm chuva, ou sem dados")}
+    ${key("I", "ring", "Faltam horas: valor mínimo", "#5FA3FA")}${key("I", "none", "Sem dados suficientes")}
     <small>${c.enough} de ${c.count} estações com 92 % das horas ou mais. Só no local da estação</small>`) };
 }
 /** The last day of each station, and not the hour of the map. */
@@ -919,7 +919,7 @@ function drawNear() {
   const items = list.slice(0, state.nearAll ? 40 : 4);
   el.innerHTML = (items.length ? items.map((x) => `<button type="button" data-station="${esc(x.id)}"><strong>${fmt(x.value)} ${x.unit}</strong> ${x.label}, ${esc(x.station)}
       <small>${x.level ? `Atinge o critério ${m.LEVEL_NAME[x.level]}` : `Perto do critério amarelo (${fmt(x.limits[0])} ${x.unit})`}, ${x.warned ? "com aviso nessa hora" : "sem aviso nessa hora"}. ${esc(m.areaName(x.area))}, ${m.dayClock(x.t)}</small></button>`).join("")
-    : [...state.series.values()].some((rows) => rows.some((r) => r.rain !== null && r.t > now() - 4 * m.HOUR)) ? "<p>Nenhuma estação perto dos critérios de chuva, nem do de vento médio nos Açores.</p>" : "<p>Sem medições de chuva nas últimas 4 h: não é possível comparar.</p>")
+    : [...state.series.values()].some((rows) => rows.some((r) => r.rain !== null && r.t > now() - 4 * m.HOUR)) ? "<p>Nenhuma estação perto dos critérios de chuva ou, nos Açores, de vento médio.</p>" : "<p>Sem medições de chuva nas últimas 4 h: não é possível comparar.</p>")
     + (list.length > 4 ? `<button type="button" class="link" id="nearall" aria-expanded="${state.nearAll}">${state.nearAll ? "Mostrar menos" : `Mostrar ${list.length > 40 ? "40" : "todas"} (${list.length})`}</button>` : "")
     + `<p class="muted">Não significa ausência de perigo: rajadas, mar e trovoada não são medidos, e as observações chegam com atraso. Chuva em 1 h e em 6 h; o vento médio só tem critério nos Açores; as temperaturas exigem 48 h e não são comparadas aqui. <a href="${measured.CRITERIA_URL}">Critérios do IPMA</a></p>`;
 }
@@ -1127,7 +1127,7 @@ const ago = (t) => { const min = Math.round((now() - t) / 60e3); return min < 12
 /** State of the radar of an archipelago, in words. */
 function islandText(kind) {
   const frame = islandFrame(kind);
-  return state.islandsShown === false ? "este browser não mostra as cores certas" : frame && radarOn(slots[0]) && isl.radarsIn(slots[0].region).includes(kind) && underForecast(slots[0]) ? "escondido, o mapa mostra a previsão" : frame ? `imagem das ${m.clock(frame.t)}, há ${ago(frame.t)}` : islandLoading(kind) ? "a carregar o radar…"
+  return state.islandsShown === false ? "este navegador não mostra as cores certas" : frame && radarOn(slots[0]) && isl.radarsIn(slots[0].region).includes(kind) && underForecast(slots[0]) ? "escondido, o mapa mostra a previsão" : frame ? `imagem das ${m.clock(frame.t)}, há ${ago(frame.t)}` : islandLoading(kind) ? "a carregar o radar…"
     : state.t === null ? "sem imagem nos últimos 90 min" : "sem imagem para esta hora";
 }
 /** Rain seen by the radars, up to now. */
@@ -1479,7 +1479,7 @@ async function loadTown() {
 /** The series of measured values belong to a station, so the municipality points to the closest. */
 function nearestStation(town) {
   const near = sr.nearest(town.at, state.stations.values());
-  return near ? `<p>O que se mediu: estação <button type="button" class="link" data-station="${esc(near.station.id)}">${esc(near.station.name)}</button>, a ${fmt(near.km, 0)} km da sede</p>` : "";
+  return near ? `<p>Valores medidos: estação <button type="button" class="link" data-station="${esc(near.station.id)}">${esc(near.station.name)}</button>, a ${fmt(near.km, 0)} km da sede</p>` : "";
 }
 const CHOOSE = '<p class="muted">Escolha a região, o distrito ou ilha e o município, no cimo do painel.</p>';
 /** The forecast is in two tabs: the weather, and the sea with the tides. */

@@ -84,7 +84,7 @@ export const slotText = (s, unit, period) => `${s.long}: ${[measuredText(s.measu
 export function summary(list, variable, period, usual, source) {
   const { unit } = VARIABLES[variable], got = list.filter((s) => s.measured), one = { d7: "dia", d30: "dia", m12: "mês", years: "ano" }[period];
   const count = (n) => `${n} ${n === 1 ? one : one === "mês" ? "meses" : `${one}s`}`;
-  let text = "Sem valores medidos neste período. O arquivo começou em 27 de dezembro de 2026.";
+  let text = "Sem valores medidos neste período. O arquivo começou a 27 de dezembro de 2026.";
   if (got.length && variable === "rain") {
     const part = got.some((s) => s.measured.atLeast);
     text = `Medidos ${part ? "pelo menos " : ""}${fmt(got.reduce((a, s) => a + s.measured.v, 0))} mm em ${count(got.length)}${part ? ", com horas em falta" : ""}.`;

@@ -227,7 +227,7 @@ function warningsHtml(k, name, title) {
 async function compare() {
   const s = await json("comparison/summary.json");
   return `${heading("Avisos, previsão e estações")}
-    <section><h3>Avisos de chuva, e de vento nos Açores, e o que as estações mediram</h3>
+    <section><h3>Avisos de chuva (nos Açores, também de vento) e valores medidos</h3>
       ${s?.warnings.results ? `${warningsHtml(s.warnings, "precipitacao", "Chuva (1 h e 6 h)")}${warningsHtml(s.warnings, "vento", "Vento médio nos Açores")}
         <p class="muted">${s.warnings.days} dias com avisos verificados e estações.</p>` : `<p>${x.missingDays(s?.warnings ?? { days: 0, days_needed: 182 })}</p><p class="muted">O resumo começa ao fim de uma época de chuva. Até lá, cada episódio de chuva já terminado tem a sua comparação na ficha.</p>`}
       <p class="muted">Uma estação é um ponto: chuva intensa entre estações não é medida. "Não observado nas estações" não quer dizer que não ocorreu. No continente e na Madeira o vento não entra, porque o critério usa rajadas.</p></section>
