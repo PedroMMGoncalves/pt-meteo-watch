@@ -23,6 +23,8 @@ export const PRODUCTS = {
     read: "Destinada à noite: nevoeiro e nuvens baixas surgem em tons de verde-claro a azulado. De dia, a leitura não é fiável." },
   dust: { name: "Poeiras", layers: ["mtg_fd:rgb_dust"], step: 10, source: MTG,
     read: "Poeiras em suspensão surgem em magenta ou rosa. Nuvens altas e espessas surgem em vermelho-escuro, e as finas quase pretas." },
+  ash: { name: "Cinzas vulcânicas", layers: ["msg_fes:rgb_ash"], step: 15, source: `${MSG}, produto Ash RGB`,
+    read: "Cinzas a vermelho ou rosa-forte, dióxido de enxofre a verde-vivo, e os dois juntos a amarelo. As nuvens altas surgem a castanho ou laranja e podem confundir-se com cinzas. Manchas rosa-pálido no fundo são normais. Funciona de dia e de noite. Não é um aviso de cinzas." },
   snow: { name: "Neve no solo", layers: ["mtg_fd:rgb_snow"], step: 10, sunlit: true, source: `${MTG}, produto Snow RGB`,
     read: "A neve no solo surge a vermelho. O nevoeiro e as nuvens baixas são brancos, e as nuvens altas são alaranjadas. Só mostra imagens entre as 10:00 e as 14:00 UTC, porque com o sol baixo as cores enganam. Fora dessas horas, fica a última. Debaixo de nuvens não se vê a neve." },
   vapour: { name: "Vapor de água", layers: ["msg_fes:wv062"], step: 15, source: `${MSG}, 6,2 µm`,

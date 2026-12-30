@@ -51,7 +51,7 @@ RADAR = "https://www.ipma.pt/resources.www/transf/radar/"
 FAST = 120  # minutes. The images come every 5 to 15 min, about half an hour late
 # The layers of site/js/satellite.js and seawind.js: a test keeps the two lists in agreement
 LAYERS = {**dict.fromkeys(("mtg_fd:rgb_geocolour", "mtg_fd:ir105_hrfi", "mtg_fd:li_afa", "mtg_fd:h40b", "mtg_fd:rgb_fog",
-                           "mtg_fd:rgb_dust", "mtg_fd:rgb_snow", "mtg_fd:frp", "msg_fes:wv062", "msg_fes:rgb_airmass", "msg_fes:rdt"), FAST),
+                           "mtg_fd:rgb_dust", "mtg_fd:rgb_snow", "mtg_fd:frp", "msg_fes:wv062", "msg_fes:rgb_airmass", "msg_fes:rgb_ash", "msg_fes:rdt"), FAST),
           "copernicus:daily_sentinel3ab_olci_l1_rgb_fulres": 36 * 60,
           **dict.fromkeys(("eps:m01_ascat_wind", "eps:m03_ascat_wind"), 12 * 60)}
 RUN_AGE = 18 * 60  # minutes since the start of the newest run of ICON-EU, which has one every 3 or 6 h
