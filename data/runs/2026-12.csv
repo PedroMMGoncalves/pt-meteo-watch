@@ -124,3 +124,9 @@ fetched_at,dataset,status,source_last_modified,n_records,n_kept,changed,message
 2026-12-30T13:52:34Z,notices_madeira,error,,,,,RemoteDisconnected: Remote end closed connection without response
 2026-12-30T13:52:35Z,metar,ok,,104,18,1,
 2026-12-30T13:52:51Z,occurrences,ok,,6,4,1,
+2026-12-30T14:01:53Z,warnings,ok,"Wed, 30 Dec 2026 13:15:01 GMT",226,26,0,
+2026-12-30T14:01:57Z,ground,ok,,278,278,1,
+2026-12-30T14:01:59Z,notices,error,,,,,URLError: <urlopen error timed out>
+2026-12-30T14:01:59Z,notices_madeira,ok,,1,1,1,
+2026-12-30T14:02:25Z,metar,ok,,83,0,0,
+2026-12-30T14:02:33Z,occurrences,ok,,5,1,1,
