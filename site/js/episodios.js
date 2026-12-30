@@ -300,7 +300,7 @@ const normalsOf = async (...ids) => {
 async function climateView(_, { id, ...to }) {
   const [town, official, rows, long, today, features] = await Promise.all([townOf(), local$("data/normals.json"), calculated(), read("stations.csv", hs.parseRows, HISTORY).catch(() => null), read("stats/stations.csv", st.parseStations).catch(() => null), local$("data/areas.json")]);
   const all = cl.join(official, rows ?? [], long ?? [], today ?? []), s = id && all.find((x) => x.id === id || x.long === id);
-  if (id && !s) return `${heading("Sem normais")}<p>Esta estação não tem 24 dos 30 anos em nenhum dos períodos. <a href="#normais">Ver todas as normais</a></p>`;
+  if (id && !s) return `${heading("Sem normais")}<p>${rows && long ? "Esta estação não tem 24 dos 30 anos em nenhum dos períodos." : "Não foi possível ler as normais calculadas. Tente de novo mais tarde."} <a href="#normais">Ver todas as normais</a></p>`;
   return `${heading(s ? `Normais climatológicas, ${esc(s.name)}` : "Normais climatológicas")}${s ? cl.stationHtml(s, to.period) : cl.listHtml(all, to, features.features, town)}
     ${rows && long ? "" : "<p>Não foi possível ler as normais calculadas. Só aparecem as do IPMA.</p>"}
     <p class="caption">Dados: <a href="${official.source}">normais do IPMA, 1991-2020</a> e <a href="${HISTORY}normals.csv">normais calculadas</a> (CSV). Fontes: IPMA; <a href="https://snirh.apambiente.pt/">SNIRH, Agência Portuguesa do Ambiente</a>.</p>`;
