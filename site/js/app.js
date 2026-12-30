@@ -133,6 +133,7 @@ function createMaps() {
   // At the widest zoom of a region, "−" goes on to the country and then to the Atlantic.
   slots[0].map.on("zoomend zoomlevelschange", () => {
     const out = $("map").querySelector(".leaflet-control-zoom-out");
+    if (slots[0].region === "p" && state.points) drawDots();
     if (slots[0].region === "n") return;
     out.classList.remove("leaflet-disabled");
     out.setAttribute("aria-disabled", "false");
@@ -199,7 +200,7 @@ function assignRegions() {
 /** Coasts and borders of the neighbours, so that Portugal is not alone on dark images. */
 const COUNTRIES = [["Espanha", 40.3, -4.2], ["Marrocos", 32.2, -6.3], ["França", 46.6, 2.3], ["Irlanda", 53.2, -8], ["Reino Unido", 52.6, -1.6], ["Argélia", 32.5, 2.5], ["Islândia", 64.9, -18.6], ["Itália", 42.9, 12.4], ["Alemanha", 51, 10.2]];
 /** Names beside the islands: the two groups in the wide views, each island in the view of its region. */
-const ARCHIPELAGOS = [["Açores", 40.15, -28.2], ["Madeira", 33.35, -16.75]];
+const ARCHIPELAGOS = [["Açores", 40.15, -28.2], ["Madeira", 33.42, -17.5]];
 const ISLANDS = { a: [["Corvo", 39.79, -31.1], ["Flores", 39.3, -31.2], ["Graciosa", 39.17, -28.02], ["Terceira", 38.72, -26.5], ["São Jorge", 38.82, -27.95], ["Pico", 38.33, -28.3], ["Faial", 38.7, -28.82], ["São Miguel", 37.98, -25.5], ["Santa Maria", 36.74, -25.45]],
   m: [["Madeira", 32.93, -17], ["Porto Santo", 33.17, -16.33], ["Desertas", 32.5, -16.35]] };
 function drawLines(slot) {
@@ -666,6 +667,19 @@ function hourPoints(field, scale) {
 const key = (net, look, text, color) => `<small class="key">${nt.icon(net, look, color)}<span>${text}</span></small>`;
 const waitingText = (what, data) => (data ? "" : `<small>${state.failed.has(what) ? "Dados em falta, nova tentativa em breve" : "A carregar…"}</small>`);
 
+/** In the view of the whole country the circles would cover the islands: only those with room
+ *  around them stay, starting with the chosen station and the highest values. */
+function crowded(points, { map, region }) {
+  const hidden = new Set(), kept = [], room = 11 * unit();
+  if (region !== "p") return hidden;
+  const rank = (p) => (p.id === state.station ? Infinity : p.value ?? -Infinity);
+  for (const p of points.filter((x) => x.lon < -12).sort((a, b) => (rank(b) > rank(a)) - (rank(b) < rank(a)))) {
+    const at = map.latLngToLayerPoint([p.lat, p.lon]);
+    if (kept.some((q) => q.distanceTo(at) < room)) hidden.add(p); else kept.push(at);
+  }
+  return hidden;
+}
+
 function drawDots() {
   const variable = $("dots").value, all = state.net === "T", field = dotsField(), scale = m.SCALES[field], focus = document.activeElement;
   const back = !$("scale").contains(focus) ? "" : focus.id ? `#${focus.id}` : focus.dataset.net ? `[data-net="${focus.dataset.net}"]` : "";
@@ -675,12 +689,14 @@ function drawDots() {
   const picked = scale && state.station && !points.some((p) => p.id === state.station) && allStations().find((s) => s.id === state.station);
   if (picked) points.push({ ...picked, look: "other", text: `<strong>${esc(picked.name)}</strong>` });
   points.sort((a, b) => (a.id === state.station) - (b.id === state.station) || nt.ORDER.indexOf(a.look) - nt.ORDER.indexOf(b.look));
+  let thinned = false;
   for (const slot of slots) {
     slot.dots.clearLayers();
     slot.spain?.clearLayers();
-    const inset = slot !== slots[0], extent = L.latLngBounds(sat.bounds(slot.region)), radius = dotRadius(slot, inset);
+    const inset = slot !== slots[0], extent = L.latLngBounds(sat.bounds(slot.region)), radius = dotRadius(slot, inset), hidden = inset ? new Set() : crowded(points, slot);
+    if (!inset) thinned = hidden.size > 0;
     for (const p of points) {
-      if (!extent.contains([p.lat, p.lon])) continue;
+      if (!extent.contains([p.lat, p.lon]) || hidden.has(p)) continue;
       addMark(slot.dots, { ...p, look: p.look || "other" }, p.lon < -12 && (inset || ["a", "p"].includes(slot.region)) ? radius * 0.62 : radius, // the circles hid the islands
         { selected: p.id === state.station, interactive: !(inset && small()) }).on("click", () => openStation(p.id));
     }
@@ -694,7 +710,7 @@ function drawDots() {
   const body = all ? `<small><strong>A cor é só do IPMA.</strong> Nas outras redes, toque para ver o valor e a data.</small>${found.map(([net, x]) => (net === "I" ? key("I", "full", x.hour ? `IPMA, ${m.at(x.hour, now())}` : "IPMA, sem medições nessa hora", scale.colors[3]) : x.waiting || key(net, "other", net === "A" ? "Aeródromos, vento e rajada comunicados" : "SNIRH, último dia recebido"))).join("")}`
     : found[0][1].legend;
   setLegend("scale", `${scale.name}, ${scale.unit}`, `<div class="net" role="group" aria-label="Rede de estações">${names}</div>${state.netNote || !nt.has(variable, "A") ? `<small>${state.netNote || nt.missing(variable)}</small>` : ""}${
-    ramp(scale.colors.map((c, i) => [c, i ? fmt(scale.from[i - 1]) : `&lt;${fmt(scale.from[0])}`]))}${body}${estimated}${own ? spainLegend(field) + silentLegend() : ""}`);
+    ramp(scale.colors.map((c, i) => [c, i ? fmt(scale.from[i - 1]) : `&lt;${fmt(scale.from[0])}`]))}${body}${thinned ? "<small class=\"keep\">Ilhas: só algumas estações nesta vista</small>" : ""}${estimated}${own ? spainLegend(field) + silentLegend() : ""}`);
   if (back) $("scale").querySelector(back)?.focus();
 }
 function setNet(net) {
