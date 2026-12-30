@@ -25,6 +25,7 @@ test("stations of a region or a district are sorted, without values last", () =>
 test("rain with missing hours is a lower limit", () => {
   assert.equal(st.isWhole(rows[0], 744), true);
   assert.equal(st.isWhole(rows[1], 744), false);
+  assert.deepEqual(["2026", "2028", "2026-12", "2028-02", "2026-12-28"].map(st.daysIn), [365, 366, 31, 29, 1]);
   assert.equal(st.hoursOf("2027-01", ["2026-12-31", "2027-01-01", "2027-01-02"]), 48);
 });
 

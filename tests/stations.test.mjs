@@ -152,7 +152,11 @@ test("the list of stations: network, text without accents, nearest first", async
   const list = [{ net: "I", name: "Évora", lat: 38.5, lon: -7.9, value: "" }, { net: "S", name: "Vila Real", lat: 41.3, lon: -7.7, value: "1 mm" }, { net: "I", name: "Beja", lat: 38, lon: -7.9, value: "9 °C" }];
   assert.deepEqual(nt.pick(list, {}).map((s) => s.name), ["Beja", "Vila Real", "Évora"]);
   assert.deepEqual(nt.pick(list, { text: "evo" }).map((s) => s.name), ["Évora"]);
-  assert.deepEqual(nt.pick(list, { net: "I", at: [41, -8] }).map((s) => s.name), ["Évora", "Beja"]);
+  assert.deepEqual(nt.pick(list, { net: "I", at: [41, -8] }).map((s) => s.name), ["Beja", "Évora"]); // a recent value before a closer station without one
+  const ports = [{ net: "S", name: "Heliporto", value: "1" }, { net: "I", name: "Porto Moniz", value: "1" }, { net: "A", name: "Porto", also: "LPPR Francisco Sá Carneiro", value: "" }];
+  assert.deepEqual(nt.pick(ports, { text: "porto" }).map((s) => s.name), ["Porto", "Porto Moniz"]);
+  assert.deepEqual(nt.pick(ports, { text: "sa car" }).map((s) => s.name), ["Porto"]);
+  assert.deepEqual(nt.pick(ports, { text: "lppr" }).map((s) => s.name), ["Porto"]);
 });
 
 test("the sheet of an aerodrome never reads a missing gust as zero", () => {

@@ -31,6 +31,11 @@ export const scaleOf = (column, kind) => (column === "rain" ? { day: SCALES.rain
 export function hoursOf(period, days) {
   return days.filter((d) => d.startsWith(period)).length * 24;
 }
+/** Days of a period in the calendar. */
+export function daysIn(period) {
+  const [y, mo, d] = period.split("-").map(Number);
+  return d ? 1 : mo ? new Date(Date.UTC(y, mo, 0)).getUTCDate() : (Date.UTC(y + 1, 0) - Date.UTC(y, 0)) / (24 * HOUR);
+}
 /** A sum of rain is a total only without missing hours. */
 export const isWhole = (row, hours) => row.rain_hours >= hours;
 

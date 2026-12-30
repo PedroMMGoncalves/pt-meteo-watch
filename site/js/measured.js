@@ -64,8 +64,8 @@ export function measure({ type, start, end }, area, stations, observations, now)
       let any = false;
       for (let i = hours - 1; i < s.rows.length; i++) {
         const part = s.rows.slice(i - hours + 1, i + 1);
-        // A total needs every hour: gaps would make it too low.
-        if (part.some((r) => r[field] === null) || part.at(-1).t - part[0].t !== (hours - 1) * HOUR) continue;
+        // A total needs every hour: gaps would make it too low. Impossible values are left out.
+        if (part.some((r) => !plausible(field, r[field])) || part.at(-1).t - part[0].t !== (hours - 1) * HOUR) continue;
         any = true;
         const value = hours > 1 ? sum(part.map((r) => r[field])) : part[0][field];
         if (!best || (cold ? value < best.value : value > best.value)) best = { value, t: s.rows[i].t, station: s.name };

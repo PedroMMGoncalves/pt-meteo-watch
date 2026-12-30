@@ -27,14 +27,26 @@ test("in force comes before a higher level that has not started", () => {
 test("headline counts areas, not warnings", () => {
   const w = m.parseWarnings([raw("PTO", "orange", ...A), raw("PTO", "yellow", ...A, "Neve"),
     raw("AVR", "yellow", ...A), raw("GDA", "yellow", ...B)]);
-  assert.equal(m.headline(w, T).title, "Laranja em 1 área, amarelo em 1");
+  assert.equal(m.headline(w, T).title, "Laranja em 1 área, amarelo em 1"); // the yellow to come is not above them
   assert.equal(m.headline(w, T).later, "1 área");
   const later = m.parseWarnings([raw("GDA", "yellow", ...B)]);
-  assert.equal(m.headline(later, T).title, "Sem avisos agora");
-  assert.equal(m.headline(later, T, false).title, "Sem avisos nessa hora");
+  assert.equal(m.headline(later, T).title, `Sem avisos agora, amarelo a partir de ${m.plainClock(later[0].start, T)}`);
+  const worse = m.parseWarnings([raw("PTO", "yellow", ...A), raw("GDA", "orange", ...B)]);
+  assert.match(m.headline(worse, T).title, /^Amarelo em 1 área, laranja a partir de /);
+  assert.equal(m.headline(later, T, false).title, `Sem avisos nessa hora, amarelo a partir de ${m.plainClock(later[0].start, T)}`);
   assert.equal(m.headline([], T).title, "Sem avisos agora nem previstos");
   assert.deepEqual([m.at(T, T), m.at(T + 24 * m.HOUR, T)], ["às 13:00", "ter às 13:00"]);
   assert.equal(m.headline([], T).calm, true);
+});
+
+test("an old or incomplete list of warnings is never good", () => {
+  const all = Object.keys(m.AREAS).map((a) => raw(a, "green", ...A)), at = (h) => new Date(T - h * m.HOUR).toUTCString();
+  assert.equal(m.doubtOf(m.aboutFile(all, at(1), T), T), "");
+  assert.match(m.doubtOf(m.aboutFile(all, at(4), T), T), /desatualizados/);
+  assert.match(m.doubtOf(m.aboutFile(all, null, T), T + 4 * m.HOUR), /desatualizados/);
+  assert.match(m.doubtOf(m.aboutFile(all, null, T + 90 * m.HOUR), T + 90 * m.HOUR), /desatualizados/); // all have ended
+  assert.match(m.doubtOf(m.aboutFile(all.slice(1), at(1), T), T), /incompleta, sem /);
+  assert.match(m.doubtOf(m.aboutFile(all.slice(0, 1), at(1), T), T), /24 das 25 áreas/);
 });
 
 test("equal warnings are grouped and each area has one row", () => {

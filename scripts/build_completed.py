@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import datetime as dt
 import math
 import statistics
 import sys
@@ -38,7 +39,7 @@ import numpy as np
 
 from archive import to_csv
 
-FIRST, LAST = 1850, 2030
+FIRST, LAST = 1850, dt.date.today().year + 1  # the last year is left out
 VARIABLES = ("rain", "temp", "tmin", "tmax", "humidity")
 KM = {"rain": 60, "temp": 120, "tmin": 120, "tmax": 120, "humidity": 120, "vapour": 120}
 YEARS = 10               # years in common, for the same month

@@ -3,34 +3,40 @@
 import { fireAt, FIRE } from "./extra.js";
 import { AREAS, areaList, dayClock, esc, fmt, HOUR, LEVEL_NAME, LEVELS, local, stateAt, typeName, typeShort } from "./model.js";
 import { KINDS } from "./occurrences.js";
+import { dryText } from "./extremes.js";
 
 export const TABS = ["resumo", "avisos", "protecao", "tempo", "mar", "arquivo"];
 
-const go = (tab, title, value) => `<button type="button" class="go" data-tab="${tab}"><span>${title}</span><strong>${value}</strong></button>`;
+/** Age from which the occurrences are said to be old. */
+export const OLD = 3 * HOUR;
+/** `dots` is the variable of the stations that goes with the row. */
+const go = (tab, title, value, dots = "") => `<button type="button" class="go" data-tab="${tab}"${dots ? ` data-dots="${dots}"` : ""}><span>${title}</span><strong>${value}</strong></button>`;
 /** One line for each subject, with the way to its tab. Lines without data are left out,
  *  except the warnings: not being able to read them has to be said. */
-export function summaryHtml({ warnings, now, top, forecast, open, fire, failed, inland }) {
-  const rows = [go("avisos", "Avisos IPMA", !warnings ? (failed ? "Indisponíveis" : "A ler…") : `${warningText(warnings, now)}${inland && warnings.some((w) => w.end > now && typeShort(w.type) === "Mar") ? `<small>O aviso do mar é para a costa do distrito. ${esc(inland)} não tem costa.</small>` : ""}`)];
+export function summaryHtml({ warnings, now, top, forecast, open, fire, failed, inland, doubt, silent, openAt }) {
+  const rows = [go("avisos", "Avisos IPMA", !warnings ? (failed ? "Indisponíveis" : "A ler…") : `${warningText(warnings, now, doubt ? "Por confirmar" : "Nenhum")}${inland && warnings.some((w) => w.end > now && typeShort(w.type) === "Mar") ? `<small>O aviso do mar é para a costa do distrito. ${esc(inland)} não tem costa.</small>` : ""}`)];
   const [cold, hot, rain, wind] = ["cold", "hot", "rain", "wind"].map((k) => top?.[k][0]);
-  if (hot && cold) rows.push(go("tempo", "Temperatura", cold.value === hot.value ? `${fmt(hot.value)} °C` : `${fmt(cold.value)} a ${fmt(hot.value)} °C`));
-  if (top) rows.push(go("tempo", "Mais chuva", rain ? `${fmt(rain.value)} mm` : hot ? "Sem chuva registada" : "Sem dados"));
-  if (wind) rows.push(go("tempo", "Vento médio", `até ${fmt(wind.value, 0)} km/h`));
+  const at = (x) => `<small>${esc(x.name)}</small>`; // the station: it can be in another municipality
+  if (hot && cold) rows.push(go("tempo", "Temperatura, 24 h", cold.value === hot.value ? `${fmt(hot.value)} °C${at(hot)}` : `${fmt(cold.value)} a ${fmt(hot.value)} °C<small>${esc(cold.name)}${cold.name === hot.name ? "" : ` e ${esc(hot.name)}`}</small>`, "temp"));
+  if (top) rows.push(go("tempo", "Mais chuva, 24 h", rain ? `${rain.least ? "pelo menos " : ""}${fmt(rain.value)} mm<small>${esc(rain.name)}${rain.least ? `, em ${rain.hours} h com dados` : ""}</small>` : dryText(top), "rain24"));
+  if (!top && silent) rows.push(go("tempo", "Medido, 24 h", "Indisponível"));
+  if (wind) rows.push(go("tempo", "Vento médio, 24 h", `até ${fmt(wind.value, 0)} km/h${at(wind)}`, "wind"));
   if (forecast) {
     rows.push(go("tempo", "Previsão, 72 h", `${fmt(forecast.rain, 0)} mm${forecast.gust ? `, rajadas de ${fmt(forecast.gust.v, 0)} km/h` : ""}`));
     if (forecast.wave) rows.push(go("mar", "Ondas previstas", `${fmt(forecast.wave.v)} m, ${dayClock(forecast.wave.t)}`));
   }
-  if (open) rows.push(go("protecao", "Ocorrências", open.length ? `${open.length} em aberto` : "Nenhuma em aberto"));
+  if (open) rows.push(go("protecao", "Ocorrências", `${open.length ? `${open.length} em aberto` : "Nenhuma em aberto"}${openAt && now - openAt > OLD ? `<small>Dados de ${dayClock(openAt)}, podem estar desatualizados</small>` : ""}`));
   if (fire) rows.push(go("protecao", "Perigo de incêndio", fire));
   return rows.join("");
 }
 /** Phenomena with their highest level: those in force, or the next ones. */
-export function warningText(warnings, now) {
+export function warningText(warnings, now, none = "Nenhum") {
   for (const [state, note] of [["on", ""], ["future", " mais tarde"]]) {
     const top = new Map();
     for (const w of warnings) if (stateAt(w, now) === state && !(LEVELS[top.get(w.type)] >= LEVELS[w.level])) top.set(w.type, w.level);
     if (top.size) return `${[...top].sort((a, b) => LEVELS[b[1]] - LEVELS[a[1]]).map(([t, l]) => `${esc(typeShort(t))}, ${LEVEL_NAME[l]}`).join("; ")}${note}`;
   }
-  return "Nenhum";
+  return none;
 }
 
 /** Warnings together by phenomenon. Areas with the same levels at the same times share a row. */

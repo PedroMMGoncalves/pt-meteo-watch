@@ -24,14 +24,24 @@ test("a station that has not sent the last hour is still counted", () => {
   assert.deepEqual(rainTotal(rows("rain", [1, 1, 1, 1, 1, 1, null]), 6, T), { value: 6, t: T - HOUR, hours: 6 });
 });
 
+const s = (id, field, values) => ({ id, name: id, rows: rows(field, values) });
 test("extremes rank stations and leave out sensor errors", () => {
-  const s = (id, field, values) => ({ id, name: id, rows: rows(field, values) });
   const x = extremes([s("a", "temp", [5, 12]), s("b", "temp", [-3, 9]), s("bad", "temp", [88, -60, 7]),
     s("dry", "rain", Array(24).fill(0)), s("wet", "rain", Array(24).fill(0.5))], T);
   assert.deepEqual(x.hot.map((e) => [e.id, e.value]), [["a", 12], ["b", 9], ["bad", 7]]);
   assert.deepEqual([x.cold[0].id, x.cold[0].value, x.cold[0].t], ["b", -3, T - HOUR]);
   assert.deepEqual(x.rain.map((e) => [e.id, e.value]), [["wet", 12]]);
   assert.deepEqual(x.wind, []);
+});
+
+test("rain with hours missing is the least that fell, and never no rain", async () => {
+  const { dryText } = await import("../site/js/extremes.js");
+  const some = extremes([s("part", "rain", [...Array(16).fill(null), ...Array(8).fill(0.5)]), s("dry", "rain", Array(24).fill(0))], T);
+  assert.deepEqual(some.rain.map((e) => [e.id, e.value, e.hours, e.least]), [["part", 4, 8, true]]);
+  assert.deepEqual([some.whole, some.of], [1, 2]);
+  assert.equal(dryText(extremes([s("a", "rain", Array(24).fill(null))], T)), "Sem dados suficientes");
+  assert.equal(dryText(extremes([s("a", "rain", Array(24).fill(0)), s("b", "rain", Array(24).fill(null))], T)), "Sem chuva em 1 de 2 estações");
+  assert.equal(dryText(extremes([s("a", "rain", Array(24).fill(0))], T)), "Sem chuva registada");
 });
 
 test("a shared link restores the view and ignores bad values", () => {

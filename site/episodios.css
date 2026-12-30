@@ -137,7 +137,7 @@
 @media print{.statbar{display:none}.tall{max-height:none}}
 /* Report of an event */
 .statbar input{height:2.75rem;padding:0 .75rem;border:1px solid #6E8088;border-radius:.5rem;background:var(--bg);color:var(--text);font:inherit;font-size:1rem;color-scheme:dark}
-.statbar .go{min-height:2.75rem;padding:0 1rem;border-radius:.5rem;background:var(--accent);color:#0B1216;font-weight:600}
+.statbar .create{min-height:2.75rem;padding:0 1rem;border-radius:.5rem;background:var(--accent);color:#0B1216;font-weight:600}
 #everror{flex-basis:100%;margin:0}
 #everror:empty{display:none}
 .archive h4{margin:.75rem 0 .25rem}

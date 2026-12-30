@@ -138,6 +138,9 @@ comes from `data/warnings`.
   filters all of them; it is kept in the browser. A tab puts its own layer on the map (open
   occurrences, river flow, stations), but never replaces a layer chosen in the menus.
 - In the warnings tab, areas with the same levels at the same times share a row, under each phenomenon.
+- The warnings are not taken as complete when IPMA's file is more than 3 h old (it is written every hour),
+  when all its records have ended or when one of the 25 areas is not in it. The page then says "por confirmar"
+  instead of "sem avisos", and shows the time of the file. IPMA's updates can reach this file up to an hour later.
 - Warning areas: CAOP 2025 (Direção-Geral do Território), simplified by
   `scripts/build_areas.py`. IPMA does not publish the limits of its three Madeira
   areas, so that division is approximate.
@@ -147,7 +150,8 @@ comes from `data/warnings`.
   compared in the Azores, where a criterion for mean wind exists. Snow, sea state,
   thunderstorms and fog are not measured by these stations.
 - Rain totals need every hour for 6 h and at least 22 hours for 24 h; otherwise the
-  station is shown without data. Extremes leave out values that are physically
+  map shows the station without data, and the lists show the sum as the least that fell ("pelo menos"),
+  with the hours measured. No rain is only said of the stations with a whole total. Extremes leave out values that are physically
   implausible in Portugal (below -20 °C, above 50 °C, over 150 mm or 200 km/h).
 - Rain of 7 and 30 days: the sum of the measured hours up to the newest hour in the archive,
   made by `scripts/rain.py`. Missing hours are never filled. A ring, instead of a filled circle, marks a

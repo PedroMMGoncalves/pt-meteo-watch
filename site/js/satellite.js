@@ -122,9 +122,9 @@ export async function keep(urls, done, change = (blob) => blob) {
   return urls.filter((u) => kept.has(u));
 }
 
-/** Load images, four at a time; resolves with the addresses that worked. */
+/** Load images, four at a time; resolves with the addresses that worked. `done` is called after each. */
 const loaded = new Set();
-export async function preload(urls) {
+export async function preload(urls, done) {
   const queue = urls.filter((u) => !loaded.has(u));
   const one = (u) => new Promise((ok) => {
     const img = new Image();
@@ -132,7 +132,7 @@ export async function preload(urls) {
     img.onerror = () => ok(false);
     img.src = u;
   });
-  const worker = async () => { for (let u; (u = queue.shift());) (await one(u)) || (await one(u)); };
+  const worker = async () => { for (let u; (u = queue.shift());) { (await one(u)) || (await one(u)); done?.(); } };
   await Promise.all([1, 2, 3, 4].map(worker));
   return urls.filter((u) => loaded.has(u));
 }

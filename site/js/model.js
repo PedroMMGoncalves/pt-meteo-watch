@@ -59,6 +59,19 @@ export function parseWarnings(payload) {
   return payload.map(toWarning).filter((w) => w.level !== "green");
 }
 
+/** What is needed to know if a list of warnings can be trusted: areas that are not in it, the time
+ *  of the file (when it was read, if the source does not say) and the last end of its records. */
+export const aboutFile = (payload, modified, now) => ({ missing: Object.keys(AREAS).filter((a) => !payload.some((w) => w.idAreaAviso === a)),
+  at: Date.parse(modified ?? "") || now, dated: Boolean(Date.parse(modified ?? "")), last: Math.max(...payload.map((w) => utc(w.endTime))) });
+/** IPMA writes the file every hour. An older one, or one without all the areas, cannot say that
+ *  there are no warnings. The reason in words, or "" when the list is good. */
+export function doubtOf(file, now) {
+  if (!file) return "";
+  if (file.missing.length) return `A lista de avisos do IPMA veio incompleta, sem ${file.missing.length > 6 ? `${file.missing.length} das ${Object.keys(AREAS).length} áreas` : file.missing.map(areaName).join(", ")}.`;
+  if (now - file.at > 3 * HOUR || file.last <= now) return `Os avisos mostrados são de ${fullClock(file.at)} e podem estar desatualizados.`;
+  return "";
+}
+
 export const stateAt = (w, t) => (t >= w.end ? "past" : t >= w.start ? "on" : "future");
 
 /** Level to draw for a set of warnings: those in force first, otherwise those to come. */
@@ -127,8 +140,13 @@ export function period(a, b) {
 const plural = (n) => `${n} ${n === 1 ? "área" : "áreas"}`;
 /** Time in a sentence: the day only when it is not today. */
 export const at = (t, now) => `${local(t).date === local(now).date ? "" : `${local(t).week} `}às ${local(t).time}`;
-/** `live` is false when the map shows another time. */
-export function headline(warnings, t, live = true) {
+/** Highest level that has not started and is above those in force, with its first start. */
+function rising(warnings, t, from = 0) {
+  const next = warnings.filter((w) => w.start > t && LEVELS[w.level] > from).sort((a, b) => LEVELS[b.level] - LEVELS[a.level] || a.start - b.start)[0];
+  return next ?? null;
+}
+/** `live` is false when the map shows another time. The days are said from `now`. */
+export function headline(warnings, t, live = true, now = t) {
   const count = { red: 0, orange: 0, yellow: 0 };
   let later = 0;
   for (const list of byArea(warnings).values()) {
@@ -139,8 +157,9 @@ export function headline(warnings, t, live = true) {
   const parts = Object.entries(count).filter(([, n]) => n)
     .map(([l, n], i) => `${LEVEL_NAME[l]} em ${i ? n : plural(n)}`);
   const title = parts.length ? parts.join(", ") : `Sem avisos ${live ? "agora" : "nessa hora"}${later ? "" : " nem previstos"}`;
+  const next = rising(warnings, t, Math.max(0, ...Object.keys(count).filter((l) => count[l]).map((l) => LEVELS[l])));
   return {
-    title: title.charAt(0).toUpperCase() + title.slice(1),
+    title: title.charAt(0).toUpperCase() + title.slice(1) + (next ? `, ${LEVEL_NAME[next.level]} a partir de ${plainClock(next.start, now)}` : ""),
     later: later ? plural(later) : "",
     calm: !parts.length && !later,
   };

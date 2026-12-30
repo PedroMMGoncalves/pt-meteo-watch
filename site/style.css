@@ -97,6 +97,9 @@ aside{grid-area:side;display:flex;flex-direction:column;padding:0 1.25rem 0 1.12
 .centre small{font-size:.75rem;line-height:.8125rem;color:#fff}
 .centre.high{color:#A9D4FF}.centre.low{color:#FFB9BE}
 .country span{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;color:#EFF5F7C7;font:600 .8125rem/1 Barlow,sans-serif;letter-spacing:.04em;text-shadow:0 0 3px #000,0 0 3px #000}
+.townmark i{position:absolute;width:.75rem;height:.75rem;transform:translate(-50%,-50%);border:2px solid #fff;border-radius:50%;background:#0B1216;box-shadow:0 0 0 2px #0B1216}
+.townmark span{position:absolute;top:.625rem;transform:translateX(-50%);white-space:nowrap;color:#fff;font:600 .875rem/1.2 Barlow,sans-serif;text-shadow:0 0 3px #000,0 0 3px #000,0 0 3px #000}
+#quick{display:none}
 .country.plate span{color:#F3E6CF;font-style:italic;font-weight:400}
 .busy .country:not(.plate){display:none}
 .particles{position:absolute;inset:0;width:100%;height:100%;z-index:401;pointer-events:none}
@@ -159,10 +162,15 @@ optgroup{color:var(--accent);font-weight:600}
 /* One panel for all legends: it can be hidden, and each legend can be closed. */
 #legends{position:absolute;right:.75rem;bottom:3.25rem;z-index:500;width:17rem;max-height:calc(100% - var(--bar) - 4rem);display:flex;flex-direction:column;border:1px solid var(--edge);border-radius:var(--r);background:var(--panel);box-shadow:0 4px 14px #0006;overflow:hidden}
 #legendtoggle{flex:none;display:flex;align-items:center;gap:.5rem;height:2.25rem;padding:0 .75rem;color:var(--link);font-size:.875rem;font-weight:600}
+#legendhead{flex:none;display:flex;justify-content:space-between}
+#clearlayers{padding:0 .75rem 0 0;white-space:nowrap;font-size:.875rem}
 #legendtoggle:hover{background:var(--sel)}
 #legends.closed{width:auto}
+#scales{overflow-y:auto;display:flex;flex-direction:column}
+.scalebox{flex:none}
+/* Folded to make room for the newest one: their titles stay in sight. */
+.scalebox[data-auto]{order:-1}
 .closed #scales{display:none}
-#scales{overflow-y:auto}
 .scalebox{border-top:1px solid var(--line);font-size:.8125rem}
 .scalebox summary{display:flex;align-items:center;gap:.5rem;min-height:2rem;padding:.125rem .75rem;font-size:.875rem;font-weight:600;cursor:pointer;list-style:none}
 .scalebox summary::-webkit-details-marker{display:none}
@@ -441,10 +449,16 @@ footer>div{max-width:95rem}
   #layersbtn::after{content:"";flex:none;margin-left:auto;width:.4375rem;height:.4375rem;border:solid var(--link);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px)}
   #layersbtn[aria-expanded=true]::after{transform:rotate(225deg) translate(-2px,-2px)}
   #layersbtn[aria-expanded=false]+#controls{display:none}
-  #mapnow button,#legendtoggle,#stationlist .link,.scalebox summary,.scalebox button,.bar button{min-height:2.75rem}
+  #mapnow button,#legendtoggle,#clearlayers,#stationlist .link,.scalebox summary,.scalebox button,.bar button{min-height:2.75rem}
   .scale{height:4rem}
   #rows{max-height:none}
-  #slider{height:2.75rem}
+  #quick{display:flex;align-items:center;gap:.75rem;margin:.25rem .875rem 0}
+  #quick #cursor{flex:none;min-width:8.5rem;font-size:.875rem}
+  #slider,#quick #slider{height:2.75rem}
+  #quick #slider{position:static;flex:1 1 0;min-width:0;width:auto}
+  /* Closed legends keep the title and the colours. */
+  .closed #scales{display:block}
+  .closed .scalebox .body>:not(.ramp){display:none}
   .axis>.muted{padding-bottom:.875rem}
   header{min-height:3rem;padding:.5rem .875rem;gap:.25rem .75rem}
   .about{display:none}
@@ -497,7 +511,7 @@ footer>div{max-width:95rem}
   #controls{grid-template-columns:repeat(12,minmax(0,1fr))}
   .tool{grid-column:span 3}
   #scales{display:flex;flex-flow:row wrap}
-  .closed #scales{display:none}
+  .closed #scales{display:flex}
   .scalebox{flex:1 1 17rem}
 }
 @media (max-width:62.5em) and (max-height:31.25em){main{--maph:max(17rem,82svh)}}

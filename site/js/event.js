@@ -120,7 +120,7 @@ const digits = (v) => (v === "wind_max" ? 0 : 1);
 export function formHtml({ area, from, to }, today, message) {
   const date = (id, name, value) => `<label>${name}<input type="date" id="${id}" value="${value}" min="1900-01-01" max="${today}" required></label>`;
   return `<form id="eventform" class="statbar"><label>Local<select id="evarea" required><option value="">Escolher</option>${areaOptions(area)}</select></label>
-    ${date("evfrom", "Primeiro dia", from)}${date("evto", "Último dia", to)}<button type="submit" class="go">Criar relatório</button><p id="everror" role="alert">${message}</p></form>`;
+    ${date("evfrom", "Primeiro dia", from)}${date("evto", "Último dia", to)}<button type="submit" class="create">Criar relatório</button><p id="everror" role="alert">${message}</p></form>`;
 }
 export const introHtml = () => `<section><h3>O que tem o relatório</h3><p>Escolha um local e até ${MOST_DAYS} dias. O relatório é feito no momento, no seu navegador, com os dados do arquivo.</p>
     <ul><li><strong>Dados antigos, só do continente:</strong> chuva, vento máximo e temperatura por dia, das estações do SNIRH. As séries de chuva mais antigas começam no início do século XX, mas a maioria começa depois de 1930. O vento máximo e a maior parte da temperatura só existem em anos recentes.</li>

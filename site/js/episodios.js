@@ -11,6 +11,7 @@ import * as mt from "./metar.js";
 import { chart, parseTable } from "./series.js";
 import { AREAS, areaName, clock, esc, fmt, HOUR, LEVEL_NAME, LEVELS, local, regionOf, typeName } from "./model.js";
 import { get } from "./satellite.js";
+import { areasOf, clean } from "./place.js";
 
 const ARCHIVE = "https://raw.githubusercontent.com/PedroMMGoncalves/pt-meteo-watch/main/data/";
 const HISTORY = "https://raw.githubusercontent.com/PedroMMGoncalves/pt-meteo-watch/history/";
@@ -249,7 +250,7 @@ async function stats(_, { period, area }) {
   const file = `${WHERE[kind]}/${kind === "day" ? `${chosen.slice(0, 4)}/` : ""}${chosen}`, areasFile = `areas/${kind === "day" ? chosen.slice(0, 7) : chosen.slice(0, 4)}`;
   const [rows, areas, list, features, normals, inside] = await Promise.all([read(`stats/${file}.csv`, st.parseRows), read(`stats/${areasFile}.csv`, st.parseRows), read("stats/stations.csv", st.parseStations),
     local$("data/areas.json"), local$("data/normals.json"), kind === "month" ? read(`stats/areas/${chosen}.csv`, st.parseRows) : null]);
-  const stations = new Map(list.map((s) => [s.id, s])), hours = st.hoursOf(chosen, index.days), open = index.open.includes(chosen);
+  const stations = new Map(list.map((s) => [s.id, s])), kept = st.hoursOf(chosen, index.days) / 24, open = index.open.includes(chosen), all = st.daysIn(chosen), hours = (open ? kept : all) * 24;
   const row = areas?.find((r) => r.period === chosen && r.area === area), some = st.ranked(rows ?? [], stations, area, sort.column, sort.up).map((r) => ({ ...stations.get(r.idEstacao), ...r }));
   const near = { day: chosen, month: chosen.slice(0, 7), year: chosen.slice(0, 4) }, to = (k) => (has[k].includes(near[k]) ? near[k] : has[k].findLast((p) => p.startsWith(near[k])) ?? has[k].at(-1));
   const steps = kind === "day" ? [] : st.steps((kind === "month" ? inside : areas)?.filter((r) => r.area === area) ?? [], chosen, index.days);
@@ -262,7 +263,7 @@ async function stats(_, { period, area }) {
       <label>${{ day: "Dia", month: "Mês", year: "Ano" }[kind]}<select id="period">${[...has[kind]].reverse().map((p) => `<option value="${p}"${p === chosen ? " selected" : ""}>${upper(st.periodName(p))}</option>`).join("")}</select></label>
       <label>Local<select id="statarea">${st.areaOptions(area)}</select></label></div>${note}
     <section><h3>${st.placeName(area)}, ${st.periodName(chosen)}</h3>
-      ${open ? `<p><strong>Provisório.</strong> ${kind === "day" ? "Ainda podem chegar ou mudar valores deste dia." : `Conta ${hours / 24} ${hours === 24 ? "dia" : "dias"} com dados até agora.`}</p>` : ""}
+      ${open ? `<p><strong>Provisório.</strong> ${kind === "day" ? "Ainda podem chegar ou mudar valores deste dia." : `Conta ${kept} ${kept === 1 ? "dia" : "dias"} com dados até agora.`}</p>` : kept < all ? `<p><strong>Incompleto.</strong> Só há dados de ${kept} dos ${all} dias. A chuva e os extremos são só desses dias.</p>` : ""}
       ${row ? st.cards(row, stations, kind === "day" ? "horas a menos" : "dias a menos para uma média") : "<p>Sem estações com dados neste local e período.</p>"}
       <p class="muted">A média é das estações, não de todo o território: há mais estações nuns sítios do que noutros. A mínima e a máxima são de médias horárias, por isso os extremos reais são mais acentuados.</p></section>
     ${evolution.length ? `<section><h3>Evolução</h3><div class="duo">${evolution.map(([c, l]) => `<div><h4>${st.COLUMNS[c][0]}, ${st.COLUMNS[c][1]}</h4>${chart(l, c, st.COLUMNS[c][0])}</div>`).join("")}</div></section>` : ""}
@@ -351,10 +352,19 @@ async function stormView(index, { id }, now) {
   return event(index, { area: "c", from: storm.from, to: storm.to }, now, { title: `Tempestade ${esc(storm.name)}, ${ev.spanName(storm.from, storm.to)}`,
     top: `<p><a href="#tempestades">Todas as tempestades</a></p>${sr.factsHtml(storm)}`, photos: sr.photosHtml(storm.photos, towns, storm.accessed), doubt: sr.doubtHtml(storm), keep: sr.trusted(storm) });
 }
+/** What to put in an empty form: the last three days in the place chosen on the map, if there is one. */
+async function suggestion(today) {
+  try {
+    const place = JSON.parse(localStorage.getItem("place"));
+    if (!place?.region) return { area: "", from: ev.plus(today, -2), to: today };
+    const towns = await local$("data/towns.json"), known = clean(place, towns), areas = areasOf(known, towns) ?? [];
+    return { area: areas.length === 1 ? areas[0] : known.region, from: ev.plus(today, -2), to: today };
+  } catch { return { area: "", from: ev.plus(today, -2), to: today }; } // storage blocked
+}
 /** Report of some days in a place. A storm has its own title, facts and photos around it. */
 async function event(index, to, now, storm = null) {
   const { area, from, to: end } = to, today = local(now).date, wrong = ev.problem({ area, from, to: end }, now), blank = !area && !from;
-  const form = ev.formHtml(to, today, blank ? "" : wrong);
+  const form = ev.formHtml(blank ? await suggestion(today) : to, today, blank ? "" : wrong);
   const mine = turn, missed = [], soft = (name, promise) => Promise.resolve(promise).catch((e) => { console.error(e); missed.push(name); return null; });
   shown = null;
   if (wrong) return `${heading("Relatório de um evento")}${form}${ev.introHtml()}`;

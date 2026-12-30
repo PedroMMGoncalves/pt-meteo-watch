@@ -49,11 +49,17 @@ export function icon(net, look = "full", color = "#6FD3B5") {
 
 const plain = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const km = ([a, b], s) => 111.2 * Math.hypot(a - s.lat, (b - s.lon) * Math.cos((a * Math.PI) / 180));
-/** Stations for the list: of a network and with a text in the name, the nearest first when a
- *  point is given; otherwise those with a recent value first, by name. */
+/** Stations for the list: of a network and with words that start as the text. Those with that
+ *  very name come first, then those with a recent value, the nearest first when a point is given.
+ *  `also` has the other names of a station, such as the code of an aerodrome. */
 export function pick(stations, { net = "T", text = "", at = null }) {
-  const words = plain(text).split(/\s+/).filter(Boolean);
-  return stations.filter((s) => (net === "T" || s.net === net) && words.every((w) => plain(s.name).includes(w)))
+  const split = (s) => plain(s).split(/[^a-z0-9]+/).filter(Boolean), words = split(text), whole = words.join(" ");
+  const same = (s) => whole !== "" && split(s.name).join(" ") === whole;
+  return stations.filter((s) => {
+    if (net !== "T" && s.net !== net) return false;
+    const names = words.length ? split(`${s.name} ${s.also ?? ""}`) : [];
+    return words.every((w) => names.some((x) => x.startsWith(w)));
+  })
     .map((s) => ({ ...s, km: at ? km(at, s) : null }))
-    .sort((a, b) => (at ? a.km - b.km : !a.value - !b.value || a.name.localeCompare(b.name, "pt")));
+    .sort((a, b) => same(b) - same(a) || !a.value - !b.value || (at ? a.km - b.km : a.name.localeCompare(b.name, "pt")));
 }

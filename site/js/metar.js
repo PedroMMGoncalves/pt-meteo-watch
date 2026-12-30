@@ -16,6 +16,10 @@ export const AERODROMES = {
   LPHR: ["Horta, Faial", 38.521, -28.714], LPFL: ["Flores", 39.455, -31.131], LPCR: ["Corvo", 39.672, -31.114],
 };
 
+/** Other names people use for them, for the search. */
+export const ALSO = { LPPR: "Francisco Sá Carneiro Pedras Rubras Maia", LPPT: "Humberto Delgado Portela", LPCS: "Tires", LPST: "Granja do Marquês",
+  LPFR: "Gago Coutinho", LPMA: "Cristiano Ronaldo Funchal Santa Cruz", LPPD: "João Paulo II São Miguel" };
+
 /** Reports by aerodrome, oldest first. A later row for the same time is a correction. */
 export function parseReports(...files) {
   const out = new Map();

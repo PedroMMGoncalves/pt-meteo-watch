@@ -53,6 +53,7 @@
       <div class="inset"><div class="insetmap"></div><button type="button"></button></div>
       <div class="inset"><div class="insetmap"></div><button type="button"></button></div>
     </div>
+    <div id="quick"></div>
     <div id="region" role="group" aria-label="Região no mapa"></div>
     <p id="mapnow"></p>
     <p id="mapstate" role="status" hidden></p>
@@ -79,7 +80,7 @@
     </div>
     <div id="info" hidden></div>
     <div id="legends">
-      <button type="button" id="legendtoggle" aria-expanded="true" aria-controls="scales">Legendas</button>
+      <div id="legendhead"><button type="button" id="legendtoggle" aria-expanded="true" aria-controls="scales">Legendas</button><button type="button" class="link" id="clearlayers" hidden>Limpar camadas</button></div>
       <div id="scales">
         <details id="extrascale" class="scalebox" open hidden><summary></summary><div class="body"></div></details>
         <details id="radarscale" class="scalebox" open hidden><summary></summary><div class="body"></div></details>
@@ -116,7 +117,7 @@
           <h2 id="h-warnings">Avisos IPMA</h2>
           <p id="selection" hidden></p>
           <div id="warnings"></div>
-          <p class="caption"><a href="https://www.ipma.pt/pt/otempo/prev-sam/">Avisos oficiais no IPMA</a> e <a href="episodios.html">avisos anteriores</a></p>
+          <p class="caption"><a href="https://www.ipma.pt/pt/otempo/prev-sam/">Avisos oficiais no IPMA</a> e <a href="episodios.html">avisos anteriores</a>. O IPMA renova este ficheiro de hora a hora: uma alteração pode demorar a aparecer aqui.</p>
         </section>
         <section aria-labelledby="h-near">
           <h2 id="h-near">Estações perto do critério de aviso</h2>
