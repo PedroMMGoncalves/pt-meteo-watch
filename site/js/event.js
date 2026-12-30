@@ -230,12 +230,13 @@ export function municipalHtml(rows, name) {
     ${bad ? "<p><strong>A chuva marcada com ? é duvidosa.</strong> O IPMA indica uma intensidade impossível, provavelmente por avaria de uma estação próxima.</p>" : ""}<p class="muted">Não é uma medição em ${esc(name)}: o IPMA calcula estes valores a partir das estações próximas. Uma chuva forte e localizada entre estações não aparece.</p></section>`;
 }
 
-/** The values of the tables, for a spreadsheet. */
-export function csvOf(d) {
+/** The values of the tables: network, station, variable, unit, day, value and doubt. */
+export function valuesOf(d) {
   const out = [];
   for (const source of ["ipma", "snirh"]) for (const variable of Object.keys(SHIFT)) {
     const from = plus(d.from, source === "snirh" ? SHIFT[variable] : 0), name = { rain: "chuva", wind_max: source === "ipma" ? "vento medio, hora mais forte" : "vento maximo", tmin: "temperatura minima", tmax: "temperatura maxima" }[variable];
     for (const r of d[source]?.[variable] ?? []) r.values.forEach((v, i) => { if (v !== null) out.push([source.toUpperCase(), d.names.get(r.id)?.name ?? r.id, name, UNIT[variable], plus(from, i), +v.toFixed(1), r.doubt ? "sim" : ""]); });
   }
-  return toCsv(["rede", "estacao", "variavel", "unidade", "data", "valor", "duvidoso"].map((n, i) => [n, (r) => r[i]]), out);
+  return out;
 }
+export const csvOf = (d) => toCsv(["rede", "estacao", "variavel", "unidade", "data", "valor", "duvidoso"].map((n, i) => [n, (r) => r[i]]), valuesOf(d));

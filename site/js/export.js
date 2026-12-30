@@ -61,6 +61,7 @@ export const normalsCsv = (list, periods, measures) => toCsv([["rede", (r) => NE
 list.flatMap((s) => periods.flatMap((p) => measures.flatMap((k) => (s.normals[p]?.[k] ? [{ s, p, k, v: s.normals[p][k] }] : [])))));
 export const compareCsv = (series, measure) => toCsv([["codigo", (s) => s.id.replace(/^(snirh|ipma)-/, "")], ["estacao", (s) => s.name], ["serie", (s) => s.year], ["medida", () => FIELDS[measure][0]], ...MONTHS.map((m, i) => [m, (s) => s.values[i], 1])], series);
 
+export const bookName = (...parts) => fileName(...parts).replace(/csv$/, "xlsx");
 export const fileName = (...parts) => `${parts.filter(Boolean).join("-").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}.csv`;
 
 /** The box with one button for each file. `items`: {label, name, make}; `make` may be async and runs on the click. */
@@ -68,12 +69,14 @@ const made = new Map();
 let last = 0;
 export function box(items, note = "") {
   if (!items.length) return "";
-  const buttons = items.map((x) => { made.set(String(++last), x); return `<button type="button" class="print" data-csv="${last}">${esc(x.label)}</button>`; }).join(" ");
+  const button = (x) => { made.set(String(++last), x); return `<button type="button" class="${x.excel ? "cta" : "print"}" data-csv="${last}">${esc(x.label)}</button>`; }, group = (name, list) => (list.length ? `<div role="group" aria-label="${name}"><strong>${name}</strong> ${list.map(button).join(" ")}</div>` : "");
+  const books = items.filter((x) => x.excel), files = items.filter((x) => !x.excel);
   for (const k of made.keys()) if (+k <= last - 60) made.delete(k); // of pages already left
-  return `<details class="downloads noprint"><summary>Guardar dados em CSV</summary><p>${buttons}</p><p class="muted">${note ? `${note} ` : ""}Os ficheiros abrem no Excel e noutras folhas de cálculo: colunas separadas por ponto e vírgula, vírgula decimal e vento em km/h.</p><p class="csvdone" role="status"></p></details>`;
+  return `<details class="downloads noprint"><summary>Guardar dados${books.length ? " em Excel ou CSV" : " em CSV"}</summary>${group("Excel", books)}${group("CSV", files)}<p class="muted">${note ? `${note} ` : ""}${books.length ? "O Excel traz tudo num ficheiro, com gráficos, notas e fontes. " : ""}Nos CSV, as colunas são separadas por ponto e vírgula. Vento em km/h.</p><p class="csvdone" role="status"></p></details>`;
 }
-export function save(name, text) {
-  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob(["\ufeff", text], { type: "text/csv" })), download: name });
+/** `content`: text of a CSV file, or the Blob of a workbook. */
+export function save(name, content) {
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(content instanceof Blob ? content : new Blob(["\ufeff", content], { type: "text/csv" })), download: name });
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
@@ -85,8 +88,8 @@ export async function press(button) {
   say("A preparar o ficheiro…");
   try {
     const text = await x.make();
-    if (text.indexOf("\r\n") === text.length - 2) say("Sem valores para guardar.");
-    else { save(x.name, text); say(`Ficheiro criado: ${x.name}`); }
-  } catch (e) { console.error(e); say("Não foi possível ler os dados. Tente de novo."); }
+    if (typeof text === "string" && text.indexOf("\r\n") === text.length - 2) say("Sem valores para guardar.");
+    else { const name = typeof x.name === "function" ? x.name() : x.name; save(name, text); say(`Ficheiro criado: ${name}`); }
+  } catch (e) { if (e.say) say(e.say); else { console.error(e); say("Não foi possível criar o ficheiro. Tente de novo."); } }
   button.removeAttribute("aria-disabled");
 }

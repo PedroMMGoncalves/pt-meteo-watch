@@ -100,6 +100,8 @@ export function aerodromeHtml(id, days, day, reports, now) {
 
 // ----------------------------------------------------------------------- page
 
+/** Stations with all the words of a search in the name or municipality, as `filter` does with the rows. */
+export const matching = (list, text, townOf) => { const words = plain(text).split(/\s+/).filter(Boolean); return list.filter((s) => words.every((w) => plain(`${s.name} ${townOf(s)}`).includes(w))); };
 /** Rows with all the words in the name. */
 export function filter(root, text) {
   const words = plain(text).split(/\s+/).filter(Boolean);

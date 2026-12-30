@@ -37,7 +37,7 @@
 .axisline{position:relative;height:1.25rem;font-size:var(--fs-2);color:var(--muted)}
 .axisline span{position:absolute;padding-left:.25rem;border-left:1px solid #6E8088;white-space:nowrap}
 .archive details{margin-top:.375rem}
-.archive .downloads{margin:.25rem 0 .75rem}.downloads .print{margin:.125rem .25rem .125rem 0}.downloads .csvdone:empty{display:none}
+.archive .downloads{margin:.25rem 0 .75rem}.downloads [role=group]{display:flex;flex-wrap:wrap;align-items:center;gap:.375rem;margin:.375rem 0}.downloads strong{min-width:3rem}.archive .downloads .cta{padding:0 1rem;cursor:pointer}.downloads .csvdone:empty{display:none}
 .archive summary{display:flex;align-items:center;min-height:2rem;color:var(--link);cursor:pointer;font-size:var(--fs-3)}
 .archive summary::before{content:"";width:.4375rem;height:.4375rem;margin:0 .625rem 0 .125rem;border:solid;border-width:0 2px 2px 0;transform:rotate(-45deg)}
 .archive details[open] summary::before{transform:rotate(45deg)}

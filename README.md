@@ -651,10 +651,16 @@ The pictures are read by the browser from their source and nothing is stored (`s
 - There are no fronts and no radar of past days. The public archive of the European radar composite was still
   empty on 30 December 2026.
 
-**CSV files.** "Guardar dados em CSV" (`site/js/export.js`) saves what a page has, with names in Portuguese, units, semicolons and decimal comma:
-hours of the month (IPMA, as published), days, months, years and estimated months of a station, the stations of one
-day, month or year, the normals, a comparison and the list of stations. The files are made in the browser. The original
-files, with commas and the wind in m/s, are still linked at the end of each page.
+**Files to download.** "Guardar dados" saves what a page has. Everything is made in the browser.
+
+- Excel (`site/js/book.js` for the content, `site/js/xlsx.js` for the file, no library). One workbook for a station: summary, charts, years,
+  rain and temperature by month, months, estimated months, days, normals and notes. One for the stations of a place or of a
+  search, with months and years, up to 120 stations. Also for a period, the normals, a comparison and an event.
+  Totals and means are formulas. No meaning depends on a colour alone: an incomplete, doubtful or estimated value has the sign ≥, ? or ≈,
+  or a text beside it. The charts have a description for screen readers and their values in a table. Excel has no dates before
+  March 1900, so those are text.
+- CSV (`site/js/export.js`), with semicolons and decimal comma: hours of the month (IPMA, as published), days, months, years,
+  estimated months and the values of the other pages. The original files, with commas and the wind in m/s, are still linked at the end of each page.
 
 **Search by municipality.** `site/data/places.json` has the municipality of each station (limits: CAOP 2025, DGT), so that
 "Gaia" finds Porto, Serra do Pilar. It is made by hand with `scripts/build_places.py` when there are new stations.

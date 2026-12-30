@@ -43,7 +43,7 @@ export function panel(s) {
   return `<header><h2>${esc(s.name)}</h2><button type="button" class="link" data-close>Voltar às estações</button></header>
     <p class="muted">Estação do SNIRH, com valores de ${s.from} a ${s.to}</p>
     ${has.length ? `<ul>${has.map((k) => `<li>${VALUE[k](s).replace(/^./, (c) => c.toUpperCase())}</li>`).join("")}</ul>` : "<p>Sem valores nos últimos 30 dias.</p>"}
-    ${toStats(`episodios.html#historico=${s.id}`, `Médias, extremos e valores por dia, mês e ano, de ${s.from} a ${s.to}. Pode guardá-los em CSV`)}
+    ${toStats(`episodios.html#historico=${s.id}`, `Médias, extremos e valores por dia, mês e ano, de ${s.from} a ${s.to}. Pode guardá-los em Excel ou CSV`)}
     <p class="muted">Dados recebidos uma vez por dia: não mostram a situação atual. Fonte: SNIRH, Agência Portuguesa do Ambiente.</p>`;
 }
 

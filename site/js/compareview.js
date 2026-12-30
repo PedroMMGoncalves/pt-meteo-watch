@@ -31,6 +31,8 @@ export async function start(root, to, api, turn) {
     if (!alive() || mine !== job) return;
     const years = files.map((f) => cp.yearsOf(f, s.m));
     const series = s.list.map((x, k) => ({ ...x, name: stations.get(x.id).name, values: cp.yearOf(files[k], x.year, s.m), usual: cp.usualOf(files[k], s.m) }));
+    // The usual values of a station, once, as one more series
+    const withUsual = () => [...series, ...(s.usual ? series.filter((x, k) => x.usual && series.findIndex((o) => o.id === x.id) === k).map((x) => ({ ...x, year: cp.usualName(x.usual), values: x.usual.values, usual: undefined })) : [])];
     $("sidestate").textContent = "";
     $("siderows").innerHTML = s.list.map((x, k) => `<div class="siderow"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">${cp.mark(k, 12, 12, 7)}</svg>
       <select data-k="${k}" data-part="id" id="side${k}id" aria-label="Estação da série ${k + 1}">${cp.stationOptions([...stations.values()], x.id)}</select>
@@ -41,7 +43,7 @@ export async function start(root, to, api, turn) {
     const [, unit, , title] = cp.MEASURES[s.m];
     $("sidechart").hidden = $("sidetable").hidden = false;
     $("sidechart").innerHTML = `<h3>${title}, ${unit}</h3>${cp.chartHtml(series, s.m, s.usual)}`;
-    $("sidetable").innerHTML = `<h3>Valores</h3>${csv.box([{ label: `${cp.MEASURES[s.m][0]}, séries desta página`, name: csv.fileName("comparar", cp.MEASURES[s.m][0], ...series.map((x) => `${x.name}-${x.year}`)), make: () => csv.compareCsv([...series, ...(s.usual ? series.filter((x, k) => x.usual && series.findIndex((o) => o.id === x.id) === k).map((x) => ({ ...x, year: cp.usualName(x.usual), values: x.usual.values })) : [])], s.m) }])}${cp.tableHtml(series, s.m, s.usual)}${cp.notesHtml(series, s.m, loss)}<p class="muted">Fontes: SNIRH, Agência Portuguesa do Ambiente; IPMA (séries longas). Valores verificados e resumidos por esta página.</p>`;
+    $("sidetable").innerHTML = `<h3>Valores</h3>${csv.box([{ label: "Tabela e gráfico", excel: true, name: csv.bookName("comparar", cp.MEASURES[s.m][0], ...series.map((x) => `${x.name}-${x.year}`)), make: async () => (await import("./book.js")).compareBook({ series: withUsual(), measure: s.m, url: location.href }) }, { label: `${cp.MEASURES[s.m][0]}, séries desta página`, name: csv.fileName("comparar", cp.MEASURES[s.m][0], ...series.map((x) => `${x.name}-${x.year}`)), make: () => csv.compareCsv(withUsual(), s.m) }])}${cp.tableHtml(series, s.m, s.usual)}${cp.notesHtml(series, s.m, loss)}<p class="muted">Fontes: SNIRH, Agência Portuguesa do Ambiente; IPMA (séries longas). Valores verificados e resumidos por esta página.</p>`;
     history.replaceState(null, "", cp.link(s.list, s.m));
     if (focus) $(focus)?.focus({ preventScroll: true });
   }
