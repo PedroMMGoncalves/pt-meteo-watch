@@ -74,7 +74,19 @@ class Notices(unittest.TestCase):
     POSTS = json.dumps([{"date": "2026-12-28T18:24:53", "title": {"rendered": "Concurso externo"}, "link": "https://procivmadeira.pt/a/", "categories": [15]},
                         {"date": "2026-08-08T14:25:00", "title": {"rendered": "Tempo quente &#8211; Medidas preventivas"}, "link": "https://procivmadeira.pt/b/", "categories": [15]}])
 
+    TOWNS = {"santacruz": ("Município de Santa Cruz — Avisos da Proteção Civil", "https://www.cm-santacruz.pt", ["Depressão BRUNA"]),
+             "funchal": ("Funchal", "https://www.funchal.pt", ["Noite do Mercado", "Aviso de trânsito", "Câmara alerta para o mau tempo"]),
+             "portosanto": ("Município", "https://cm-portosanto.pt", ["Oficina de Natal"])}
+
+    def town(self, name):
+        title, host, items = self.TOWNS[name]
+        return f"<rss><channel><title>{title}</title>" + "".join(
+            f"<item><title>{t}</title><link>{host}/{i}/</link><pubDate>Mon, 28 Dec 2026 10:00:00 +0000</pubDate></item>" for i, t in enumerate(items)) + "</channel></rss>"
+
     def answer(self, url):
+        for name in self.TOWNS:
+            if name in url:
+                return self.town(name)
         return self.FEED if "azores" in url else self.POSTS if "madeira" in url else self.PAGE
 
     def test_list(self):
@@ -91,7 +103,7 @@ class Notices(unittest.TestCase):
             codes = [notices.main(["--data", d, "--force"], NOW, self.answer) for _ in range(2)]
             codes.append(notices.main(["--data", d, "--force"], NOW, lambda url: "refused"))
             self.assertEqual(codes, [0, 0, 1])
-            self.assertEqual(len(read_csv(Path(d) / "notices" / "notices.csv")), 4)
+            self.assertEqual(len(read_csv(Path(d) / "notices" / "notices.csv")), 6)
             self.assertEqual(len(json.loads((Path(d) / "notices" / "latest.json").read_text("utf-8"))["notices"]), 2)
             self.assertEqual(json.loads((Path(d) / "notices" / "latest-a.json").read_text("utf-8"))["notices"][0]["title"], "Comunicado Sismológico 47/2026")
             self.assertEqual(notices.main(["--data", d], NOW + dt.timedelta(hours=1), self.fail), 0)  # none is due
@@ -99,7 +111,22 @@ class Notices(unittest.TestCase):
     def test_one_source_that_fails_does_not_stop_the_others(self):
         with tempfile.TemporaryDirectory() as d:
             self.assertEqual(notices.main(["--data", d, "--force"], NOW, lambda url: "refused" if url == notices.LIST else self.answer(url)), 1)
-            self.assertEqual({p.name for p in (Path(d) / "notices").glob("*.json")}, {"latest-a.json", "latest-m.json"})
+            self.assertEqual({p.name for p in (Path(d) / "notices").glob("*.json")}, {"latest-a.json", "latest-m.json", "latest-m-santacruz.json", "latest-m-funchal.json", "latest-m-portosanto.json"})
+
+    def test_municipalities(self):
+        self.assertEqual(notices.santa_cruz(self.town("santacruz")), [("2026-12-28", "Depressão BRUNA", "https://www.cm-santacruz.pt/0/")])
+        self.assertEqual([n[1] for n in notices.funchal(self.town("funchal"))], ["Câmara alerta para o mau tempo"])
+        self.assertEqual(notices.porto_santo(self.town("portosanto")), [])
+        with self.assertRaises(SourceError):
+            notices.santa_cruz(self.town("funchal"))
+
+    def test_a_notice_of_a_municipality_stays_after_it_leaves_the_feed(self):
+        with tempfile.TemporaryDirectory() as d:
+            later = lambda url: self.town("funchal").replace("Câmara alerta para o mau tempo", "Exposição") if "funchal" in url else self.answer(url)
+            for get in (self.answer, later):
+                notices.main(["--data", d, "--force"], NOW, get)
+            last = json.loads((Path(d) / "notices" / "latest-m-funchal.json").read_text("utf-8"))["notices"]
+            self.assertEqual([n["title"] for n in last], ["Câmara alerta para o mau tempo"])
 
     def test_islands(self):
         self.assertEqual(notices.azores(self.FEED), [("2026-12-28", "Comunicado Sismológico 47/2026", "https://www.prociv.azores.gov.pt/alertas/ver.php?id=3647")])

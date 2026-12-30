@@ -52,7 +52,7 @@ what was warned can be compared with what was measured.
 | `data/spain/latest.json` | Warnings of AEMET for the zones of Spain near Portugal, without history | hourly |
 | `data/burnt/latest.json` | Burnt areas of the last 12 months, 10 ha or more, simplified, without history | daily |
 | `data/ground/latest.json` | By mainland municipality: forecast rain of each 3 h, rain of the last 7 and 30 days, burnt area of 12 months | replaced every 3 h |
-| `data/notices/notices.csv`, `latest*.json` | Title, date and address of the notices to the population of civil protection: ANEPC, Azores and Madeira | read every 3 h |
+| `data/notices/notices.csv`, `latest*.json` | Title, date and address of the notices to the population of civil protection: ANEPC, Azores, Madeira and three of its municipalities | read every 3 h |
 | `data/population.csv` | Residents of the 308 municipalities (INE, estimate at the end of the year) | once a year |
 | `data/occurrences/YYYY-MM.csv` | Civil protection occurrences of natural hazards on the mainland: opened, changed, closed, by municipality | every run |
 | `data/runs/YYYY-MM.csv` | Log of every run, failures included | every run |
@@ -87,7 +87,9 @@ choose what the list and the dots show. A sum with a rate above 300 mm/h is mark
 The list of ANEPC cuts long titles, and it keeps old notices as "Ativo", so that state is not used.
 The notices of the Azores come from the feed of alerts of SRPCBA, with its seismic bulletins. Those of Madeira are the
 posts of its site that are notices, by category or title. That site is new and did not keep the notices
-of 2026 of the old one. The page shows those with less than 90 days.
+of 2026 of the old one, so the feeds of three municipalities complete it: Santa Cruz has one only for these
+notices, and of the news of Funchal and Porto Santo only those with the title of a notice are kept. The page
+shows those with less than 90 days, and for Madeira it separates those of the last 7 days.
 
 **Residents** (`scripts/population.py`, workflow Population, every July): INE, indicator 0012918. The
 event report shows them for a municipality or for all those of a district.

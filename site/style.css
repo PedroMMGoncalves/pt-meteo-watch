@@ -300,6 +300,8 @@ optgroup{color:var(--accent);font-weight:600}
 .facts small,.links small{grid-column:1/-1;color:var(--muted);font-size:var(--fs-2)}
 .links a{display:inline-flex;align-items:center;min-height:1.75rem}
 .links small{display:block}
+#notices summary{display:flex;align-items:center;min-height:2.75rem;color:#8FD3F5;cursor:pointer}#notices summary::before{content:"▸";margin-right:.5rem}#notices details[open]>summary::before{content:"▾"}
+.towns{columns:2;margin:0;padding:0;list-style:none;font-size:var(--fs-3)}.towns a{display:inline-flex;align-items:center;min-height:2.75rem}
 .facts+.muted,.facts+.link,#notices .muted,#notices+.muted,#open .muted,#rivers .muted,#fire .muted{margin-top:.375rem;font-size:var(--fs-2)}
 #moredata [data-layer]{display:block}
 #panes [data-layer]{min-height:2rem;margin-right:.5rem;font-size:var(--fs-3)}

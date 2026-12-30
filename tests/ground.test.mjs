@@ -51,7 +51,13 @@ test("notices: the newest first, only addresses of the service, titles escaped",
   assert.match(noticesHtml({}, T, "a"), /Não foi possível/);
   assert.match(noticesHtml({ c: { read_at: "2026-12-28T04:00Z", notices: [] } }, T, "c"), /mais de um dia/);
   const m = { read_at: "2026-12-30T04:00Z", notices: [n("2025-10-03", "ano passado", "https://procivmadeira.pt/x/")] };
-  assert.match(noticesHtml({ m }, T, "m"), /Nenhum aviso com menos de 90 dias/);
+  const sc = { read_at: "2026-12-30T04:00Z", notices: [n("2026-12-29", "Aviso 15", "https://www.cm-santacruz.pt/y"), n("2026-11-10", "Aviso 14", "https://www.cm-santacruz.pt/x"), n("2026-12-29", "outro", "https://example.org/")] };
+  const mad = noticesHtml({ m, "m-santacruz": sc, "m-funchal": m }, T, "m");
+  assert.ok(mad.indexOf("Aviso 15") < mad.indexOf("Anteriores (1)") && mad.indexOf("Anteriores (1)") < mad.indexOf("Aviso 14") && !mad.includes("example.org") && !mad.includes("ano passado"));
+  assert.match(mad, /Câmara de Santa Cruz\. Publicado a 29\/12\/2026/);
+  assert.match(mad, /Não foi possível ler: Câmara do Porto Santo/);
+  assert.equal(mad.match(/<li><a href="https:[^"]+">[^<]+<\/a><\/li>/g).length, 11);
+  assert.match(noticesHtml({ m }, T, "m"), /Nenhum aviso publicado nos últimos 7 dias nas páginas lidas/);
   const az = (k) => n("2026-12-28", `Comunicado ${k}`, "https://www.prociv.azores.gov.pt/alertas/x"), day = noticesHtml({ a: { read_at: "2026-12-30T04:00Z", notices: [az(47), az(46)] } }, T, "a");
   assert.ok(day.indexOf("Comunicado 47") < day.indexOf("Comunicado 46")); // same day: the order of the source
   const all = noticesHtml({ c, m, a: null }, T);

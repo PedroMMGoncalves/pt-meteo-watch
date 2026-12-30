@@ -1601,7 +1601,7 @@ async function loadCivil(more = false) {
   const quakes = more && (old || !state.quakes);
   await Promise.all([
     old && hm.load("ocorrencias").then(() => { state.civilError = false; }).catch((e) => { console.error(e); state.civilError = true; }),
-    old && Promise.all(Object.entries(pn.CIVIL).map(async ([r, [, , , name]]) => [r, await fetch(`${ARCHIVE}notices/${name}.json`, { cache: "no-cache" }).then((x) => (x.ok ? x.json() : null)).catch(() => null) ?? state.notices?.[r] ?? null])).then((all) => { state.notices = Object.fromEntries(all); }),
+    old && Promise.all(Object.entries(pn.NOTICE_FILES).map(async ([r, name]) => [r, await fetch(`${ARCHIVE}notices/${name}.json`, { cache: "no-cache" }).then((x) => (x.ok ? x.json() : null)).catch(() => null) ?? state.notices?.[r] ?? null])).then((all) => { state.notices = Object.fromEntries(all); }),
     old && ex.loadFire().then((days) => { state.fire = days; }).catch(console.error),
     quakes && ex.loadQuakes().then((list) => { state.quakes = list; state.quakesError = false; }).catch((e) => { console.error(e); state.quakesError = true; })]);
   drawCivil(); drawSummary();

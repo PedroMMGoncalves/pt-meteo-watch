@@ -9,6 +9,31 @@ import { dryText, plausible } from "./extremes.js";
 export const CIVIL = { c: ["ANEPC", "https://prociv.gov.pt/", "https://prociv.gov.pt/pt/avisos-a-populacao/", "latest"],
   a: ["SRPCBA, Açores", "https://www.prociv.azores.gov.pt/", "https://www.prociv.azores.gov.pt/alertas/", "latest-a"],
   m: ["SRPC, Madeira", "https://procivmadeira.pt/", "https://procivmadeira.pt/noticias/", "latest-m"] };
+/** For Madeira, the municipalities with notices that can be read join the regional service. */
+const MADEIRA = { m: ["Serviço Regional de Proteção Civil", CIVIL.m[1]], "m-santacruz": ["Câmara de Santa Cruz", "https://www.cm-santacruz.pt/"],
+  "m-funchal": ["Câmara do Funchal", "https://www.funchal.pt/"], "m-portosanto": ["Câmara do Porto Santo", "https://cm-portosanto.pt/"] };
+export const NOTICE_FILES = { ...Object.fromEntries(Object.entries(CIVIL).map(([r, x]) => [r, x[3]])), ...Object.fromEntries(Object.keys(MADEIRA).map((r) => [r, `latest-${r}`])) };
+/** Page of civil protection of each municipality of Madeira. */
+const TOWN_PAGES = [["Calheta", "https://www.cmcalheta.pt/pt/atividade-municipal/protecao-civil/conceito"], ["Câmara de Lobos", "https://www.cm-camaradelobos.pt/servicos/protecao-civil/servico-municipal-de-protecao-civil"],
+  ["Funchal", "https://www.funchal.pt/areas-intervencao/protecao-civil/"], ["Machico", "https://cm-machico.pt/municipal/machico-atua/protecao-civil-smpc"], ["Ponta do Sol", "https://www.cm-pontadosol.pt/viver/concelho/protecao-civil/enquadramento-legal"],
+  ["Porto Moniz", "https://www.portomoniz.pt/pt/concelho/noticias/protecao-civil"], ["Porto Santo", "https://cm-portosanto.pt/protecao-civil/"], ["Ribeira Brava", "https://www.cm-ribeirabrava.pt/"],
+  ["Santa Cruz", "https://www.cm-santacruz.pt/index.php/avisos-da-protecao-civil"], ["Santana", "https://www.cm-santana.com/areas-de-atuacao/servicos-municipais/protecao-civil/protecao-civil-de-santana"], ["São Vicente", "https://cm-saovicente.pt/atividade-municipal/onde-atuamos/protecao-civil"]];
+const RECENT = 7;
+const usable = (file, host, now) => file.notices.filter((x) => /^\d{4}-\d\d-\d\d$/.test(x.date) && x.url.startsWith(host) && now - Date.parse(x.date) < KEEP * 864e5);
+const published = (date) => `Publicado a ${date.split("-").reverse().join("/")}`;
+/** One list for Madeira, the newest first, with the service that published each notice. */
+function madeiraHtml(files, now, region) {
+  const sources = Object.entries(MADEIRA), missing = sources.filter(([r]) => !files[r]).map(([, [name]]) => name), read = sources.filter(([r]) => files[r]).map(([r]) => Date.parse(files[r].read_at));
+  const all = sources.flatMap(([r, [name, host]]) => (files[r] ? usable(files[r], host, now).map((x) => ({ ...x, name })) : [])).sort((a, b) => b.date.localeCompare(a.date));
+  const list = (l) => `<ul class="links">${l.map((x) => `<li><a href="${esc(x.url)}">${esc(x.title)}</a><small>${x.name}. ${published(x.date)}</small></li>`).join("")}</ul>`;
+  const recent = all.filter((x) => now - Date.parse(x.date) < (RECENT + 1) * 864e5), before = all.filter((x) => !recent.includes(x)).slice(0, 10), oldest = Math.min(...read);
+  return `<h3>Proteção Civil da Madeira</h3>${read.length && now - oldest > 864e5 ? "<p><strong>Há leituras com mais de um dia.</strong> Pode haver avisos mais recentes.</p>" : ""}${
+    recent.length ? list(recent) : read.length ? `<p>Nenhum aviso publicado nos últimos ${RECENT} dias${missing.length ? " nas páginas lidas" : ""}.</p>` : ""}${
+    missing.length ? `<p class="muted">Não foi possível ler: ${missing.join(", ")}.</p>` : ""}${
+    before.length ? `<details><summary>Anteriores (${before.length})</summary>${list(before)}</details>` : ""}${
+    region ? `<details><summary>Proteção civil nas 11 câmaras</summary><ul class="towns">${TOWN_PAGES.map(([name, url]) => `<li><a href="${url}">${name}</a></li>`).join("")}</ul></details>` : ""}
+    <p class="muted">${read.length ? `Lido ${dayClock(oldest)}. ` : ""}Fontes: Serviço Regional e câmaras de Santa Cruz, Funchal e Porto Santo. As outras câmaras não têm uma lista de avisos que se possa ler. <a href="${CIVIL.m[2]}">Página do serviço regional</a></p>`;
+}
 /** Days that a notice stays on the page: the lists do not say in a fixed way when it ends. */
 const KEEP = 90;
 /** Last notices of civil protection, of one region or, with none chosen, of the three. `files` by region:
@@ -16,10 +41,11 @@ const KEEP = 90;
 export function noticesHtml(files, now, region = "") {
   const n = region ? 3 : 2;
   return Object.entries(CIVIL).filter(([r]) => !region || r === region).map(([r, [name, host, all]]) => {
+    if (r === "m") return madeiraHtml(files, now, region);
     const file = files[r], more = `<a href="${all}">Ver todos na página ${r === "c" ? "da ANEPC" : "do serviço regional"}</a>`, title = region ? "" : `<h3>${name}</h3>`;
     if (!file) return `${title}<p class="muted">Não foi possível ler os avisos. ${more}</p>`;
-    const read = Date.parse(file.read_at), list = file.notices.filter((x) => /^\d{4}-\d\d-\d\d$/.test(x.date) && x.url.startsWith(host) && now - Date.parse(x.date) < KEEP * 864e5).sort((a, b) => b.date.localeCompare(a.date)).slice(0, n);
-    return `${title}${now - read > 864e5 ? "<p><strong>Leitura com mais de um dia.</strong> Pode haver avisos mais recentes.</p>" : ""}${list.length ? `<ul class="links">${list.map((x) => `<li><a href="${esc(x.url)}">${esc(x.title)}</a><small>Publicado a ${x.date.split("-").reverse().join("/")}</small></li>`).join("")}</ul>` : `<p>Nenhum aviso com menos de ${KEEP} dias na página deste serviço.${r === "m" ? " O site é novo e pode não ter todos." : ""}</p>`}
+    const read = Date.parse(file.read_at), list = usable(file, host, now).sort((a, b) => b.date.localeCompare(a.date)).slice(0, n);
+    return `${title}${now - read > 864e5 ? "<p><strong>Leitura com mais de um dia.</strong> Pode haver avisos mais recentes.</p>" : ""}${list.length ? `<ul class="links">${list.map((x) => `<li><a href="${esc(x.url)}">${esc(x.title)}</a><small>${published(x.date)}</small></li>`).join("")}</ul>` : `<p>Nenhum aviso com menos de ${KEEP} dias na página deste serviço.</p>`}
     <p class="muted">Lido ${dayClock(read)}. ${more}</p>`;
   }).join("");
 }
