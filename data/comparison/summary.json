@@ -6,24 +6,24 @@
  },
  "model": {
   "temp": {
-   "days": 0,
+   "days": 1,
    "days_needed": 30,
-   "first": "",
-   "last": "",
+   "first": "2026-12-28",
+   "last": "2026-12-28",
    "results": null
   },
   "wind": {
-   "days": 0,
+   "days": 1,
    "days_needed": 30,
-   "first": "",
-   "last": "",
+   "first": "2026-12-28",
+   "last": "2026-12-28",
    "results": null
   },
   "rain": {
-   "days": 0,
+   "days": 1,
    "days_needed": 182,
-   "first": "",
-   "last": "",
+   "first": "2026-12-28",
+   "last": "2026-12-28",
    "results": null
   }
  }
