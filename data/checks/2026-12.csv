@@ -1,0 +1,12 @@
+time,check,value,reference,detail
+2026-12-29T11:00,radar_azo,,3,0 of 12 images
+2026-12-29T12:00,radar_azo,,3,0 of 12 images
+2026-12-29T13:00,radar_azo,,3,1 of 12 images
+2026-12-30T07:00,radar_azo,4,4,
+2026-12-30T11:00,radar_pst,3,6,1210973 1210974 1210984
+2026-12-30T12:00,radar_pst,5,5,
+2026-12-30T13:00,radar_pst,2,4,1210973 1210974
+2026-12-30T14:00,radar_pst,4,5,1210973
+2026-12-30T16:00,radar_por,10,10,
+2026-12-30T17:00,radar_por,14,14,
+2026-12-30T19:20,images,0,18,

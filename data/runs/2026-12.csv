@@ -163,3 +163,7 @@ fetched_at,dataset,status,source_last_modified,n_records,n_kept,changed,message
 2026-12-30T18:37:53Z,radar,ok,,43,6,1,
 2026-12-30T18:38:05Z,metar,ok,,103,32,1,
 2026-12-30T18:38:15Z,occurrences,ok,,5,3,1,
+2026-12-30T19:20:23Z,forecasts,ok,"Wed, 30 Dec 2026 18:31:02 GMT",117,0,0,
+2026-12-30T19:20:27Z,metar,ok,,98,17,1,
+2026-12-30T19:20:31Z,occurrences,ok,,4,3,1,
+2026-12-30T19:20:32Z,content,ok,,11,,,
