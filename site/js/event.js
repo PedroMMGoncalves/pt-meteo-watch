@@ -199,7 +199,7 @@ export function summaryHtml(d) {
 export function warningsHtml(d, stateOf) {
   if (d.warnings === null) return `<section><h3>Avisos do IPMA</h3><p>O arquivo de avisos começou a 28 de dezembro de 2026 e não abrange este período. Pode ter havido avisos.</p></section>`;
   return `<section><h3>Avisos do IPMA</h3>${d.warnings.length ? `<div class="scroll" tabindex="0" role="group" aria-label="Tabela"><table><thead><tr><th>Fenómeno e área</th><th>Nível mais alto</th><th>Período</th><th>Estado</th></tr></thead>
-    <tbody>${d.warnings.map((e) => `<tr><td><a href="#episodio=${e.id}">${esc(typeName(e.type))}, ${esc(areaName(e.area))}</a></td><td><span class="chip on ${e.level_max}">${LEVEL_NAME[e.level_max]}</span></td><td>${when(e.start_last)} a ${when(e.end_last)}</td><td>${stateOf(e).text}</td></tr>`).join("")}</tbody></table></div>`
+    <tbody>${d.warnings.map((e) => `<tr><td><a href="#episodio=${esc(e.id)}">${esc(typeName(e.type))}, ${esc(areaName(e.area))}</a></td><td><span class="chip on ${e.level_max}">${LEVEL_NAME[e.level_max]}</span></td><td>${when(e.start_last)} a ${when(e.end_last)}</td><td>${stateOf(e).text}</td></tr>`).join("")}</tbody></table></div>`
     : "<p>Sem avisos no arquivo para este local e período.</p>"}${d.partialWarnings ? '<p class="muted">O arquivo de avisos começou às 22:54 de 28 de dezembro de 2026: não inclui os que terminaram antes.</p>' : ""}</section>`;
 }
 

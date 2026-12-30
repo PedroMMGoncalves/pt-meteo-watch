@@ -1,0 +1,10 @@
+# The actions are fixed to exact commits. Once a month GitHub proposes the newer ones in a single pull request.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

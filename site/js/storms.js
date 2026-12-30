@@ -6,7 +6,7 @@ import { esc } from "./model.js";
 import { spanName } from "./event.js";
 import { periodName } from "./stats.js";
 
-export const link = (id) => `#tempestade=${id}`;
+export const link = (id) => `#tempestade=${esc(id)}`;
 const FROM = { caption: "O local vem da legenda.", text: "O local vem do texto da página.", file: "O local vem do nome do ficheiro." };
 const safe = (url, host) => { try { const u = new URL(url); return u.protocol === "https:" && (!host || u.hostname === host) ? esc(u.href) : ""; } catch { return ""; } };
 

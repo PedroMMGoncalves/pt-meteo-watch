@@ -2,6 +2,9 @@
 // tested in tests/. The files are made by scripts/episodes.py, report.py and compare.py.
 import { AREAS, areaName, fmt, HOUR, LEVEL_NAME, LEVELS, local, regionOf, typeName } from "./model.js";
 
+/** Codes go into addresses and class names, so they never have the characters of HTML. */
+const CODES = /^(id|idEstacao|merged_into|level\w*)$/;
+const value = (k, v = "") => (CODES.test(k) ? v.replace(/[<>"'&]/g, "") : v);
 /** Rows of a CSV as objects. Texts of the warnings have commas, quotes and line breaks. */
 export function parseCsv(text) {
   const rows = [[]];
@@ -22,7 +25,7 @@ export function parseCsv(text) {
   }
   if (cell || rows.at(-1).length) rows.at(-1).push(cell);
   const [head, ...body] = rows.filter((r) => r.length);
-  return (body ?? []).map((r) => Object.fromEntries(head.map((k, i) => [k, r[i] ?? ""])));
+  return (body ?? []).map((r) => Object.fromEntries(head.map((k, i) => [k, value(k, r[i])])));
 }
 
 const TIMES = ["start_first", "end_first", "start_last", "end_last", "first_seen", "not_seen_at", "max_seen", "max_not_seen_at",

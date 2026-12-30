@@ -60,7 +60,7 @@ async function list(index, { month }, now) {
     const key = ["on", "future"].find((k) => rows.some((r) => r.s.key === k)) ?? "past";
     return `<section><div class="grouphead">${glyph(g.type, g.level, key === "future" ? "future" : "")}
       <h3>${esc(typeName(g.type))}, a partir de ${x.dayOf(g.start)}</h3></div>
-      <ul class="eps">${rows.map(({ e, s }) => `<li><a href="#episodio=${e.id}"><span>${esc(areaName(e.area))}</span>${chip(e.level_max, s.key === "on")}
+      <ul class="eps">${rows.map(({ e, s }) => `<li><a href="#episodio=${esc(e.id)}"><span>${esc(areaName(e.area))}</span>${chip(e.level_max, s.key === "on")}
         <span class="period">${x.span(e.start_last, e.end_last)}</span><span class="state">${s.text}</span></a></li>`).join("")}</ul></section>`;
   });
   return `${heading("Episódios de aviso")}
@@ -167,7 +167,7 @@ async function sheet(index, { id, month }, now, mine) {
   if (sea) setTimeout(() => mine === turn && waves(e, mine));
   return `<div class="grouphead">${glyph(e.type, e.level_max, state.key === "future" ? "future" : "")}<div>${heading(`${esc(typeName(e.type))}, ${esc(areaName(e.area))}`)}</div></div>
     <p>${x.span(e.start_last, e.end_last)} (${[...new Set([e.start_last, e.end_last].map((t) => local(t).date.slice(0, 4)))].join("/")}). <strong>${state.text}.</strong> ${state.note}
-    ${e.merged_into ? `<a href="#episodio=${e.merged_into}">Ver o episódio em que continua</a>.` : ""}</p>
+    ${e.merged_into ? `<a href="#episodio=${esc(e.merged_into)}">Ver o episódio em que continua</a>.` : ""}</p>
     <section><h3>Resumo</h3><dl class="facts">
       <dt>Nível mais alto publicado</dt><dd>${chip(e.level_max)}</dd>
       <dt>Primeira deteção</dt><dd>${x.when(e.first_seen)}. ${x.leadText(e.lead_min_h, e.lead_max_h)}</dd>${lead}
@@ -176,7 +176,7 @@ async function sheet(index, { id, month }, now, mine) {
     <section><h3>Versões do aviso</h3>${versionsHtml(versions, e, now)}</section>
     <section><h3>Medido nas estações</h3>${measuredHtml(measured, e, state, now)}</section>
     ${sea ? '<section><h3>Ondas no modelo</h3><div id="waves"><p class="muted">A ler o modelo…</p></div></section>' : ""}
-    ${others.length ? `<section class="others-box"><h3>Outras áreas com o mesmo fenómeno neste período</h3><ul class="others">${others.map((k) => `<li><a href="#episodio=${k.id}">${esc(areaName(k.area))}, ${LEVEL_NAME[k.level_max]}</a></li>`).join("")}</ul></section>` : ""}
+    ${others.length ? `<section class="others-box"><h3>Outras áreas com o mesmo fenómeno neste período</h3><ul class="others">${others.map((k) => `<li><a href="#episodio=${esc(k.id)}">${esc(areaName(k.area))}, ${LEVEL_NAME[k.level_max]}</a></li>`).join("")}</ul></section>` : ""}
     <p class="caption"><button type="button" class="print">Imprimir esta ficha</button> <a href="${ev.link(e.area, local(e.start_last).date, local(e.end_last - 1).date)}">Relatório do evento, com todas as medições</a></p>`;
 }
 
@@ -377,7 +377,7 @@ async function stationView(index, { id, at, show }, now) {
   remark: own ? `A série de ${own.from.slice(0, 4)} a ${own.to.slice(0, 4)} tem um ficheiro próprio, na página da série longa: ${page$(hs.link(own.id))}` : "" }));
   const files = record.days.length ? csv.box([whole, ...(month ? [{ label: `Horas de ${st.periodName(month)}`, name: name(`horas-${month}`), make: async () => csv.hoursCsv(me, await hoursOf(month)) }] : []), { label: "Dias", name: name("dias"), make: () => csv.seriesCsv(me, record.days, "dia_utc") },
     ...spans(record.periods).map(([label, time, rows]) => ({ label, name: name(label), make: () => csv.seriesCsv(me, rows, time) }))], `As horas estão como o IPMA as publicou, sem controlo de qualidade.${own ? ` Os valores de ${own.from.slice(0, 4)} a ${own.to.slice(0, 4)} estão na página da série longa.` : ""}`) : "";
-  return `${heading(s.name)}${files}${sx.ipmaHtml({ ...s, normals }, record, when, own, st.silent(list).includes(s) ? st.since(s.last) : "", own ? null : longRecord(s, long ?? []), show)}
+  return `${heading(esc(s.name))}${files}${sx.ipmaHtml({ ...s, normals }, record, when, own, st.silent(list).includes(s) ? st.since(s.last) : "", own ? null : longRecord(s, long ?? []), show)}
     <p class="caption">Dados: ${[...record.files].map((y) => link(`series/daily/${y}/${id}.csv`, `dias de ${y}`)).concat(periods ? [link(`series/periods/${id}.csv`, "meses e anos")] : []).join(", ")}${record.files.size || periods ? " (CSV, vento em m/s). " : ""}<a href="https://api.ipma.pt/">Fonte: IPMA</a></p>`;
 }
 async function stateView() {
@@ -429,7 +429,7 @@ async function history(_, { id, at, area, full, show }) {
   const files = csv.box([whole, ...(s.daily ? [{ label: "Dias", name: name("dias"), make: async () => csv.seriesCsv(me, (await old(`days/${s.id}.csv`, hs.parseRows)) ?? [], "dia") }] : []),
     ...spans(periods).map(([label, time, rows]) => ({ label, name: name(label), make: () => csv.seriesCsv(me, rows, time) })),
     ...(method.length ? [{ label: "Meses, com falhas estimadas", name: name("meses-com-estimativas"), make: async () => csv.completedCsv(me, (await old(`completed/${s.id}.csv`, hs.parseRows)) ?? []) }] : [])], `Toda a série, de ${s.from.slice(0, 4)} a ${s.to.slice(0, 4)}. Um mês ou ano pode estar incompleto: há uma coluna com o número de dias medidos.`);
-  return `${heading(s.name)}${files}${hs.stationHtml({ ...s, normals: await normalsOf(s.id) }, rows, when, years, extra)}${source}<a href="${HISTORY}months/${s.id}.csv">Meses e anos</a>${s.daily ? ` e <a href="${HISTORY}days/${s.id}.csv">dias</a>` : ""}${method.length ? ` e <a href="${HISTORY}completed/${s.id}.csv">série completada</a>` : ""} em CSV, com o vento em m/s.</p>`;
+  return `${heading(esc(s.name))}${files}${hs.stationHtml({ ...s, normals: await normalsOf(s.id) }, rows, when, years, extra)}${source}<a href="${HISTORY}months/${s.id}.csv">Meses e anos</a>${s.daily ? ` e <a href="${HISTORY}days/${s.id}.csv">dias</a>` : ""}${method.length ? ` e <a href="${HISTORY}completed/${s.id}.csv">série completada</a>` : ""} em CSV, com o vento em m/s.</p>`;
 }
 
 // ---------------------------------------------------------- report of an event
