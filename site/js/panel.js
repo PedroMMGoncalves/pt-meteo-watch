@@ -5,6 +5,13 @@ import { AREAS, areaList, dayClock, esc, fmt, HOUR, LEVEL_NAME, LEVELS, local, s
 import { KINDS } from "./occurrences.js";
 import { dryText } from "./extremes.js";
 
+/** Last notices of civil protection. The date is that of publication: the list of ANEPC does not say when they end. */
+export function noticesHtml(file, now) {
+  if (!file) return '<p class="muted">Não foi possível ler os avisos. Consulte a página da ANEPC.</p>';
+  const list = file.notices.filter((n) => /^\d{4}-\d\d-\d\d$/.test(n.date) && n.url.startsWith("https://prociv.gov.pt/")).sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 3), read = Date.parse(file.read_at);
+  return `${now - read > 864e5 ? "<p><strong>Leitura com mais de um dia.</strong> Pode haver avisos mais recentes.</p>" : ""}<ul class="links">${list.map((n) => `<li><a href="${esc(n.url)}">${esc(n.title)}</a><small>Publicado a ${n.date.split("-").reverse().join("/")}</small></li>`).join("")}</ul>
+    <p class="muted">Os 3 mais recentes, lidos ${dayClock(read)}. Um aviso pode já ter terminado: confirme o período no texto.</p>`;
+}
 export const TABS = ["resumo", "avisos", "protecao", "tempo", "mar", "arquivo"];
 
 /** Age from which the occurrences are said to be old. */

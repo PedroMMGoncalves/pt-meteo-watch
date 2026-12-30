@@ -32,7 +32,7 @@ const STATIONS = `${IPMA}observation/meteorology/stations/`;
 const ARCHIVE = "https://raw.githubusercontent.com/PedroMMGoncalves/pt-meteo-watch/main/data/";
 const REFRESH = 5 * 60e3;
 const EXTRAS = { ...ex.EXTRAS, ...MORE };
-const EXTRA_GROUPS = { "Avisado ou previsto": ["espanha", "incendio", "caudal", "poeiras"], Registado: ["ocorrencias", "sismos", "ardida"], Cartografia: ["inundacao"] };
+const EXTRA_GROUPS = { "Avisado ou previsto": ["terreno", "espanha", "incendio", "caudal", "poeiras"], Registado: ["ocorrencias", "sismos", "ardida"], Cartografia: ["inundacao"] };
 const REGION = { p: "Tudo", c: "Continente", a: "Açores", m: "Madeira", n: "Atlântico" };
 const wide = (r) => r === "p" || r === "n"; // views without insets
 const FIT = { n: [[24, -46], [59, 6]], p: [[32.3, -31.4], [42.3, -6.1]], c: [[36.85, -9.6], [42.25, -6.1]], a: [[36.8, -31.5], [39.9, -24.8]], m: [[32.35, -17.35], [33.2, -16.2]] };
@@ -115,7 +115,7 @@ function createMaps() {
   });
   particles = createParticles(slots[0].map);
   slots[0].map.on("moveend", () => { clearTimeout(floodTimer); floodTimer = setTimeout(drawFloods, 250); });
-  slots[0].map.on("mousemove click", (e) => { if (state.extra === "incendio") { state.fireAt = [e.latlng.lng, e.latlng.lat]; drawFireHere(); } });
+  slots[0].map.on("mousemove click", (e) => { if (state.extra === "terreno") { state.groundAt = [e.latlng.lng, e.latlng.lat]; hm.here(state.groundAt); } if (state.extra === "incendio") { state.fireAt = [e.latlng.lng, e.latlng.lat]; drawFireHere(); } });
   // At the widest zoom of a region, "−" goes on to the country and then to the Atlantic.
   slots[0].map.on("zoomend zoomlevelschange", () => {
     const out = $("map").querySelector(".leaflet-control-zoom-out");
@@ -282,7 +282,7 @@ function drawAreas() {
         weight: none ? (sel ? 3 : 1) : tiny ? 7 * unit() : sel || s.level === "red" ? 3 : 2,
         opacity: sel || !none || calm ? 1 : 0.65,
         fillColor: on ? COLOR[s.level] : "#fff",
-        fillOpacity: state.extra === "incendio" && m.regionOf(code) === "c" ? 0 : on ? { yellow: 0.28, orange: 0.42, red: 0.62 }[s.level] : sel ? 0.14 : 0,
+        fillOpacity: ["incendio", "terreno"].includes(state.extra) && m.regionOf(code) === "c" ? 0 : on ? { yellow: 0.28, orange: 0.42, red: 0.62 }[s.level] : sel ? 0.14 : 0,
       });
       if (!none) layer.bringToFront();
       // Names stay visible for the selection and appear on hover for the rest.
@@ -1404,7 +1404,7 @@ function quakeSizes() {
 function drawExtraScale() {
   const key = state.extra, failed = state.extraError ? "<small>Dados em falta, nova tentativa em breve</small>" : "";
   if (!key) { setLegend("extrascale", ""); return; }
-  if (hm.has(key)) { setLegend("extrascale", ...hm.legend(key, failed)); return; }
+  if (hm.has(key)) { setLegend("extrascale", ...hm.legend(key, failed)); if (key === "terreno") hm.here(state.groundAt); return; }
   if (key === "incendio") {
     const day = ex.fireAt(state.fire, cursor()), l = m.local(cursor());
     setLegend("extrascale", `Perigo de incêndio rural, ${l.week} ${l.day}`, (failed || (!state.fire ? "<small>A carregar…</small>" : !day ? "<small>Sem previsão para este dia</small>"
@@ -1532,6 +1532,7 @@ async function loadCivil(more = false) {
   const quakes = more && (old || !state.quakes);
   await Promise.all([
     old && hm.load("ocorrencias").then(() => { state.civilError = false; }).catch((e) => { console.error(e); state.civilError = true; }),
+    old && fetch(`${ARCHIVE}notices/latest.json`, { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((file) => { state.notices = file ?? state.notices ?? null; }),
     old && ex.loadFire().then((days) => { state.fire = days; }).catch(console.error),
     quakes && ex.loadQuakes().then((list) => { state.quakes = list; state.quakesError = false; }).catch((e) => { console.error(e); state.quakesError = true; })]);
   drawCivil(); drawSummary();
@@ -1548,7 +1549,8 @@ function drawCivil() {
   $("fire").innerHTML = (days.length ? `<ul class="facts">${days.map(([n, v]) => pn.row(n, v)).join("")}</ul>${towns.length > 1 ? '<p class="muted">A classe mais alta entre os municípios do local escolhido.</p>' : ""}`
     : `<p class="muted">${islands ? "O IPMA só publica este índice para o continente." : state.fire ? "Sem valor para este local." : "Sem dados."}</p>`) + (islands ? "" : show("incendio"));
   const recent = state.quakes ? ex.recentQuakes(state.quakes, now()).filter((q) => now() - q.t < 168 * m.HOUR) : [], strong = recent.filter((q) => q.mag !== null).at(-1);
-  $("moredata").innerHTML = `<ul class="facts">${pn.row("Sismos, 7 dias", state.quakes ? recent.length : state.quakesError ? "Indisponível" : "–", `${strong ? `Maior: magnitude ${fmt(strong.mag)}, ${m.dayClock(strong.t)}. ` : ""}${show("sismos")}`)}${
+  $("notices").innerHTML = state.notices === undefined ? '<p class="muted">A ler os avisos…</p>' : pn.noticesHtml(state.notices, now());
+  $("moredata").innerHTML = `<ul class="facts">${pn.row("Chuva e terreno", "", `Chuva prevista, chuva caída e áreas ardidas, por município. ${show("terreno")}`)}${pn.row("Sismos, 7 dias", state.quakes ? recent.length : state.quakesError ? "Indisponível" : "–", `${strong ? `Maior: magnitude ${fmt(strong.mag)}, ${m.dayClock(strong.t)}. ` : ""}${show("sismos")}`)}${
     pn.row("Área ardida, 12 meses", "", `Perímetros dos fogos com 10 ha ou mais. ${show("ardida")}`)}${pn.row("Zonas inundáveis", "", `Cheia com período de retorno de 100 anos. ${show("inundacao")}`)}</ul>`;
 }
 async function loadRivers() {

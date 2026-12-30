@@ -51,6 +51,9 @@ what was warned can be compared with what was measured.
 | `pressure.gz` in branch `model` | Sea level pressure of the newest ICON run, without history | when a run is new |
 | `data/spain/latest.json` | Warnings of AEMET for the zones of Spain near Portugal, without history | hourly |
 | `data/burnt/latest.json` | Burnt areas of the last 12 months, 10 ha or more, simplified, without history | daily |
+| `data/ground/latest.json` | By mainland municipality: forecast rain of each 3 h, rain of the last 7 and 30 days, burnt area of 12 months | replaced every 3 h |
+| `data/notices/notices.csv`, `latest.json` | Title, date and address of the notices to the population of civil protection (ANEPC) | read every 3 h |
+| `data/population.csv` | Residents of the 308 municipalities (INE, estimate at the end of the year) | once a year |
 | `data/occurrences/YYYY-MM.csv` | Civil protection occurrences of natural hazards on the mainland: opened, changed, closed, by municipality | every run |
 | `data/runs/YYYY-MM.csv` | Log of every run, failures included | every run |
 
@@ -73,6 +76,18 @@ a day that is not read is lost. `data/runs` also records each reading of the rad
 **Forecasts** (`scripts/forecasts.py`): IPMA replaces them several times a day. A row is added only
 when the forecast for a place and day changes, so the forecast in force at some time is the last row
 published before it. They are kept to compare them with what happened.
+
+**Rain and ground** (`scripts/ground.py`): three facts of each mainland municipality for one layer
+of the map: the forecast rain (ICON, at the seat of the municipality), IPMA's estimate of the rain
+of the last 7 and 30 days, and the burnt area of the last 12 months (EFFIS, 10 ha or more). There is
+no level of risk: slope, soil and streams are not known. The limits of 20 mm, 50 mm and 100 ha only
+choose what the list and the dots show. A sum with a rate above 300 mm/h is marked as doubtful.
+
+**Notices of civil protection** (`scripts/notices.py`): only title, date and address, never the text.
+The list of ANEPC cuts long titles, and it keeps old notices as "Ativo", so that state is not used.
+
+**Residents** (`scripts/population.py`, workflow Population, every July): INE, indicator 0012918. The
+event report shows them for a municipality or for all those of a district.
 
 **Values by municipality** (`scripts/municipal.py`): IPMA publishes only the last 20 days. They are
 estimates made by IPMA from its stations, by inverse distance, and are kept as published. One broken
@@ -695,7 +710,7 @@ python -m http.server -d site   # dashboard at http://localhost:8000
 ## Sources and licence
 
 Warnings, observations, criteria and fire risk: Instituto Português do Mar e da Atmosfera (IPMA),
-<https://api.ipma.pt> and <https://www.ipma.pt>, under IPMA's terms of use. Radar: EUMETNET OPERA, CC BY 4.0;
+<https://api.ipma.pt> and <https://www.ipma.pt>, under IPMA's terms of use. Radar: EUMETNET OPERA, CC BY 4.0; Residents: INE. Notices to the population: ANEPC (title, date and link).
 `data/radar` holds values extracted from its composites. Fronts: Deutscher Wetterdienst, CC BY 4.0 (analyses, lines
 extracted from the images), and NOAA Ocean Prediction Center, public domain (forecasts). Satellite: contains modified
 EUMETSAT Meteosat data and Copernicus Sentinel data. Flood zones: Agência Portuguesa

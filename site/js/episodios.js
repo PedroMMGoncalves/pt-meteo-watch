@@ -380,12 +380,13 @@ async function event(index, to, now, storm = null) {
   const old = town ? (everyOld ?? []).filter(near) : everyOld, wide = town ? [...new Set(old.map((s) => s.area))] : areas;
   const metarDays = [...days, last].filter((d) => d >= ev.FIRST || past?.includes(d)), monthsHere = [...new Set(days.filter((d) => d >= ev.FIRST_MUNICIPAL).map((d) => d.slice(0, 7)))];
   const known = await Promise.all(["loss", "shift", "rare"].map((k) => soft("notas sobre os udómetros", read(`${k}.csv`, hs.parseRows, HISTORY))));
-  const [features, ipma, daily, snirh, episodes, metar, occurrences, municipal] = await Promise.all([local$("data/areas.json"), read("stats/stations.csv", st.parseStations),
+  const [features, ipma, daily, snirh, episodes, metar, occurrences, municipal, residents] = await Promise.all([local$("data/areas.json"), read("stats/stations.csv", st.parseStations),
     readAll(recent.map((d) => `stats/days/${d.slice(0, 4)}/${d}.csv`), st.parseRows),
     soft("dados do SNIRH", Promise.all(wide.flatMap((a) => years.map((y) => read(`years/${a}/${y}.csv`, (text) => ev.parseYear(text, +y), HISTORY))))),
     hasWarnings ? Promise.all(kept$.map(table)) : null, soft("rajadas dos aeródromos", readAll(metarDays.map((d) => `metar/${d.slice(0, 4)}/${d}.csv`), (text) => text)),
     hasOccurrences ? soft("ocorrências", readAll(months.concat(today.slice(0, 7)).filter((m, i, l) => l.indexOf(m) === i && m >= "2026-12").map((m) => `occurrences/${m}.csv`), x.parseCsv)) : null,
-    town && mainland ? soft("valores do IPMA para o município", readAll(monthsHere.map((m) => `municipal/${m}.csv`), ev.parseMunicipal)) : null]);
+    town && mainland ? soft("valores do IPMA para o município", readAll(monthsHere.map((m) => `municipal/${m}.csv`), ev.parseMunicipal)) : null,
+    storm ? null : soft("população do INE", read("population.csv", x.parseCsv))]);
   const here = (ipma ?? []).filter((s) => (town ? near(s) : areas.includes(s.area))), away = (s) => (town ? { km: km(s) } : {}), names = new Map([...here.map((s) => [s.id, { name: s.name, area: !town && areas.length > 1 ? s.area : null, ...away(s) }]), ...(old ?? []).map((s) => [s.id, { name: s.name, area: !town && areas.length > 1 ? s.area : null, ...away(s), href: hs.link(s.id, from.slice(0, 7)) }])]);
   const marks = Object.fromEntries(["loss", "shift", "rare"].map((k, i) => [k, (known[i] ?? [])]));
   const records = Object.fromEntries([["rain", "rain_max_day"], ["wind_max", "wind_max_day"], ["tmax", "tmax_day"], ["tmin", "tmin_day"]].map(([k, d]) => [k, new Map((old ?? []).filter((s) => s[`${k}_from`]).map((s) => [s.id, { day: s[d], since: s[`${k}_from`].slice(0, 4), years: s.to.slice(0, 4) - s[`${k}_from`].slice(0, 4) }]))]));
@@ -394,6 +395,7 @@ async function event(index, to, now, storm = null) {
     gusts: texts.length ? ev.gustsOf(texts, ev.aerodromesOf(areas, features.features, town?.at), from, end) : [], town: town?.name };
   const own = (municipal ?? []).flatMap((r) => r ?? []).filter((r) => r.code === area && r.date >= from && r.date <= end);
   d.missed = missed;
+  if (!storm) d.people = ev.peopleOf(residents, town ? [area] : towns.filter((t) => t.areas.some((a) => areas.includes(a))).map((t) => t.code));
   if (mine === turn) shown = d; // not when another view was opened in the meantime
   const net = d.ipma.rain.length > d.snirh.rain.length ? "ipma" : "snirh", at = new Map([...here, ...(old ?? [])].map((s) => [s.id, s]));
   const points = d[net].rain.filter((r) => at.has(r.id) && !r.doubt).map((r) => ({ ...at.get(r.id), rain: r.sum }));
@@ -404,7 +406,7 @@ async function event(index, to, now, storm = null) {
     ${storm?.photos ?? ""}<section><h3>${storm ? "Medido nas estações do continente" : "Resumo"}</h3>${missed.length ? `<p role="alert"><strong>Não foi possível ler: ${missed.join("; ")}.</strong> Faltam neste relatório. Tente de novo mais tarde.</p>` : ""}${ev.summaryHtml(d)}${open ? "<p><strong>Provisório.</strong> Ainda podem chegar valores destes dias.</p>" : ""}
       <p class="muted">São valores de estações, que são pontos: entre elas pode ter chovido ou ventado mais. Só entram valores medidos, depois do controlo de qualidade desta página.${town ? ` Estações a menos de ${ev.NEAR} km da sede do município, também as de municípios vizinhos.` : ""}</p>${storm?.doubt ?? ""}</section>
     ${ev.warningsHtml(d, (e) => x.stateOf(e, null, now, Date.parse(index.last_check)))}${["rain", "wind_max", "tmax", "tmin"].map((k) => ev.variableHtml(k, d)).join("")}${town ? ev.municipalHtml(own, town.name) : ""}${ev.occurrencesHtml(d)}
-    <p class="caption">Relatório de uma página independente e não oficial, feito a ${st.periodName(today)}, às ${local(now).time}. Fontes: IPMA; SNIRH, Agência Portuguesa do Ambiente; ANEPC; NOAA (aeródromos). ${esc(location.origin + location.pathname)}${ev.link(area, from, end)}</p>`;
+    <p class="caption">Relatório de uma página independente e não oficial, feito a ${st.periodName(today)}, às ${local(now).time}. Fontes: IPMA; SNIRH, Agência Portuguesa do Ambiente; ANEPC; NOAA (aeródromos)${d.people ? "; INE" : ""}. ${esc(location.origin + location.pathname)}${ev.link(area, from, end)}</p>`;
 }
 view.addEventListener("submit", (e) => {
   if (e.target.id !== "eventform") return;

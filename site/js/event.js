@@ -190,7 +190,8 @@ export function summaryHtml(d) {
   const extreme = (variable, title) => { const r = best(d, variable); return r ? card(title, `${fmt(r.best, digits(variable))}\u00a0${UNIT[variable]}`, `${esc(d.names.get(r.id)?.name ?? r.id)}, ${short(r.day)} (${r.source.toUpperCase()})`) : ""; };
   const gust = (d.gusts ?? []).reduce((a, g) => (g.gust !== null && (!a || g.gust > a.gust) ? g : a), null);
   const top = d.warnings?.find((e) => !(e.outcome === "withdrawn" && e.outcome_seen <= e.start_last)), n = d.occurrences?.length;
-  return `<div class="cards">${d.warnings === null ? "" : card("Aviso mais alto", top ? upper(LEVEL_NAME[top.level_max]) : "Nenhum", top ? `${esc(typeName(top.type))}, ${esc(areaName(top.area))}` : "no arquivo")}
+  const people = d.people && card("Residentes", fmt(d.people.count, 0), `INE, estimativa no fim de ${d.people.year}`);
+  return `<div class="cards">${people || ""}${d.warnings === null ? "" : card("Aviso mais alto", top ? upper(LEVEL_NAME[top.level_max]) : "Nenhum", top ? `${esc(typeName(top.type))}, ${esc(areaName(top.area))}` : "no arquivo")}
     ${extreme("rain", "Dia com mais chuva")}${gust ? card("Rajada mais forte nos aeródromos", `${fmt(gust.gust, 0)}\u00a0km/h`, `${esc(gust.name)}, ${when(gust.t)}${gust.km ? `, a ${fmt(gust.km, 0)} km` : ""}`) : ""}${extreme("wind_max", "Vento mais forte nas estações")}${extreme("tmax", "Temperatura mais alta")}${extreme("tmin", "Temperatura mais baixa")}${d.occurrences === null ? "" : card("Ocorrências", fmt(n, 0), "começadas nestes dias")}</div>${noGusts(d) && best(d, "wind_max") ? "<p><strong>O vento real pode ter sido muito mais forte.</strong> Faltam aqui as rajadas dos aeródromos, e numa tempestade uma estação pode falhar antes do pior.</p>" : ""}`;
 }
 
@@ -209,6 +210,12 @@ export function occurrencesHtml(d) {
   return `<section><h3>Ocorrências da proteção civil</h3>${kinds.size ? `<ul>${[...kinds].sort((a, b) => b[1].length - a[1].length).map(([k, l]) => `<li><strong>${k}: ${l.length}</strong>, em ${[...new Set(l.map((o) => o.town))].sort((a, b) => a.localeCompare(b, "pt")).map(esc).join(", ")}</li>`).join("")}</ul>
     <details><summary>Lista das ${d.occurrences.length} ocorrências</summary><div class="scroll" tabindex="0" role="group" aria-label="Tabela"><table><thead><tr><th>Início</th><th>Tipo</th><th>Município</th></tr></thead><tbody>${d.occurrences.map((o) => `<tr><td>${when(o.start)}</td><td>${esc(o.type)}</td><td>${esc(o.town)}</td></tr>`).join("")}</tbody></table></div></details>`
     : "<p>Nenhuma no arquivo para este local e período.</p>"}<p class="muted">Só perigos naturais, lidas cerca de uma vez por hora: as curtas podem faltar. Uma ocorrência é um pedido de socorro e a causa nem sempre é o tempo. Fonte: ANEPC.${d.partialOccurrences ? " O arquivo começou às 14:53 de 29 de dezembro de 2026: antes disso só tem as que ainda estavam abertas." : ""}</p></section>`;
+}
+
+/** Residents of some municipalities. Null when one is missing: a sum with gaps would mislead. */
+export function peopleOf(rows, codes) {
+  const by = new Map((rows ?? []).map((r) => [r.code, r])), list = codes.map((c) => by.get(c));
+  return list.length && list.every(Boolean) ? { count: list.reduce((a, r) => a + +r.residents, 0), year: list[0].year } : null;
 }
 
 /** IPMA's values for the municipality. A rate that cannot happen gives away a broken gauge nearby. */

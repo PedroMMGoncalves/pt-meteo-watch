@@ -5,7 +5,7 @@ import { fmt, HOUR, local } from "./model.js";
 import { get } from "./satellite.js";
 import { stored } from "./forecast.js";
 
-export const EXTRAS = { espanha: "Avisos em Espanha", ardida: "Área ardida", caudal: "Rios (modelo)", poeiras: "Poeiras (modelo)", ocorrencias: "Ocorrências" };
+export const EXTRAS = { terreno: "Chuva e terreno", espanha: "Avisos em Espanha", ardida: "Área ardida", caudal: "Rios (modelo)", poeiras: "Poeiras (modelo)", ocorrencias: "Ocorrências" };
 
 const DAY = 24 * HOUR;
 const date = (text) => {
@@ -40,6 +40,39 @@ export function spainAt(file, t) {
 }
 /** "none" when nothing can be said about t: the file is too old, or AEMET has not reached that day. */
 export const spainState = (file, t, now) => (now - file.readAt > DAY || t > file.until ? "none" : now - file.readAt > 6 * HOUR ? "old" : "ok");
+
+// ------------------------------------------------- rain to come and the ground
+
+/** Rain of 24 h, in mm. Blues of the rain forecast. No class is a level of risk. */
+export const RAIN_DAY = { from: [1, 10, 20, 40, 60, 100], colors: [null, "#A9CDEB", "#7FB4EE", "#5A97EE", "#3F78E4", "#5B45C8", "#8A4FE0"] };
+export const rainColor = (v) => RAIN_DAY.colors[RAIN_DAY.from.filter((x) => v >= x).length];
+/** What the list and the marks of the map show. They only choose what is seen, and the legend says them. */
+export const WET = 50, MUCH = 20, BURNT_HA = 100;
+export function parseGround(json) {
+  if (!(json?.step > 0) || !json.towns || !Object.values(json.towns).every((t) => Array.isArray(t.rain))) throw new Error("Chuva e terreno com formato diferente");
+  return { readAt: date(json.read_at), from: date(json.from), step: json.step * HOUR, fallenTo: json.fallen_to, burntSince: json.burnt_since, towns: json.towns };
+}
+/** Rain of the 24 h after t by municipality, or null outside the forecast. An old file gives nothing. */
+export function groundAt(ground, t, now) {
+  const i = Math.floor((t - ground.from) / ground.step), n = DAY / ground.step;
+  if (i < 0 || now - ground.readAt > DAY / 2) return null;
+  const out = new Map();
+  for (const [code, town] of Object.entries(ground.towns)) {
+    const part = town.rain.slice(i, i + n);
+    if (part.length === n && !part.includes(null)) out.set(code, part.reduce((a, v) => a + v, 0));
+  }
+  return out.size ? { from: ground.from + i * ground.step, rain: out } : null;
+}
+/** Wet ground: only when the rain of the last 7 days is known and not doubtful. */
+export const isWet = (town) => town.n7 >= 5 && !town.x7 && town.d7 >= WET;
+/** Municipalities with much rain to come where the ground is wet or burnt, the most rain first. */
+export const together = (ground, day) => [...day.rain].filter(([code, v]) => v >= MUCH && (isWet(ground.towns[code]) || ground.towns[code].burnt >= BURNT_HA)).sort((a, b) => b[1] - a[1]);
+/** The three facts of a municipality, in words. */
+export function groundText(town, rain) {
+  const fell = (n) => (town[`n${n}`] ? `${fmt(town[`d${n}`], 0)} mm${town[`n${n}`] < n ? ` (${town[`n${n}`]} dias com dados)` : ""}${town[`x${n}`] ? ", valor duvidoso" : ""}` : "sem dados");
+  return [`Chuva prevista em 24 h: ${rain === undefined ? "sem valor" : `${fmt(rain, 0)} mm`}`, `Choveu em 7 dias: ${fell(7)}`, `Choveu em 30 dias: ${fell(30)}`,
+    `Ardeu em 12 meses: ${town.burnt ? `${fmt(town.burnt, 0)} ha` : "nada mapeado"}`];
+}
 
 // ---------------------------------------------------------------- burnt areas
 
@@ -107,6 +140,7 @@ export function dustAt(grid, t) {
 const json = async (url, options) => (await get(url, options)).json();
 export const loadSpain = async (archive) => parseSpain(await json(`${archive}spain/latest.json`, { cache: "no-cache" }));
 export const loadZones = () => json("data/spain.json");
+export const loadGround = async (archive) => parseGround(await json(`${archive}ground/latest.json`, { cache: "no-cache" }));
 export const loadBurnt = async (archive) => parseBurnt(await json(`${archive}burnt/latest.json`, { cache: "no-cache" }));
 const places = (points) => ({ latitude: points.map((p) => p[0]).join(), longitude: points.map((p) => p[1]).join() });
 export async function loadRivers() {

@@ -219,6 +219,7 @@ optgroup{color:var(--accent);font-weight:600}
 .spark{width:5.25rem;height:1.625rem}
 .kinds .burnt::before{width:1rem;height:.6875rem;border:1px solid #EDE7DF;background:#1B1512}
 
+.kinds .wet::before{width:1rem;height:.6875rem;border:1px solid var(--muted);border-radius:0;background:radial-gradient(circle at 25% 50%,#fff 0 1.5px,transparent 2px),radial-gradient(circle at 75% 50%,#fff 0 1.5px,transparent 2px)}
 .kinds{line-height:1.5}
 .kinds span{display:inline-flex;align-items:center;gap:.3125rem;margin-right:.75rem}
 .kinds span::before{content:"";width:1rem;height:.25rem;border-radius:2px;background:var(--c)}
@@ -266,7 +267,7 @@ optgroup{color:var(--accent);font-weight:600}
 .facts small,.links small{grid-column:1/-1;color:var(--muted);font-size:var(--fs-2)}
 .links a{display:inline-flex;align-items:center;min-height:1.75rem}
 .links small{display:block}
-.facts+.muted,.facts+.link,#open .muted,#rivers .muted,#fire .muted{margin-top:.375rem;font-size:var(--fs-2)}
+.facts+.muted,.facts+.link,#notices .muted,#notices+.muted,#open .muted,#rivers .muted,#fire .muted{margin-top:.375rem;font-size:var(--fs-2)}
 #panes [data-layer]{min-height:2rem;margin-right:.5rem;font-size:var(--fs-3)}
 .phenomenon+.phenomenon{margin-top:.75rem}
 .phenomenon h3{display:flex;align-items:center;gap:.625rem;font-size:var(--fs-4)}

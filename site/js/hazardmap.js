@@ -1,8 +1,9 @@
 // Draws the hazards of hazards.js on the maps, with their legends and explanations.
 import * as L from "../vendor/leaflet/leaflet.js";
 import * as hz from "./hazards.js";
-import { clock, dayClock, esc, fmt, HOUR, local } from "./model.js";
+import { areaAt, clock, dayClock, esc, fmt, HOUR, local } from "./model.js";
 import { bounds } from "./satellite.js";
+import { loadMunicipalities } from "./extra.js";
 import { byTown, KINDS, loadOccurrences } from "./occurrences.js";
 import { loadTowns } from "./town.js";
 
@@ -13,10 +14,42 @@ const data = { dust: new Map(), asked: new Map() };
 let field = "pm10";
 const LINE = "#B9C6FF", BURNT = "#EDE7DF", WATER = "#7CC8F2";
 const link = (url, name) => `<a href="${url}">${name}</a>`;
+const HERE = "Passe ou toque num município para ver os valores";
 const LOADING = "<small>A carregar…</small>";
 
 /** What each layer needs, draws and says. `draw` fills an empty group for one map. */
 const LAYERS = {
+  terreno: {
+    async load() {
+      if (!(app.now() - data.groundAt < HOUR)) { data.ground = await hz.loadGround(app.archive); data.groundAt = app.now(); }
+      [data.shapes, data.towns, data.burnt] = await Promise.all([data.shapes ?? loadMunicipalities(), data.towns ?? loadTowns(), data.burnt ?? hz.loadBurnt(app.archive)]);
+    },
+    ready: () => data.shapes && data.towns && data.burnt && data.ground,
+    draw(slot, group, main) {
+      const { ground } = data, day = hz.groundAt(ground, app.cursor(), app.now());
+      if (!day || !(slot.region === "c" || app.isWide(slot.region))) return;
+      patterns();
+      // Under the stations and their names. The pointer is read by here(), as for the fire risk
+      L.geoJSON(data.shapes, { pane: "fire", interactive: false,
+        style: (f) => { const v = day.rain.get(f.properties.code), color = v === undefined ? null : hz.rainColor(v); return { color: "#0B1216", weight: app.isWide(slot.region) ? 0.3 : 1, opacity: 0.9, fillColor: color ?? "#22313A", fillOpacity: 0.9 }; } }).addTo(group);
+      const wet = data.shapes.features.filter((f) => ground.towns[f.properties.code] && hz.isWet(ground.towns[f.properties.code]));
+      if (wet.length && !(app.isWide(slot.region) && app.small())) L.geoJSON({ type: "FeatureCollection", features: wet }, { pane: "fire", interactive: false, style: { stroke: false, fillColor: "url(#wetdots)", fillOpacity: 1 } }).addTo(group);
+      for (const f of data.burnt.fires) if (f.country === "PT") L.polygon(f.rings, { pane: "fire", color: BURNT, weight: slot.map.getZoom() < 9 ? 0.6 : 1, fillColor: "#1B1512", fillOpacity: 0.75, fillRule: "evenodd", interactive: false }).addTo(group);
+    },
+    legend() {
+      const { ground } = data, day = hz.groundAt(ground, app.cursor(), app.now());
+      if (!day) return `<small>${app.now() - ground.readAt > 12 * HOUR ? "A previsão guardada tem mais de 12 h e não é mostrada" : "Sem previsão para esta hora: só há para os próximos 3 dias"}</small>`;
+      const { from, colors } = hz.RAIN_DAY, names = new Map(data.towns.map((t) => [t.code, t.name])), list = hz.together(ground, day), top = [...day.rain].reduce((a, b) => (b[1] > a[1] ? b : a));
+      const facts = ([code, v]) => { const t = ground.towns[code]; return `<li><strong>${esc(names.get(code) ?? code)}</strong>: ${fmt(v, 0)} mm<small>${[hz.isWet(t) && `choveram ${fmt(t.d7, 0)} mm em 7 dias`, t.burnt >= hz.BURNT_HA && `arderam ${fmt(t.burnt, 0)} ha`].filter(Boolean).join(", ")}</small></li>`; };
+      return `<small>Chuva prevista nas 24 h a partir de ${dayClock(day.from)}, em mm</small>
+        <div class="ramp">${colors.map((c, i) => `<span style="--c:${c ?? "#22313A"}">${i ? from[i - 1] : `&lt;${from[0]}`}</span>`).join("")}</div>
+        <p class="kinds"><span class="wet">Choveram ${hz.WET} mm ou mais em 7 dias</span><span class="burnt">Ardeu em 12 meses</span></p>
+        <small id="groundhere">${HERE}</small>
+        ${list.length ? `<small class="head">${hz.MUCH} mm ou mais, onde choveu muito ou ardeu</small><ul class="plain">${list.slice(0, 5).map(facts).join("")}</ul>${list.length > 5 ? `<small>e mais ${list.length - 5} ${list.length === 6 ? "município" : "municípios"}</small>` : ""}`
+          : `<small>${top[1] < 1 ? "Sem chuva prevista neste período" : `Nenhum município com ${hz.MUCH} mm ou mais previstos onde choveu muito ou ardeu. O valor mais alto é de ${fmt(top[1], 0)} mm, em ${esc(names.get(top[0]) ?? top[0])}`}</small>`}
+        <small><strong>Não é um aviso nem um nível de risco.</strong> Só continente. Chuva caída até ${hz.plainDate(ground.fallenTo)}. Fontes: ${link("https://www.dwd.de/", "ICON, DWD")}, via ${link("https://open-meteo.com/", "Open-Meteo")}; IPMA; EFFIS, Copernicus</small>`;
+    },
+  },
   espanha: {
     async load() { [data.spain, data.zones] = await Promise.all([hz.loadSpain(app.archive), data.zones ?? hz.loadZones()]); },
     ready: () => data.spain,
@@ -149,8 +182,10 @@ export const has = (key) => Object.hasOwn(LAYERS, key);
 export const read = (key) => LAYERS[key].ready();
 export const occurrencesIn = (towns) => { const codes = new Set(towns.map((t) => t.code)); return byTown(data.open.list, data.towns).towns.filter(({ town }) => codes.has(town.code)).flatMap(({ list }) => list); };
 
-const TITLES = { espanha: "Avisos de Espanha (AEMET)", ardida: "Área ardida, últimos 12 meses", caudal: "Rios, caudal do modelo", poeiras: "Poeiras, modelo", ocorrencias: "Ocorrências em aberto" };
+const TITLES = { terreno: "Chuva e terreno", espanha: "Avisos de Espanha (AEMET)", ardida: "Área ardida, últimos 12 meses", caudal: "Rios, caudal do modelo", poeiras: "Poeiras, modelo", ocorrencias: "Ocorrências em aberto" };
 export const INFO = {
+  terreno: `<p><strong>Chuva e terreno</strong></p><p>Junta no mesmo mapa três factos: a chuva prevista para as 24 h seguintes ao momento escolhido, a chuva dos últimos 7 dias e as áreas ardidas nos últimos 12 meses. A chuva forte provoca mais depressa cheias rápidas e deslizamentos onde o solo já está molhado ou perdeu a vegetação.</p>
+    <p class="muted">Não é um aviso nem um nível de risco: não conhece o declive, o tipo de solo nem as linhas de água. A previsão é a do modelo ICON na sede do município, e na serra pode chover mais. A chuva caída é a estimativa do IPMA para o município. Nas áreas ardidas faltam os fogos com menos de 10 ha. Os limites de 20 mm, 50 mm e 100 ha só escolhem o que aparece na lista e no ponteado.</p>`,
   espanha: `<p><strong>Avisos de Espanha</strong></p><p>Avisos da agência espanhola AEMET para as zonas junto a Portugal, no momento escolhido na linha do tempo. O nível é o da AEMET e lê-se na densidade do tracejado e no texto.</p>
     <p class="muted">Os critérios da AEMET não são os do IPMA: o mesmo tempo pode ter níveis diferentes dos dois lados da fronteira. São lidos pelo arquivo cerca de uma vez por hora. Uma alteração recente pode ainda não aparecer.</p>`,
   ardida: `<p><strong>Área ardida</strong></p><p>Perímetros dos fogos dos últimos 12 meses, delimitados pelo EFFIS em imagens de satélite, em Portugal e junto à fronteira.</p>
@@ -172,7 +207,7 @@ function patterns() {
   if (document.getElementById("hatch1")) return;
   const line = (size, width, cross) => `<path d="M0 ${size}L${size} 0M-1 1L1 -1M${size - 1} ${size + 1}L${size + 1} ${size - 1}${cross ? `M0 0L${size} ${size}` : ""}" stroke="${LINE}" stroke-width="${width}"/>`;
   document.body.insertAdjacentHTML("beforeend", `<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>${[[12, 1], [7, 1.5], [7, 1.75, true]].map(([size, width, cross], i) =>
-    `<pattern id="hatch${i + 1}" width="${size}" height="${size}" patternUnits="userSpaceOnUse">${line(size, width, cross)}</pattern>`).join("")}</defs></svg>`);
+    `<pattern id="hatch${i + 1}" width="${size}" height="${size}" patternUnits="userSpaceOnUse">${line(size, width, cross)}</pattern>`).join("")}<pattern id="wetdots" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="3.5" cy="3.5" r="1.7" fill="#fff" stroke="#0B1216" stroke-width=".6"/></pattern></defs></svg>`);
 }
 function label(at, text, group) {
   L.marker(at, { interactive: false, keyboard: false, icon: L.divIcon({ className: "hzmark", iconSize: [0, 0], html: `<span class="level">${text}</span>` }) }).addTo(group);
@@ -212,6 +247,13 @@ export function draw() {
   if (layer?.missing?.()) { layer.load().catch(() => {}); app.reload(); }
 }
 
+/** Values of the municipality under the pointer, in the legend of rain and ground. */
+export function here(at) {
+  const el = document.getElementById("groundhere"), day = el && at && data.ground && hz.groundAt(data.ground, app.cursor(), app.now());
+  if (!day) return;
+  const code = areaAt(at, data.shapes.features, true), town = data.ground.towns[code];
+  el.innerHTML = town ? `<strong>${esc(data.towns.find((t) => t.code === code)?.name ?? code)}</strong><br>${hz.groundText(town, day.rain.get(code)).join("<br>")}` : HERE;
+}
 /** Title and body of the legend. */
 export function legend(key, failed) {
   const layer = LAYERS[key];

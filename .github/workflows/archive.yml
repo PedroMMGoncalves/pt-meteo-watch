@@ -94,6 +94,20 @@ jobs:
         timeout-minutes: 1
         run: python3 scripts/rain.py
 
+      # Rain to come, rain that fell and burnt area by municipality, for one layer of the map.
+      - name: Ground
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python3 scripts/ground.py
+
+      # Title, date and address of the notices of civil protection. The page has a link when this fails.
+      - name: Civil protection notices
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 1
+        run: python3 scripts/notices.py
+
       # Reports of the aerodromes, for their gusts: one request in most runs.
       - name: Aerodromes
         if: ${{ !cancelled() }}
