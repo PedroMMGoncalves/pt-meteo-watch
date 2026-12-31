@@ -9122,11 +9122,11 @@ snirh-920685032,rain,2016-03-01,2016-03-01,1,alone,excluded
 snirh-920685032,rain,2016-03-02,2016-03-06,5,far,suspect
 snirh-920685034,wind,2010-05-29,2010-06-03,116,stuck,excluded
 snirh-920685034,wind,2026-10-06,2026-12-12,1605,stuck,excluded
-snirh-920685034,wind,2026-12-12,2026-12-30,424,stuck,excluded
+snirh-920685034,wind,2026-12-12,2026-12-31,448,stuck,excluded
 snirh-920685034,wind_max,2005-07-05,2005-07-05,1,order,excluded
 snirh-920685034,wind_max,2010-05-29,2010-06-03,116,stuck,excluded
 snirh-920685034,wind_max,2026-10-06,2026-12-12,1605,stuck,excluded
-snirh-920685034,wind_max,2026-12-12,2026-12-30,424,stuck,excluded
+snirh-920685034,wind_max,2026-12-12,2026-12-31,448,stuck,excluded
 snirh-920685036,rain,2023-12-01,2023-12-31,31,empty,suspect
 snirh-920685036,rain,2025-02-01,2025-03-31,59,long,suspect
 snirh-920685036,rain,2025-04-01,2025-04-30,30,dry,excluded
@@ -14712,6 +14712,7 @@ snirh-920685208,evaporation,2026-11-10,2026-11-10,1,range,excluded
 snirh-920685208,evaporation,2026-11-22,2026-11-22,1,range,excluded
 snirh-920685208,evaporation,2026-11-25,2026-11-25,1,range,excluded
 snirh-920685208,evaporation,2026-12-03,2026-12-03,1,range,excluded
+snirh-920685208,evaporation,2026-12-30,2026-12-30,1,range,excluded
 snirh-920685208,humidity,2022-02-21,2022-03-13,21,stuck,excluded
 snirh-920685208,radiation,2022-02-20,2022-03-13,22,range,excluded
 snirh-920685208,radiation,2022-11-16,2022-11-18,3,range,excluded
@@ -14758,6 +14759,7 @@ snirh-920685208,wind,2026-06-25,2026-08-29,1564,stuck,excluded
 snirh-920685208,wind,2026-09-18,2026-09-24,142,stuck,excluded
 snirh-920685208,wind,2026-12-03,2026-12-06,79,stuck,excluded
 snirh-920685208,wind,2026-12-12,2026-12-15,77,stuck,excluded
+snirh-920685208,wind,2026-12-27,2026-12-31,88,stuck,excluded
 snirh-920685208,wind_max,2004-10-15,2004-11-08,578,stuck,excluded
 snirh-920685208,wind_max,2004-12-05,2004-12-09,107,stuck,excluded
 snirh-920685208,wind_max,2006-02-18,2006-02-18,1,factor,excluded
@@ -14790,6 +14792,7 @@ snirh-920685208,wind_max,2026-06-25,2026-08-29,1564,stuck,excluded
 snirh-920685208,wind_max,2026-09-18,2026-09-24,142,stuck,excluded
 snirh-920685208,wind_max,2026-12-03,2026-12-06,79,stuck,excluded
 snirh-920685208,wind_max,2026-12-12,2026-12-15,77,stuck,excluded
+snirh-920685208,wind_max,2026-12-27,2026-12-31,88,stuck,excluded
 snirh-920752432,temp,1981-05-15,1981-05-15,1,order,excluded
 snirh-920752432,tmax,1978-04-23,1978-04-23,1,far,suspect
 snirh-920752432,tmax,1978-08-27,1978-08-27,1,far,suspect
