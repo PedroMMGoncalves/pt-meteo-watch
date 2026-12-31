@@ -193,5 +193,15 @@ export function fireText(days, t, towns) {
   const top = Math.max(...values), count = values.filter((v) => v === top).length;
   return values.length === 1 ? FIRE[top - 1][0] : `${FIRE[top - 1][0]}, em ${count === values.length ? `todos os ${count}` : `${count} de ${values.length}`} municípios`;
 }
+/** Fire risk of a day in a place: how many municipalities are in each class, from the lowest,
+ *  and the names of those in the highest class when they are few. Null without values. */
+export function fireDay(days, t, towns, most = 10) {
+  const day = fireAt(days, t), known = towns.filter((x) => day?.values.get(x.code));
+  if (!known.length) return null;
+  const groups = FIRE.map(([name], i) => [name, known.filter((x) => day.values.get(x.code) === i + 1)]).filter(([, l]) => l.length), [name, top] = groups.at(-1);
+  if (known.length === 1) return { value: name, note: "" };
+  const value = groups.length === 1 ? `${name} em todos os ${known.length} municípios` : groups.map(([n, l], i) => `${n} em ${l.length}${i ? "" : l.length === 1 ? " município" : " municípios"}`.replaceAll(" ", "\u00a0")).join(", ");
+  return { value, note: groups.length > 1 && top.length <= most ? `${name}: ${top.map((x) => esc(x.name)).sort((a, b) => a.localeCompare(b, "pt")).join(", ")}.` : "" };
+}
 export const row = (name, value, note = "") => `<li><span>${name}</span><strong>${value}</strong>${note ? `<small>${note}</small>` : ""}</li>`;
 export const openHtml = (list) => `<ul class="facts">${Object.entries(KINDS).map(([k, [name]]) => row(name, list.filter((o) => o.kind === k).length)).join("")}</ul>`;

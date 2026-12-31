@@ -59,6 +59,12 @@ test("fire risk of several municipalities is the highest class", () => {
   assert.equal(pn.fireText(days, T, [{ code: "1009" }, { code: "1010" }]), "Elevado, em 1 de 2 municípios");
   assert.equal(pn.fireText(days, T, [{ code: "1009" }]), "Reduzido");
   assert.equal(pn.fireText(null, T, [{ code: "1009" }]), "");
+  const two = [{ code: "1009", name: "Leiria" }, { code: "1010", name: "Marinha Grande" }], one = pn.fireDay(days, T, two);
+  assert.equal(one.value.replaceAll("\u00a0", " "), "Reduzido em 1 município, Elevado em 1");
+  assert.match(one.note, /^Elevado: (Leiria|Marinha Grande)\.$/);
+  assert.equal(pn.fireDay(days, T, two, 0).note, "");
+  assert.deepEqual(pn.fireDay(days, T, two.slice(0, 1)), { value: "Reduzido", note: "" });
+  assert.equal(pn.fireDay(null, T, two), null);
 });
 
 test("a link keeps the open tab", () => {

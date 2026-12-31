@@ -302,7 +302,9 @@ optgroup{color:var(--accent);font-weight:600}
 #notices h3:first-child{margin-top:.25rem;padding-top:0;border:0}
 .links li{padding:.375rem 0}
 .facts li+li,.links li+li{border-top:1px solid var(--line)}
+#fire .facts li{grid-template-columns:4rem 1fr}
 .facts small,.links small{grid-column:1/-1;color:var(--muted);font-size:var(--fs-2)}
+#fire .facts small{grid-column:2}
 .links a{display:inline-flex;align-items:center;min-height:1.75rem}
 .links small{display:block}
 #notices summary{display:flex;align-items:center;min-height:2.75rem;color:#8FD3F5;cursor:pointer}#notices summary::before{content:"▸";margin-right:.5rem}#notices details[open]>summary::before{content:"▾"}
