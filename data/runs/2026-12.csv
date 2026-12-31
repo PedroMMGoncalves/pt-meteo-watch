@@ -321,3 +321,7 @@ fetched_at,dataset,status,source_last_modified,n_records,n_kept,changed,message
 2026-12-31T14:00:19Z,metar,error,,0,0,0,LPAR to LPST: TimeoutError: The read operation timed out
 2026-12-31T14:00:41Z,occurrences,ok,,4,1,1,
 2026-12-31T14:00:42Z,content,ok,,1,,,
+2026-12-31T14:56:29Z,warnings,ok,"Thu, 31 Dec 2026 14:15:01 GMT",219,19,0,
+2026-12-31T14:56:37Z,metar,ok,,131,65,1,
+2026-12-31T14:56:45Z,occurrences,ok,,4,0,0,
+2026-12-31T14:56:45Z,content,ok,,1,,,
