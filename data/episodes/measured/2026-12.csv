@@ -1,1 +1,26 @@
 id,metric,value,unit,time,idEstacao,station,level_reached,stations,stations_with_data,hours_present,hours_expected,through
+AVR-agitacao-maritima-20261231T0600,rain_1h,0.0,mm,2026-12-31T04:00:00Z,1210669,Arouca,,5,3,3,5,2026-12-31T04:00:00Z
+AVR-agitacao-maritima-20261231T0600,rain_6h,,mm,,,,,5,0,3,5,2026-12-31T04:00:00Z
+AVR-agitacao-maritima-20261231T0600,wind_mean,38.2,km/h,2026-12-31T04:00:00Z,1210659,Espinho/Aeródromo,,5,4,4,5,2026-12-31T04:00:00Z
+AVR-agitacao-maritima-20261231T0600,temp_max,10.9,°C,2026-12-31T04:00:00Z,1210659,Espinho/Aeródromo,,5,3,3,5,2026-12-31T04:00:00Z
+AVR-agitacao-maritima-20261231T0600,temp_min,8.0,°C,2026-12-31T04:00:00Z,1210669,Arouca,,5,3,3,5,2026-12-31T04:00:00Z
+BRG-agitacao-maritima-20261231T0600,rain_1h,0.5,mm,2026-12-31T04:00:00Z,1210622,"Braga, Merelim",,10,6,6,10,2026-12-31T04:00:00Z
+BRG-agitacao-maritima-20261231T0600,rain_6h,,mm,,,,,10,0,6,10,2026-12-31T04:00:00Z
+BRG-agitacao-maritima-20261231T0600,wind_mean,33.5,km/h,2026-12-31T04:00:00Z,6212126,Esposende (CIM),,10,7,7,10,2026-12-31T04:00:00Z
+BRG-agitacao-maritima-20261231T0600,temp_max,7.7,°C,2026-12-31T04:00:00Z,6212124,Braga (CIM),,10,5,5,10,2026-12-31T04:00:00Z
+BRG-agitacao-maritima-20261231T0600,temp_min,6.2,°C,2026-12-31T04:00:00Z,6212123,Vila Verde (CIM),,10,5,5,10,2026-12-31T04:00:00Z
+CBR-agitacao-maritima-20261231T0600,rain_1h,0.1,mm,2026-12-31T04:00:00Z,1210697,Lousã (Aeródromo),,17,15,15,17,2026-12-31T04:00:00Z
+CBR-agitacao-maritima-20261231T0600,rain_6h,,mm,,,,,17,0,15,17,2026-12-31T04:00:00Z
+CBR-agitacao-maritima-20261231T0600,wind_mean,33.5,km/h,2026-12-31T04:00:00Z,6213621,Soure (CIM),,17,15,15,17,2026-12-31T04:00:00Z
+CBR-agitacao-maritima-20261231T0600,temp_max,12.4,°C,2026-12-31T04:00:00Z,1210704,Dunas de Mira,,17,13,13,17,2026-12-31T04:00:00Z
+CBR-agitacao-maritima-20261231T0600,temp_min,3.0,°C,2026-12-31T04:00:00Z,1259201,Lousã/Trevim,,17,13,13,17,2026-12-31T04:00:00Z
+PTO-agitacao-maritima-20261231T0600,rain_1h,0.1,mm,2026-12-31T04:00:00Z,1240546,"Porto, Serra do Pilar",,6,4,4,6,2026-12-31T04:00:00Z
+PTO-agitacao-maritima-20261231T0600,rain_6h,,mm,,,,,6,0,4,6,2026-12-31T04:00:00Z
+PTO-agitacao-maritima-20261231T0600,wind_mean,25.6,km/h,2026-12-31T04:00:00Z,1200545,"Porto, Pedras Rubras (Aeródromo)",,6,4,4,6,2026-12-31T04:00:00Z
+PTO-agitacao-maritima-20261231T0600,temp_max,10.7,°C,2026-12-31T04:00:00Z,1200545,"Porto, Pedras Rubras (Aeródromo)",,6,5,5,6,2026-12-31T04:00:00Z
+PTO-agitacao-maritima-20261231T0600,temp_min,5.2,°C,2026-12-31T04:00:00Z,1210657,Luzim,,6,5,5,6,2026-12-31T04:00:00Z
+VCT-agitacao-maritima-20261231T0600,rain_1h,1.2,mm,2026-12-31T04:00:00Z,1210606,"Lamas de Mouro, P.Ribeiro",,14,6,6,14,2026-12-31T04:00:00Z
+VCT-agitacao-maritima-20261231T0600,rain_6h,,mm,,,,,14,0,6,14,2026-12-31T04:00:00Z
+VCT-agitacao-maritima-20261231T0600,wind_mean,18.4,km/h,2026-12-31T04:00:00Z,1210606,"Lamas de Mouro, P.Ribeiro",,14,7,7,14,2026-12-31T04:00:00Z
+VCT-agitacao-maritima-20261231T0600,temp_max,11.4,°C,2026-12-31T04:00:00Z,1240610,Viana do Castelo,,14,9,9,14,2026-12-31T04:00:00Z
+VCT-agitacao-maritima-20261231T0600,temp_min,3.9,°C,2026-12-31T04:00:00Z,1210606,"Lamas de Mouro, P.Ribeiro",,14,9,9,14,2026-12-31T04:00:00Z

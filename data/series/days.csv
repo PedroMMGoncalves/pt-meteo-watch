@@ -1,3 +1,4 @@
 date,hours_without_data,stations,stations_temp,stations_rain_complete,stations_wind,filled_interpolated
 2026-12-27,23,197,0,0,0,0
 2026-12-28,0,199,189,176,181,37
+2026-12-29,0,199,189,145,177,220

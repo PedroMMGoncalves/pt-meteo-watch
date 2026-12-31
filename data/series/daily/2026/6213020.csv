@@ -1,3 +1,4 @@
 date,temp,tmin,tmax,n_temp,filled_temp,rain,n_rain,wind,wind_max,n_wind,filled_wind
 2026-12-27,,,,1,0,,0,,,1,0
 2026-12-28,8.1,4.7,13.2,24,0,,0,5.1,7.2,24,0
+2026-12-29,8.5,5.8,13.2,21,3,,0,4.3,6.3,21,3
