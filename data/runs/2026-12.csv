@@ -255,3 +255,8 @@ fetched_at,dataset,status,source_last_modified,n_records,n_kept,changed,message
 2026-12-31T06:14:00Z,metar,ok,,81,29,1,
 2026-12-31T06:14:06Z,occurrences,ok,,3,0,0,
 2026-12-31T06:14:06Z,content,ok,,1,,,
+2026-12-31T06:29:26Z,notices_madeira,ok,,1,0,1,
+2026-12-31T06:29:26Z,notices_portosanto,ok,,0,0,1,
+2026-12-31T06:29:28Z,metar,ok,,82,1,1,
+2026-12-31T06:29:29Z,occurrences,ok,,3,0,0,
+2026-12-31T06:29:30Z,content,ok,,1,,,
