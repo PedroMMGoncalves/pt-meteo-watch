@@ -64,3 +64,4 @@ time,check,value,reference,detail
 2026-12-31T10:00,radar_pst,5,7,1210973 1210974
 2026-12-31T11:11,images,0,19,
 2026-12-31T12:07,images,1,19,mtg_fd:rgb_fog=138
+2026-12-31T13:04,images,1,19,mtg_fd:rgb_fog=194
