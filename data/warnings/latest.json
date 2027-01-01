@@ -1,6 +1,6 @@
 {
- "fetched_at": "2027-01-01T09:19:37Z",
- "source_last_modified": "Fri, 01 Jan 2027 08:15:02 GMT",
+ "fetched_at": "2027-01-01T10:15:56Z",
+ "source_last_modified": "Fri, 01 Jan 2027 09:15:01 GMT",
  "warnings": [
   {
    "idAreaAviso": "AVR",
@@ -37,26 +37,10 @@
   {
    "idAreaAviso": "LRA",
    "awarenessTypeName": "Agitação Marítima",
-   "awarenessLevelID": "orange",
-   "startTime": "2027-01-01T07:40:00",
-   "endTime": "2027-01-01T09:00:00",
-   "text": "Ondas de noroeste com 5 a 5,5 metros de altura significativa e período de 15 a 16 segundos, podendo atingir 10 metros de altura máxima.Impactos: Probabilidade de ocorrência de perturbações significativas causadas por fortes correntes de retorno, perigo elevado de arrastamento para o mar em atividades desportivas e/ou de lazer junto da orla costeira; perigo elevado para a navegação costeira; possíveis galgamentos em áreas urbanas, danos em infraestruturas e condicionamento da circulação em vias junto da orla costeira."
-  },
-  {
-   "idAreaAviso": "LRA",
-   "awarenessTypeName": "Agitação Marítima",
    "awarenessLevelID": "yellow",
    "startTime": "2027-01-01T09:00:00",
    "endTime": "2027-01-02T18:00:00",
    "text": "Ondas de noroeste com 4 a 5 metros de altura significativa e período de pico entre 14 e 16 segundos. Impactos: Probabilidade de ocorrência de correntes de retorno; perigo de arrastamento para o mar em atividades desportivas e/ou de lazer junto da orla costeira; perigo para navegação costeira."
-  },
-  {
-   "idAreaAviso": "LSB",
-   "awarenessTypeName": "Agitação Marítima",
-   "awarenessLevelID": "orange",
-   "startTime": "2027-01-01T07:40:00",
-   "endTime": "2027-01-01T09:00:00",
-   "text": "Ondas de noroeste com 5 a 5,5 metros de altura significativa e período de 15 a 16 segundos, podendo atingir 10 metros de altura máxima.Impactos: Probabilidade de ocorrência de perturbações significativas causadas por fortes correntes de retorno, perigo elevado de arrastamento para o mar em atividades desportivas e/ou de lazer junto da orla costeira; perigo elevado para a navegação costeira; possíveis galgamentos em áreas urbanas, danos em infraestruturas e condicionamento da circulação em vias junto da orla costeira."
   },
   {
    "idAreaAviso": "LSB",
