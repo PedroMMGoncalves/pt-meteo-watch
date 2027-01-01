@@ -375,10 +375,15 @@ comes from `data/warnings`.
 - **Rare rain:** rain reached once in 10 and once in 50 years on average. Daily means of the basin come from the
   SNIRH and IPMA gauges, weighted by distance. The largest value of each year in 1, 2 and 3 days is fitted to a
   Gumbel distribution, and multiplied by 1.13, 1.04 and 1.03 to compare with any 24, 48 or 72 h.
+- **Rare rain of Minho and Lima:** long gauges of AEMET (GHCN-Daily, NOAA) are added. GHCN leaves out the days that AEMET
+  marks as rain below 0.1 mm. They count as zero when the thermometer was read, the gap has at most 3 days and the
+  other gauges had 10 mm or less on average. In 22 wet spells of 2022 to 2026 the mean was compared with the dense network of
+  MeteoGalicia: in the Minho it was too high, and it is multiplied by 0.88 (scatter of 23 % between spells). In the Lima
+  the difference was not significant, and there is no correction.
 - **Time of concentration:** six formulas, not shown above 2000 km². They do not include reservoirs.
 
-Limits: there are no flood flows, because they were not yet compared with measured flows. The basins of Minho and Lima
-have no rare rain until the Spanish gauges are added. The streams come from the terrain and differ
+Limits: there are no flood flows, because they were not yet compared with measured flows. The upper Sil has few
+gauges, and the value of the Minho depends on them. The streams come from the terrain and differ
 from official maps, most of all near motorways and quarries. The page gives no level of risk.
 
 Files in `site/data/basins`: `index.json` (outlines and rare rain), `places.json` (search), one `.json` and one

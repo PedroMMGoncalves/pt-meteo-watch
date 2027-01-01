@@ -55,7 +55,7 @@ test("search by municipality, river and basin, without accents", () => {
 });
 
 test("basins of the panel: at most three, those of the place or those closest to rare rain", () => {
-  const f = b.parseForecast(file({ leca: { h24: [90, 0] }, ave: { h24: [20, 0] }, lima: { h24: [200, 0] } }), now);
+  const f = b.parseForecast(file({ leca: { h24: [90, 0] }, ave: { h24: [20, 0] }, onda: { h24: [200, 0] } }), now);
   assert.equal(b.nearest(null, places, f)[0].hash, "#leca");
   assert.equal(b.nearest(null, places, null).length, 3);
   assert.deepEqual(b.nearest(["0101"], places, f), []);
