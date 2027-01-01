@@ -1,33 +1,37 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { count, radonHtml } from "../site/js/radon.js";
 
-const json = (f) => JSON.parse(readFileSync(new URL(`../site/data/${f}`, import.meta.url), "utf8")), data = json("radon.json"), towns = json("towns.json");
-const code = (name) => towns.find((t) => t.name === name).code;
+Object.assign(globalThis, { window: { innerWidth: 1280 }, devicePixelRatio: 1 }); // read by satellite.js
+const { count, parishAt, parse } = await import("../site/js/radon.js");
+const json = (f) => JSON.parse(readFileSync(new URL(`../site/data/${f}`, import.meta.url), "utf8")), { features } = parse(json("radon.json")), towns = json("towns.json");
+const at = (lat, lon) => parishAt([lon, lat], features)?.properties;
 
 test("every parish of the mainland and of Madeira has one class", () => {
-  const codes = Object.keys(data);
-  assert.deepEqual(count(data, codes.filter((c) => c < "31")), [320, 750, 1812]);
-  assert.deepEqual(count(data, codes.filter((c) => c > "31")), [54, 0, 0]);
-  assert.deepEqual([...codes].sort(), towns.map((t) => t.code).filter((c) => c < "40").sort());
-  for (const c of codes) { const names = data[c].flat(); assert.equal(new Set(names).size, names.length, c); }
+  assert.deepEqual(count(features.filter((f) => f.properties.town < "31")), [320, 750, 1812]);
+  assert.deepEqual(count(features.filter((f) => f.properties.town > "31")), [54, 0, 0]);
+  assert.deepEqual([...new Set(features.map((f) => f.properties.town))].sort(), towns.map((t) => t.code).filter((c) => c < "40").sort());
+  assert.equal(new Set(features.map((f) => f.properties.town + f.properties.name)).size, 2936);
 });
 
-test("values as in the file of the source", () => {
-  assert.ok(data[code("Águeda")][0].includes("Aguada de Cima") && data[code("Águeda")][1].includes("Fermentelos"));
-  assert.ok(data[code("Viseu")][2].includes("Repeses e São Salvador"));
-  assert.ok(data[code("Caldas da Rainha")][0].includes("Nadadouro"));
+test("values as in the files of the sources", () => {
+  const level = (town, name) => features.find((f) => f.properties.name === name && f.properties.town === towns.find((t) => t.name === town).code).properties.level;
+  assert.equal(level("Águeda", "Aguada de Cima"), 0);
+  assert.equal(level("Águeda", "Fermentelos"), 1);
+  assert.equal(level("Viseu", "Repeses e São Salvador"), 2);
+  assert.equal(level("Caldas da Rainha", "Nadadouro"), 0);
 });
 
-test("text: names only for one municipality, and the source of each region", () => {
-  const one = radonHtml(data, [code("Águeda")]), azores = towns.filter((t) => t.code > "40").map((t) => t.code);
-  assert.match(one, /Aguada de Cima/);
-  assert.doesNotMatch(one, /Madeira|Escolha/);
-  const all = radonHtml(data, towns.map((t) => t.code));
-  assert.match(all, /Escolha um município/);
-  assert.match(all, /APA.*Madeira/);
-  assert.doesNotMatch(radonHtml(data, [code("Funchal")]), /APA/);
-  assert.match(radonHtml(data, azores), /Açores/);
-  assert.match(one, /Não diz o valor de um edifício/);
+test("the seat of every municipality is in one of its parishes, or next to one", () => {
+  const wrong = towns.filter((t) => t.code < "40" && at(...t.at)?.town !== t.code).map((t) => t.name);
+  assert.ok(wrong.length <= 3, wrong.join(", "));
 });
+
+test("position of known places, and nothing in the sea or in Spain", () => {
+  assert.equal(at(40.657, -7.914).town, "1823"); // Viseu
+  assert.equal(at(32.65, -16.91).town, "3103"); // Funchal
+  assert.equal(at(39, -10.5), undefined);
+  assert.equal(at(40.4, -3.7), undefined);
+});
+
+test("another format is an error", () => assert.throws(() => parse([["0101", "x", 7, [[1, 2]]]])));

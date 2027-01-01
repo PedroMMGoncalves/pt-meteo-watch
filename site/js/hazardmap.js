@@ -7,6 +7,7 @@ import * as rv from "./reservoirs.js";
 import { loadMunicipalities } from "./extra.js";
 import { byTown, KINDS, loadOccurrences } from "./occurrences.js";
 import { loadTowns } from "./town.js";
+import * as rd from "./radon.js";
 
 let app; // {archive, slots, state, cursor, now, isWide, small, reload}
 export const setup = (parts) => { app = parts; };
@@ -16,6 +17,7 @@ let field = "pm10";
 const LINE = "#B9C6FF", BURNT = "#EDE7DF", WATER = "#7CC8F2";
 const link = (url, name) => `<a href="${url}">${name}</a>`;
 const HERE = "Passe ou toque num município para ver os valores";
+const RADON_HERE = "Passe ou toque numa freguesia para ver o índice";
 const LOADING = "<small>A carregar…</small>";
 
 /** What each layer needs, draws and says. `draw` fills an empty group for one map. */
@@ -176,6 +178,25 @@ const LAYERS = {
         <small>Modelo de cerca de 45 km, não é medição. Fonte: ${link("https://atmosphere.copernicus.eu/", "CAMS, Copernicus")}, via ${link("https://open-meteo.com/", "Open-Meteo")}</small>`;
     },
   },
+  radao: {
+    async load() { [data.radon, data.towns] = await Promise.all([data.radon ?? rd.loadRadon(), data.towns ?? loadTowns()]); },
+    ready: () => data.radon,
+    draw(slot, group) {
+      if (slot.region === "a") return;
+      // About 3000 parishes: a canvas is lighter than one element for each. The pointer is read by here()
+      slot.radon ??= L.canvas({ pane: "fire", padding: 0.3 });
+      L.geoJSON(data.radon, { pane: "fire", renderer: slot.radon, interactive: false,
+        style: (f) => { const color = rd.CLASSES[f.properties.level][1]; return { color, weight: 0.5, opacity: 1, fillColor: color, fillOpacity: 1 }; } }).addTo(group);
+    },
+    legend() {
+      const madeira = app.state.main === "m", n = rd.count(data.radon.features.filter((f) => madeira === f.properties.town > "31" || app.isWide(app.state.main)));
+      if (app.state.main === "a") return "<small>Não foi encontrado este índice para os Açores</small>";
+      return `<small>Índice de suscetibilidade, por freguesia</small>
+        <ul class="plain radon">${rd.CLASSES.map(([name, color], i) => `<li><i style="background:${color}"></i>${name}: <strong>${fmt(n[i], 0)}</strong> ${n[i] === 1 ? "freguesia" : "freguesias"}</li>`).reverse().join("")}</ul>
+        <small id="radonhere">${RADON_HERE}</small>
+        <small><strong>Não diz o valor de um edifício:</strong> para isso é preciso medir. Fontes: ${link(rd.APA, "APA")}, 2022; ${link(rd.MADEIRA, "Governo Regional da Madeira")}, 2024. Limites: DGT</small>`;
+    },
+  },
   ocorrencias: {
     async load() { [data.open, data.towns] = await Promise.all([loadOccurrences(), data.towns ?? loadTowns()]); },
     ready: () => data.open,
@@ -202,8 +223,10 @@ export const has = (key) => Object.hasOwn(LAYERS, key);
 export const read = (key) => LAYERS[key].ready();
 export const occurrencesIn = (towns) => { const codes = new Set(towns.map((t) => t.code)); return byTown(data.open.list, data.towns).towns.filter(({ town }) => codes.has(town.code)).flatMap(({ list }) => list); };
 
-const TITLES = { terreno: "Chuva e terreno", espanha: "Avisos de Espanha (AEMET)", ardida: "Área ardida, últimos 12 meses", caudal: "Rios, caudal do modelo", albufeiras: "Albufeiras, volume medido", poeiras: "Poeiras, modelo", ocorrencias: "Ocorrências em aberto" };
+const TITLES = { terreno: "Chuva e terreno", espanha: "Avisos de Espanha (AEMET)", ardida: "Área ardida, últimos 12 meses", caudal: "Rios, caudal do modelo", albufeiras: "Albufeiras, volume medido", poeiras: "Poeiras, modelo", ocorrencias: "Ocorrências em aberto", radao: "Radão" };
 export const INFO = {
+  radao: `<p><strong>Radão</strong></p><p>Gás natural que vem do solo e das rochas e se acumula em espaços fechados. O índice oficial, em três classes, indica onde é mais provável haver edifícios com valores altos.</p>
+    <p class="muted">Não prevê o valor de um edifício, que depende da construção e da ventilação: só uma medição o diz. Não muda com o estado do tempo, e a linha do tempo não altera esta camada. As freguesias são as de 2023, antes da separação de 2025. Os limites foram simplificados. Sem dados para os Açores.</p>`,
   terreno: `<p><strong>Chuva e terreno</strong></p><p>Reúne três dados no mesmo mapa: a chuva prevista para as 24 h seguintes ao momento escolhido, a chuva dos últimos 7 dias e as áreas ardidas nos últimos 12 meses. A chuva forte causa mais facilmente cheias rápidas e deslizamentos onde o solo está saturado ou perdeu a vegetação.</p>
     <p class="muted">Não é um aviso nem um nível de risco: não considera o declive, o tipo de solo nem as linhas de água. A previsão é do modelo ICON para a sede do município: nas serras pode chover mais. A chuva caída é a estimativa do IPMA para o município. Nas áreas ardidas faltam os fogos com menos de 10 ha. Os limites de 20 mm, 50 mm e 100 ha só determinam o que aparece na lista e a ponteado.</p>`,
   espanha: `<p><strong>Avisos de Espanha</strong></p><p>Avisos da agência espanhola AEMET para as zonas junto a Portugal, no momento escolhido na linha do tempo. O nível é o da AEMET, indicado pela densidade do tracejado e no texto.</p>
@@ -255,7 +278,7 @@ export function draw() {
   for (const slot of app.slots) {
     const main = slot === app.slots[0];
     // Burnt areas and occurrences do not follow the time, and the other layers change by the hour at most.
-    const id = ready && slot.region ? `${key} ${slot.region} ${field} ${["ardida", "ocorrencias"].includes(key) ? "" : Math.floor(app.cursor() / (HOUR / 4))} ${app.small()}` : "";
+    const id = ready && slot.region ? `${key} ${slot.region} ${field} ${["ardida", "ocorrencias", "radao"].includes(key) ? "" : Math.floor(app.cursor() / (HOUR / 4))} ${app.small()}` : "";
     if (slot.hazardId === id && slot.hazardData === ready) continue;
     slot.hazardId = id;
     slot.hazardData = ready;
@@ -271,6 +294,12 @@ export function draw() {
 
 /** Values of the municipality under the pointer, in the legend of rain and ground. */
 export function here(at) {
+  const radon = document.getElementById("radonhere");
+  if (radon) {
+    const found = at && rd.parishAt(at, data.radon.features)?.properties, main = app.state.main, p = found && (app.isWide(main) || (main === "m") === found.town > "31") ? found : null;
+    radon.innerHTML = p ? `<strong>${esc(p.name)}</strong>${esc(data.towns.find((t) => t.code === p.town)?.name ?? "")}: índice ${rd.CLASSES[p.level][0].toLowerCase()}` : RADON_HERE;
+    return;
+  }
   const el = document.getElementById("groundhere"), day = el && at && data.ground && hz.groundAt(data.ground, app.cursor(), app.now());
   if (!day) return;
   const code = areaAt(at, data.shapes.features, true), town = data.ground.towns[code];

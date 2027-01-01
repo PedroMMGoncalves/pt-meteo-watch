@@ -25,7 +25,6 @@ import * as sr from "./series.js";
 import * as mt from "./metar.js";
 import * as rs from "./rainsum.js";
 import * as bs from "./basins.js";
-import { radonHtml } from "./radon.js";
 import * as em from "./estimate.js";
 import * as es from "./spain.js";
 import * as sn from "./snirh.js";
@@ -38,7 +37,7 @@ const STATIONS = `${IPMA}observation/meteorology/stations/`;
 const ARCHIVE = "https://raw.githubusercontent.com/PedroMMGoncalves/pt-meteo-watch/main/data/";
 const REFRESH = 5 * 60e3;
 const EXTRAS = { ...ex.EXTRAS, ...MORE };
-const EXTRA_GROUPS = { "Avisado ou previsto": ["terreno", "espanha", "incendio", "caudal", "poeiras"], Registado: ["ocorrencias", "sismos", "ardida", "ventomar", "albufeiras"], Cartografia: ["inundacao"] };
+const EXTRA_GROUPS = { "Avisado ou previsto": ["terreno", "espanha", "incendio", "caudal", "poeiras"], Registado: ["ocorrencias", "sismos", "ardida", "ventomar", "albufeiras"], Cartografia: ["inundacao", "radao"] };
 const REGION = { p: "Tudo", c: "Continente", a: "Açores", m: "Madeira", n: "Atlântico" };
 const wide = (r) => r === "p" || r === "n"; // views without insets
 const FIT = { n: [[24, -46], [59, 6]], p: [[32.3, -31.4], [42.3, -6.1]], c: [[36.85, -9.6], [42.25, -6.1]], a: [[36.8, -31.5], [39.9, -24.8]], m: [[32.35, -17.35], [33.2, -16.2]] };
@@ -134,7 +133,7 @@ function createMaps() {
   });
   particles = createParticles(slots[0].map);
   slots[0].map.on("moveend", () => { clearTimeout(floodTimer); floodTimer = setTimeout(drawFloods, 250); });
-  slots[0].map.on("mousemove click", (e) => { if (state.extra === "terreno") { state.groundAt = [e.latlng.lng, e.latlng.lat]; hm.here(state.groundAt); } if (state.extra === "incendio") { state.fireAt = [e.latlng.lng, e.latlng.lat]; drawFireHere(); } });
+  slots[0].map.on("mousemove click", (e) => { if (state.extra === "terreno" || state.extra === "radao") { state.groundAt = [e.latlng.lng, e.latlng.lat]; hm.here(state.groundAt); } if (state.extra === "incendio") { state.fireAt = [e.latlng.lng, e.latlng.lat]; drawFireHere(); } });
   // At the widest zoom of a region, "−" goes on to the country and then to the Atlantic.
   slots[0].map.on("zoomend zoomlevelschange", () => {
     const out = $("map").querySelector(".leaflet-control-zoom-out");
@@ -223,7 +222,8 @@ function drawLines(slot) {
 }
 
 function fit(slot) {
-  if (!slot.region || !slot.el.clientWidth) return;
+  if (!slot.region || !slot.el.clientWidth || !slot.el.clientHeight) return;
+  slot.map._sizeChanged = true; // a map that was hidden still has the size 0, and its position would not be a number
   const inset = slot !== slots[0];
   const k = unit();
   // The land stays between the boxes on the left and the legends on the right, when there is room.
@@ -309,7 +309,7 @@ function drawAreas() {
         weight: none ? (sel ? 3 : inset ? 0.7 : 1.1) : tiny ? 7 * unit() : sel || s.level === "red" ? 3 : 2,
         opacity: 1,
         fillColor: on ? COLOR[s.level] : "#fff",
-        fillOpacity: ["incendio", "terreno"].includes(state.extra) && m.regionOf(code) === "c" ? 0 : on ? { yellow: 0.28, orange: 0.42, red: 0.62 }[s.level] : sel ? 0.14 : 0,
+        fillOpacity: (state.extra === "radao" && m.regionOf(code) !== "a" || ["incendio", "terreno"].includes(state.extra) && m.regionOf(code) === "c") ? 0 : on ? { yellow: 0.28, orange: 0.42, red: 0.62 }[s.level] : sel ? 0.14 : 0,
       });
       if (!none) layer.bringToFront();
       // Names stay visible for the selection and appear on hover for the rest.
@@ -1512,7 +1512,7 @@ function drawExtraScale() {
   setNote("seawind", state.extra !== "ventomar" ? "" : sea ? `Vento no mar: p${passes(sea).slice(1)}` : state.extraError ? "Vento no mar indisponível. Nova tentativa em breve" : slots[0].seaWind?.wind === null ? "Vento no mar: sem passagens nas últimas 24 h" : "A carregar o vento no mar…", !sea && !state.extraError);
   const key = state.extra, failed = state.extraError ? "<small>Dados indisponíveis. Nova tentativa em breve</small>" : "";
   if (!key) { setLegend("extrascale", ""); return; }
-  if (hm.has(key)) { setLegend("extrascale", ...hm.legend(key, failed)); if (key === "terreno") hm.here(state.groundAt); return; }
+  if (hm.has(key)) { setLegend("extrascale", ...hm.legend(key, failed)); hm.here(state.groundAt); return; }
   if (key === "incendio") {
     const day = ex.fireAt(state.fire, cursor()), l = m.local(cursor());
     setLegend("extrascale", `Perigo de incêndio rural, ${l.week} ${l.day}`, (failed || (!state.fire ? "<small>A carregar…</small>" : !day ? "<small>Sem previsão para este dia</small>"
@@ -1646,12 +1646,6 @@ function clearDots() {
   if (state.auto.dots && dots && $("dots").value !== dots) { $("dots").value = dots; setVariable(); }
 }
 
-/** Radon index of the parishes of the place. It does not change, so it is read once, when the tab opens. */
-async function drawRadon() {
-  if (state.tab !== "protecao" || !state.towns.length) return;
-  try { state.radon ??= await sat.get("data/radon.json").then((r) => r.json()); } catch (e) { console.error(e); }
-  $("radon").innerHTML = state.radon ? radonHtml(state.radon, pl.townsOf(state.place, state.towns).map((t) => t.code)) : '<p class="muted">Não foi possível ler o índice.</p>';
-}
 /** Open occurrences and fire risk. `more` also reads the earthquakes, for the open tab. */
 async function loadCivil(more = false) {
   const old = now() - state.civilAt > REFRESH - 5e3;
@@ -1666,7 +1660,6 @@ async function loadCivil(more = false) {
 }
 const show = (key, text = "Ver no mapa") => `<button type="button" class="link" data-layer="${key}" aria-pressed="${state.extra === key}">${state.extra === key ? "Retirar do mapa" : text}</button>`;
 function drawCivil() {
-  drawRadon();
   const towns = pl.townsOf(state.place, state.towns), mainland = towns.filter((x) => x.code < "31"), open = hm.read("ocorrencias"), list = open && mainland.length ? hm.occurrencesIn(mainland) : [];
   const islands = state.towns.length && !mainland.length;
   $("b-protecao").hidden = !list.length || state.civilError;
@@ -1679,7 +1672,7 @@ function drawCivil() {
   const recent = state.quakes ? ex.recentQuakes(state.quakes, now()).filter((q) => now() - q.t < 168 * m.HOUR) : [], strong = recent.filter((q) => q.mag !== null).at(-1);
   $("notices").innerHTML = state.notices === undefined ? '<p class="muted">A ler os avisos…</p>' : pn.noticesHtml(state.notices, now(), state.place.region);
   $("moredata").innerHTML = `<ul class="facts">${pn.row("Chuva e terreno", "", `Chuva prevista, chuva caída e áreas ardidas, por município. ${show("terreno")}`)}${pn.row("Sismos, 7 dias", state.quakes ? recent.length : state.quakesError ? "Indisponível" : "–", `${strong ? `Maior: magnitude ${fmt(strong.mag)}, ${m.dayClock(strong.t)}. ` : ""}${show("sismos")}`)}${
-    pn.row("Área ardida, 12 meses", "", `Perímetros dos fogos com 10 ha ou mais. ${show("ardida")}`)}${pn.row("Zonas inundáveis", "", `Cheia com período de retorno de 100 anos. ${show("inundacao")}`)}</ul>`;
+    pn.row("Área ardida, 12 meses", "", `Perímetros dos fogos com 10 ha ou mais. ${show("ardida")}`)}${pn.row("Zonas inundáveis", "", `Cheia com período de retorno de 100 anos. ${show("inundacao")}`)}${pn.row("Radão", "", `Índice de cada freguesia. Não muda com o tempo. ${show("radao")}`)}</ul>`;
 }
 async function loadRivers() {
   try { await hm.load("caudal"); state.riversError = false; } catch (e) { console.error(e); state.riversError = true; }

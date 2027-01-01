@@ -363,11 +363,12 @@ comes from `data/warnings`.
 
 ## Radon
 
-The tab of civil protection shows the radon susceptibility index of each parish, as published: APA for the 2882 parishes of
-the mainland (file of 2022) and the Regional Government of Madeira for its 54 (2024). No index was found for the Azores.
-It has three classes and is not a level of risk of this page. It does not give the value of a building, which only a
-measurement gives. `scripts/build_radon.py` makes `site/data/radon.json` from the two PDF files and stops when a
-parish has no municipality or the number of parishes is not the official one.
+One layer of the map ("Outros dados", with the flood zones) has the radon susceptibility index of each parish, as
+published: APA for the 2882 parishes of the mainland (file of 2022) and the Regional Government of Madeira for its
+54 (2024). No index was found for the Azores. It has three classes. It does not give the value of a building, which only a
+measurement gives, and it is not a level of risk of this page. The outlines are those of CAOP 2023 and 2024 (DGT), because the
+index does not have the parishes created in 2025. `scripts/build_radon.py` makes `site/data/radon.json` from the
+PDF and CAOP files and stops when a parish of one is not in the other.
 
 ## River basins
 
