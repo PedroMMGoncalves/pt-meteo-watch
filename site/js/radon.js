@@ -6,6 +6,14 @@ export const CLASSES = [["Baixo", "#5F5191"], ["Moderado", "#9B7FD1"], ["Elevado
 export const APA = "https://apambiente.pt/prevencao-e-gestao-de-riscos/mapa-de-suscetibilidade-ao-radao";
 export const MADEIRA = "https://madeira.gov.pt//Portals/12/Documentos/Ambiente/Programas%20Ambientais/%c3%8dndice%20de%20Suscetibilidade%20ao%20Rad%c3%a3o%20por%20Freguesia_2711.pdf";
 
+/** Studies with measurements inside buildings of the Azores: [address, authors and year, what they say]. Too few places for a map. */
+export const AZORES = [
+  ["https://www.lneg.pt/wp-content/uploads/2020/03/69_1773_ART_CG14_ESPECIAL_II.pdf", "Silva e outros, 2014", "Furnas e Ribeira Quente, 119 edifícios: médias anuais de 23 a 6403 Bq/m³"],
+  ["https://www.lneg.pt/wp-content/uploads/2020/03/70_1774_ART_CG14_ESPECIAL_II.pdf", "Silva, Gaspar e Viveiros, 2014", "Ponta Delgada, um edifício: de 22 a 1082 Bq/m³"],
+  ["https://opac.geologie.ac.at/ais312/dokumente/EGU/EGU2015-310.pdf", "Linhares e outros, 2015", "São Miguel: 115 Bq/m³ na zona hidrotermal das Furnas e 47 Bq/m³ numa zona sem essa atividade"],
+  ["https://doi.org/10.1007/s10653-016-9893-2", "Linhares e outros, 2016", "Exposição ao radão numa zona hidrotermal e danos no ADN"],
+];
+
 /** Points of a ring, kept as a first point and changes, in units of 0.0001 degrees. */
 function ring(list) {
   const out = [];

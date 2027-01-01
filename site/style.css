@@ -236,6 +236,7 @@ optgroup{color:var(--accent);font-weight:600}
 .scalebox .plain{margin:.25rem 0;padding:0;list-style:none}
 .scalebox .plain li{margin:.125rem 0}
 .scalebox .radon i{display:inline-block;width:1.125rem;height:.75rem;margin-right:.375rem;border:1px solid #8FA3AB}#radonhere{min-height:2.75em}#radonhere strong{display:block}
+.studies li{margin:.25rem 0}.scalebox .studies summary{min-height:2.75rem;padding:.25rem 0;font-size:var(--fs-2);font-weight:400;color:var(--link)}
 .flows li{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:.5rem}
 .flows small{grid-column:1/-1;margin-top:-.25rem}
 .spark{width:5.25rem;height:1.625rem}

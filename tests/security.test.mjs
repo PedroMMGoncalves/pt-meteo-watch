@@ -10,7 +10,7 @@ const site = new URL("../site/", import.meta.url), read = (f) => readFileSync(ne
 const policy = (page) => Object.fromEntries(read(page).match(/Content-Security-Policy" content="([^"]+)"/)[1].split("; ").map((d) => { const [name, ...values] = d.split(" "); return [name, values]; }));
 
 /** Addresses that the pages only link to or name, and never read. */
-const LINKS = new Set(["apambiente.pt", "madeira.gov.pt", "atmosphere.copernicus.eu", "arquivo.pt", "aviationweather.gov", "forest-fire.emergency.copernicus.eu", "github.com", "global-flood.emergency.copernicus.eu",
+const LINKS = new Set(["apambiente.pt", "doi.org", "opac.geologie.ac.at", "www.lneg.pt", "madeira.gov.pt", "atmosphere.copernicus.eu", "arquivo.pt", "aviationweather.gov", "forest-fire.emergency.copernicus.eu", "github.com", "global-flood.emergency.copernicus.eu",
   "meteoalarm.org", "ocean.weather.gov", "open-meteo.com", "prociv.gov.pt", "procivmadeira.pt", "purl.org", "qualar.apambiente.pt", "schemas.openxmlformats.org", "snirh.apambiente.pt",
   "www.aemet.es", "www.dwd.de", "www.eumetnet.eu", "www.prociv.azores.gov.pt", "www.w3.org",
   "cm-machico.pt", "cm-portosanto.pt", "cm-saovicente.pt", "www.cm-camaradelobos.pt", "www.cm-pontadosol.pt", "www.cm-ribeirabrava.pt", "www.cm-santacruz.pt", "www.cm-santana.com",

@@ -192,12 +192,13 @@ const LAYERS = {
     },
     legend() {
       const madeira = app.state.main === "m", n = rd.count(data.radon.features.filter((f) => madeira === f.properties.town > "31" || app.isWide(app.state.main)));
-      if (app.state.main === "a") return "<small>Não foi encontrado este índice para os Açores</small>";
+      const studies = `<ul class="plain studies">${rd.AZORES.map(([url, who, what]) => `<li><small>${link(url, who)}. ${what}</small></li>`).join("")}</ul><small>Nível de referência nacional: 300 Bq/m³</small>`;
+      if (app.state.main === "a") return `<p>Açores: sem medições para todas as freguesias</p><small>Estudos locais, no interior de edifícios:</small>${studies}`;
       const total = n[0] + n[1] + n[2], only = n.indexOf(total); // all in one class: one sentence, and the colours as a key
       return `<small>Índice de suscetibilidade, por freguesia</small>${only < 0 ? "" : `<p>Todas as ${total} freguesias têm índice ${rd.CLASSES[only][0].toLowerCase()}</p>`}
         <ul class="plain radon">${rd.CLASSES.map(([name, color], i) => `<li><i style="background:${color}"></i>${name}${only < 0 ? `: <strong>${fmt(n[i], 0)}</strong> ${n[i] === 1 ? "freguesia" : "freguesias"}` : ""}</li>`).reverse().join("")}</ul>
         <small id="radonhere">${RADON_HERE}</small>
-        <small><strong>Não diz o valor de um edifício:</strong> para isso é preciso medir. ${app.state.main === "c" ? "" : "Os índices do continente e da Madeira vêm de listas diferentes e podem não ser comparáveis. "}Fontes: ${link(rd.APA, "APA")}, 2022; ${link(rd.MADEIRA, "Governo Regional da Madeira")}, 2024. Limites: DGT</small>`;
+        <small><strong>Não diz o valor de um edifício:</strong> para isso é preciso medir. ${app.state.main === "c" ? "" : "Os índices do continente e da Madeira vêm de listas diferentes e podem não ser comparáveis. "}Fontes: ${link(rd.APA, "APA")}, 2022; ${link(rd.MADEIRA, "Governo Regional da Madeira")}, 2024. Limites: DGT</small>${app.isWide(app.state.main) ? `<details class="studies"><summary>Açores: sem medições para todas as freguesias. Ver 4 estudos locais</summary>${studies}</details>` : ""}`;
     },
   },
   ocorrencias: {
@@ -229,7 +230,7 @@ export const occurrencesIn = (towns) => { const codes = new Set(towns.map((t) =>
 const TITLES = { terreno: "Chuva e terreno", espanha: "Avisos de Espanha (AEMET)", ardida: "Área ardida, últimos 12 meses", caudal: "Rios, caudal do modelo", albufeiras: "Albufeiras, volume medido", poeiras: "Poeiras, modelo", ocorrencias: "Ocorrências em aberto", radao: "Radão" };
 export const INFO = {
   radao: `<p><strong>Radão</strong></p><p>Gás natural que vem do solo e das rochas e se acumula em espaços fechados. O índice oficial, em três classes, indica onde é mais provável haver edifícios com valores altos.</p>
-    <p class="muted">Não prevê o valor de um edifício, que depende da construção e da ventilação: só uma medição o diz. Não muda com o estado do tempo, e a linha do tempo não altera esta camada. As freguesias são as de 2023, antes da separação de 2025. Os limites foram simplificados. Sem dados para os Açores.</p>`,
+    <p class="muted">Não prevê o valor de um edifício, que depende da construção e da ventilação: só uma medição o diz. Não muda com o estado do tempo, e a linha do tempo não altera esta camada. As freguesias são as de 2023, antes da separação de 2025. Os limites foram simplificados. Nos Açores não há medições para todas as freguesias, só estudos locais.</p>`,
   terreno: `<p><strong>Chuva e terreno</strong></p><p>Reúne três dados no mesmo mapa: a chuva prevista para as 24 h seguintes ao momento escolhido, a chuva dos últimos 7 dias e as áreas ardidas nos últimos 12 meses. A chuva forte causa mais facilmente cheias rápidas e deslizamentos onde o solo está saturado ou perdeu a vegetação.</p>
     <p class="muted">Não é um aviso nem um nível de risco: não considera o declive, o tipo de solo nem as linhas de água. A previsão é do modelo ICON para a sede do município: nas serras pode chover mais. A chuva caída é a estimativa do IPMA para o município. Nas áreas ardidas faltam os fogos com menos de 10 ha. Os limites de 20 mm, 50 mm e 100 ha só determinam o que aparece na lista e a ponteado.</p>`,
   espanha: `<p><strong>Avisos de Espanha</strong></p><p>Avisos da agência espanhola AEMET para as zonas junto a Portugal, no momento escolhido na linha do tempo. O nível é o da AEMET, indicado pela densidade do tracejado e no texto.</p>
