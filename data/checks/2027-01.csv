@@ -22,3 +22,4 @@ time,check,value,reference,detail
 2027-01-01T11:11,images,0,19,
 2027-01-01T12:07,images,1,19,mtg_fd:rgb_fog=138
 2027-01-01T13:03,images,1,19,mtg_fd:rgb_fog=194
+2027-01-01T13:59,images,1,19,mtg_fd:rgb_fog=250
