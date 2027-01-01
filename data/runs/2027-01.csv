@@ -30,3 +30,10 @@ fetched_at,dataset,status,source_last_modified,n_records,n_kept,changed,message
 2027-01-01T03:42:13Z,metar,ok,,78,26,1,
 2027-01-01T03:42:19Z,occurrences,ok,,3,2,1,
 2027-01-01T03:42:19Z,content,ok,,1,,,
+2027-01-01T04:38:13Z,warnings,ok,"Fri, 01 Jan 2027 04:15:01 GMT",217,17,0,
+2027-01-01T04:38:13Z,stations,ok,"Fri, 01 Jan 2027 04:35:04 GMT",4653,1164,1,closed 2026-12-30
+2027-01-01T04:38:20Z,forecasts,ok,"Fri, 01 Jan 2027 04:31:02 GMT",117,0,0,
+2027-01-01T04:38:25Z,municipal,ok,,5560,1,1,
+2027-01-01T04:38:29Z,metar,ok,,78,26,1,
+2027-01-01T04:38:38Z,occurrences,ok,,3,0,0,
+2027-01-01T04:38:39Z,content,ok,,4,,,
