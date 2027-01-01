@@ -69,3 +69,8 @@ fetched_at,dataset,status,source_last_modified,n_records,n_kept,changed,message
 2027-01-01T08:23:55Z,metar,ok,,91,34,1,
 2027-01-01T08:24:02Z,occurrences,ok,,3,0,0,
 2027-01-01T08:24:03Z,content,ok,,1,,,
+2027-01-01T09:19:37Z,warnings,ok,"Fri, 01 Jan 2027 08:15:02 GMT",215,15,1,
+2027-01-01T09:19:42Z,notices,ok,,6,0,1,
+2027-01-01T09:19:43Z,metar,ok,,95,33,1,
+2027-01-01T09:19:51Z,occurrences,ok,,3,0,0,
+2027-01-01T09:19:51Z,content,ok,,1,,,
