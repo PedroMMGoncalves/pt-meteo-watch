@@ -531,6 +531,19 @@ CLONE is another clone, used only for this.
 | `series` | `rain`, `tavg`, `tmin`, `tmax`, `temp_h`, `wind_h`, `wmax_h` (maximum wind of the hour), `humidity`, `radiation`, `evaporation`, as received and before the tests |
 | `values` | One value, or 24 hours separated by spaces with `-` where empty |
 
+**Reservoirs.** The same daily download asks for the volume of 76 reservoirs, in two requests (`scripts/reservoirs.py`).
+
+| `data/snirh/reservoirs/` | |
+|---|---|
+| `YYYY-MM.csv` | `uid`, `date`, `volume` in 1000 m³, the last hour of the day, as received |
+| `latest.csv` | Last value of each reservoir, and the nearest one to 7 days before |
+| `list.csv` | Reservoirs asked for, with a value in the 60 days before 1 January 2027 |
+
+`site/data/reservoirs.json` has the highest volume measured and the usual volume of each month (25 %, 50 % and 75 % of the
+years since 1990, with 10 years or more), made by hand with `scripts/build_reservoirs.py`. The rules that leave out
+impossible values are in that script. The page gives the percentage of the highest volume measured, not of the capacity, because
+no open official table of capacities was found. Discharges are not in these data.
+
 Tests of the daily series: temperature outside the records of mainland Portugal (-16 and
 47.3 °C) and other impossible values, minimum above maximum, one hour 8 °C away from
 both sides, a minimum or maximum 14 °C away from the day before and the day after, the same

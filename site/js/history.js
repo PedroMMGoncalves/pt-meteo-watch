@@ -11,7 +11,7 @@ const SHORT = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "o
 /** A day names its doubtful variables; a month has the number of days with doubtful rain. */
 const crossed = (row) => (row?.tmin ?? null) !== null && (row.tmax ?? null) !== null && row.tmin > row.tmax;
 export const doubtOf = (row, k) => ((k === "tmin" || k === "tmax") && crossed(row)) || (/[a-z]/.test(row?.doubt ?? "") ? row.doubt.split(" ").includes(k) : k === "rain" && !!row?.doubt);
-const TEXT = new Set(["doubt", "id", "idEstacao", "source", "code", "name", "area", "status", "now", "from", "to", "date", "period", "rain_max_day", "tmax_day", "tmin_day", "wind_max_day", "rain_from", "wind_max_from", "tmax_from", "tmin_from", "variable", "method", "stations", "state"]);
+const TEXT = new Set(["doubt", "before_date", "id", "idEstacao", "source", "code", "name", "area", "status", "now", "from", "to", "date", "period", "rain_max_day", "tmax_day", "tmin_day", "wind_max_day", "rain_from", "wind_max_from", "tmax_from", "tmin_from", "variable", "method", "stations", "state"]);
 /** Rows with numbers, null where blank, and wind in km/h. */
 export const parseRows = (text) => parseCsv(text).map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, TEXT.has(k) ? v : v === "" ? null : k.startsWith("wind") ? +v * 3.6 : +v])));
 

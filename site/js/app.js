@@ -13,6 +13,7 @@ import { contours, labels, refine } from "./isobars.js";
 import * as ex from "./extra.js";
 import * as sw from "./seawind.js";
 import * as hm from "./hazardmap.js";
+import * as rv from "./reservoirs.js";
 import { EXTRAS as MORE } from "./hazards.js";
 import * as tw from "./town.js";
 import * as nt from "./networks.js";
@@ -35,7 +36,7 @@ const STATIONS = `${IPMA}observation/meteorology/stations/`;
 const ARCHIVE = "https://raw.githubusercontent.com/PedroMMGoncalves/pt-meteo-watch/main/data/";
 const REFRESH = 5 * 60e3;
 const EXTRAS = { ...ex.EXTRAS, ...MORE };
-const EXTRA_GROUPS = { "Avisado ou previsto": ["terreno", "espanha", "incendio", "caudal", "poeiras"], Registado: ["ocorrencias", "sismos", "ardida", "ventomar"], Cartografia: ["inundacao"] };
+const EXTRA_GROUPS = { "Avisado ou previsto": ["terreno", "espanha", "incendio", "caudal", "poeiras"], Registado: ["ocorrencias", "sismos", "ardida", "ventomar", "albufeiras"], Cartografia: ["inundacao"] };
 const REGION = { p: "Tudo", c: "Continente", a: "Açores", m: "Madeira", n: "Atlântico" };
 const wide = (r) => r === "p" || r === "n"; // views without insets
 const FIT = { n: [[24, -46], [59, 6]], p: [[32.3, -31.4], [42.3, -6.1]], c: [[36.85, -9.6], [42.25, -6.1]], a: [[36.8, -31.5], [39.9, -24.8]], m: [[32.35, -17.35], [33.2, -16.2]] };
@@ -57,7 +58,7 @@ const state = {
   stations: new Map(), stationsError: false, station: null, observations: null, series: new Map(), top3: false, observationsError: false, areaStations: new Map(), chart: "temp",
   areas: null, playing: false, playingAhead: false, notes: {}, nearAll: false,
   place: pl.NONE, tab: "resumo", others: false, openRows: new Set(), auto: { dots: true, extra: true }, // auto: layers that a tab may change
-  civilAt: 0, civilError: false, riversError: false,
+  civilAt: 0, civilError: false, riversError: false, damsError: false,
   forecast: "", isobars: false, autoIsobars: false, fieldError: false,
   fronts: false, autoFronts: false, frontCharts: null, frontError: false, pressureError: false, grid: null, forecastRun: null, forecastError: false,
   radar: false, radarFrames: null, radarError: false, islandsShown: null, // null while the colours are checked
@@ -136,6 +137,7 @@ function createMaps() {
   slots[0].map.on("zoomend zoomlevelschange", () => {
     const out = $("map").querySelector(".leaflet-control-zoom-out");
     if (slots[0].region === "p" && state.points) drawDots();
+    if (state.extra === "albufeiras") hm.draw();
     if (slots[0].region === "n") return;
     out.classList.remove("leaflet-disabled");
     out.setAttribute("aria-disabled", "false");
@@ -1611,7 +1613,7 @@ function openTab(id, { map = false, focus = false, show = "" } = {}) {
   }
   $("panes").scrollTop = 0;
   if (id === "protecao") loadCivil(true);
-  if (id === "mar") loadRivers();
+  if (id === "mar") { loadRivers(); loadDams(); }
   if (id === "arquivo") showReady();
   if (id === "tempo") { drawList(); loadDots(); }
   if (!map || !TAB_LAYERS[id]) return;
@@ -1680,6 +1682,19 @@ function drawRivers() {
     const x = hz.riverAt(r, cursor());
     return x ? pn.row(esc(r.river), `${hz.flow(x.value)} m³/s`, `${esc(r.place)}: ${hz.RIVER_STATE[x.state][1]} (${hz.flow(x.usual[0])} a ${hz.flow(x.usual[1])})`) : pn.row(esc(r.river), "–", "Sem valor para este dia");
   }).join("")}</ul>${show("caudal")}<p class="muted">${myAreas() ? "A lista abrange todo o país, mas tem poucos rios: pode não incluir nenhum do local escolhido. " : ""}Caudal médio do dia escolhido, de um modelo de cerca de 5 km. Não é medição nem aviso de cheia. Fonte: <a href="https://global-flood.emergency.copernicus.eu/">GloFAS, Copernicus</a></p>`;
+}
+
+async function loadDams() {
+  try { await hm.load("albufeiras"); state.damsError = false; } catch (e) { console.error(e); state.damsError = true; }
+  drawDams();
+}
+/** The reservoirs of the place, or the largest ones. */
+function drawDams() {
+  const all = hm.read("albufeiras"), mine = myAreas(), few = 8;
+  if (!all) { $("dams").innerHTML = `<p class="muted">${state.damsError ? "Não foi possível ler os volumes." : "A ler os volumes…"}</p>`; return; }
+  const list = (mine ? all.filter((r) => mine.includes(r.area)) : all).filter((r) => r.volume !== null);
+  $("dams").innerHTML = `${list.length ? `<ul class="facts">${list.slice(0, few).map((r) => pn.row(esc(r.name), ...rv.words(r))).join("")}</ul>` : '<p class="muted">Sem albufeiras com dados neste local.</p>'}${show("albufeiras")}
+    <p class="muted">${list.length > few ? `As ${few} maiores de ${list.length}. ` : ""}<a href="episodios.html#albufeiras">Ver todas</a>. ${rv.METHOD} Não é um aviso de cheia. Fonte: <a href="https://snirh.apambiente.pt/">SNIRH</a></p>`;
 }
 
 async function openStation(id) {
@@ -1808,7 +1823,7 @@ function render() {
   const key = ["area", "group", "chart", "region", "station"].find((k) => data[k]);
   const value = key && data[key], scroll = $("rows").scrollTop;
   drawHeadline(); drawAreas(); drawImageTime(); drawWarnings(); drawTimeline(); drawTown(); drawSummary();
-  if (state.tab === "mar") drawRivers();
+  if (state.tab === "mar") { drawRivers(); drawDams(); }
   $("rows").scrollTop = scroll;
   if (key && !f.isConnected) document.querySelector(`[data-${key}="${CSS.escape(value)}"]`)?.focus({ preventScroll: true });
 }
@@ -1952,7 +1967,7 @@ async function refresh() {
   loadDots();
   if (state.town) loadTown();
   loadCivil(state.tab === "protecao");
-  if (state.tab === "mar") loadRivers();
+  if (state.tab === "mar") { loadRivers(); loadDams(); }
   await Promise.all([loadWarnings(), loadStations()]);
   loadObservations(); // after the stations, which it needs
 }
@@ -2078,7 +2093,7 @@ function listen() {
     if (b.dataset.tab) openTab(b.dataset.tab, { map: true, show: b.dataset.dots });
     if (b.dataset.layer) {
       state.extra = state.extra === b.dataset.layer ? "" : b.dataset.layer; state.auto.extra = !state.extra; clearDots();
-      loadExtra(); drawCivil(); drawRivers();
+      loadExtra(); drawCivil(); drawRivers(); drawDams();
       document.querySelector(`#panes [data-layer="${b.dataset.layer}"]`)?.focus({ preventScroll: true });
     }
     if (b.dataset.station) { openStation(b.dataset.station); $("station").focus({ preventScroll: true }); }

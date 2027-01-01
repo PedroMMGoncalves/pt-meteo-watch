@@ -11,6 +11,8 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import build_history as b
+import build_reservoirs as br
+import reservoirs as rv
 import snirh as s
 
 TODAY = dt.date(2026, 12, 29)
@@ -74,6 +76,38 @@ class Snirh(unittest.TestCase):
             self.assertEqual((old / "x").read_text(), "12:00 a b c")
             with mock.patch.object(s, "fetch_lists"), self.assertRaises(ValueError):
                 s.read_lists(old, {"a", "b", "c", "d"})
+
+
+class Reservoirs(unittest.TestCase):
+    TABLE = "x\nDATA,a,,b,\n,,FLAG,,FLAG\n28/12/2026 23:00,5.5,,,\n29/12/2026 23:00,6,,70,\n30/12/2026 23:00,7,,80,\n"
+
+    def test_columns_are_of_the_reservoirs_asked_for(self):
+        self.assertEqual(rv.parse(self.TABLE, ["1", "2"], TODAY), {("1", "2026-12-28"): "5.5", ("1", "2026-12-29"): "6", ("2", "2026-12-29"): "70"})
+
+    def test_refuses_a_table_with_a_column_missing(self):
+        for text, uids in ((self.TABLE, ["1", "2", "3"]), ("error", ["1"]), ("DATA,", ["1"])):
+            with self.assertRaises(ValueError):
+                rv.parse(text, uids, TODAY)
+
+    def test_latest_value_and_the_one_of_about_7_days_before(self):
+        with tempfile.TemporaryDirectory() as t:
+            folder = Path(t)
+            rv.merge(folder, {("1", "2026-11-30"): "1", ("1", "2026-12-06"): "2", ("2", "2026-12-01"): "9"})
+            rv.merge(folder, {("1", "2026-12-07"): "3"})
+            self.assertEqual((folder / "latest.csv").read_text().split(), ["uid,date,volume,before_date,before", "1,2026-12-07,3,2026-11-30,1", "2,2026-12-01,9,,"])
+            self.assertIn("1,2026-12-06,2", (folder / "2026-12.csv").read_text())
+
+    def test_an_error_does_not_stop_the_other_values(self):
+        with mock.patch.object(rv, "download", side_effect=ValueError("1 columns")), mock.patch("builtins.print"):
+            self.assertEqual(s.volumes(TODAY), {})
+
+    def test_impossible_values_do_not_make_the_maximum(self):
+        days = {dt.date(y, m, d): 100.0 + m for y in range(1990, 2026) for m in range(1, 13) for d in (1, 2, 3)}
+        days |= {dt.date(2000, 5, 2): 130.0, dt.date(2001, 5, 2): 90102050.0, dt.date(2002, 5, 2): 0.0}
+        good = br.clean(days)
+        self.assertEqual(max(good.values()), 112)
+        self.assertEqual(len(good), len(days) - 3)
+        self.assertEqual(br.usual(good)[0], [101, 101, 101])
 
 
 class Program(unittest.TestCase):

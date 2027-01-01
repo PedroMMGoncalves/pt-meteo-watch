@@ -15,6 +15,7 @@ import * as csv from "./export.js";
 import * as fo from "./force.js";
 import * as rk from "./rank.js";
 import * as se from "./season.js";
+import * as rv from "./reservoirs.js";
 import { longRecord, NETS, towns as townNames } from "./networks.js";
 import { chart, parseTable } from "./series.js";
 import { AREAS, areaName, clock, esc, fmt, fmtColumn, HOUR, LEVEL_NAME, LEVELS, local, regionOf, typeName } from "./model.js";
@@ -475,6 +476,12 @@ async function seasonView() {
   if (!rows || !list) return `${heading("Chuva desde 1 de outubro")}<section><p>A tabela ainda não está disponível. É atualizada uma vez por dia.</p></section>`;
   return `${heading("Chuva desde 1 de outubro")}${se.listHtml(rows, list)}<p class="caption">Dados: <a href="${HISTORY}season.csv">valores</a> (CSV). Fonte: <a href="https://snirh.apambiente.pt/">SNIRH, Agência Portuguesa do Ambiente</a>.</p>`;
 }
+/** Volume of the reservoirs. */
+async function damsView(index, to, now) {
+  const [list, csv] = await Promise.all([local$("data/reservoirs.json"), read("snirh/reservoirs/latest.csv", (t) => t)]);
+  if (!list || !csv) return `${heading("Albufeiras")}<section><p>A tabela ainda não está disponível.</p></section>`;
+  return `${heading("Albufeiras")}${rv.listHtml(rv.join(list, csv, now))}<p class="caption">Dados: <a href="${ARCHIVE}snirh/reservoirs/latest.csv">últimos valores</a> (CSV, em milhares de m³). Fonte: <a href="https://snirh.apambiente.pt/">SNIRH, Agência Portuguesa do Ambiente</a>.</p>`;
+}
 const dayView = () => `${heading("Um dia")}${dv.frame()}`;
 const sideView = () => `${heading("Comparar estações")}<p class="muted">Compare até três séries. Cada série é uma estação num ano.</p>${cv.FRAME}`;
 /** What to put in an empty form: the last three days in the place chosen on the map, if there is one. */
@@ -555,13 +562,13 @@ view.addEventListener("click", async (e) => {
 
 // ----------------------------------------------------------------------- start
 
-const VIEWS = { list, episode: sheet, report, compare, stats, stations: stationsView, station: stationView, climate: climateView, state: stateView, history, event, storm: stormView, storms: stormsView, day: dayView, side: sideView, hours: hoursView, ranks: ranksView, season: seasonView };
+const VIEWS = { list, episode: sheet, report, compare, stats, stations: stationsView, station: stationView, climate: climateView, state: stateView, history, event, storm: stormView, storms: stormsView, day: dayView, side: sideView, hours: hoursView, ranks: ranksView, season: seasonView, dams: damsView };
 /** Views that go on working after they are on the page. */
 const api = { read, local: local$, HISTORY, current: (n) => n === turn };
 const START = { storm: (to, n) => dv.start(view, to, api, n), day: (to, n) => dv.start(view, to, api, n), side: (to, n) => cv.start(view, to, api, n) };
 /** The four subjects of the menu, with the pages of each. */
 const GROUPS = { warnings: [["list", "#", "Episódios"], ["hours", "#horas", "Horas sob aviso"], ["compare", "#comparacao", "Comparação"]], stations: [["stations", "#estacoes", "Por estação", "Estação"], ["stats", "#estatisticas", "Por dia, mês ou ano", "Período"], ["side", "#comparar", "Comparar estações", "Comparar"], ["climate", "#normais", "Normais climatológicas", "Normais"], ["state", "#estado", "Estado das estações", "Estado"]],
-  days: [["day", "#dia", "Qualquer dia"], ["storms", "#tempestades", "Tempestades"], ["ranks", "#extremos", "Extremos recentes", "Extremos"], ["season", "#epoca", "Chuva desde outubro", "Época"]], reports: [["event", "#evento", "De um evento"], ["report", "#relatorio", "Mensal"]] };
+  days: [["day", "#dia", "Qualquer dia", "Dia"], ["storms", "#tempestades", "Tempestades"], ["ranks", "#extremos", "Extremos recentes", "Extremos"], ["season", "#epoca", "Chuva desde outubro", "Época"], ["dams", "#albufeiras", "Albufeiras"]], reports: [["event", "#evento", "De um evento"], ["report", "#relatorio", "Mensal"]] };
 const PARENT = { episode: "list", station: "stations", history: "stations", storm: "storms" };
 let withData = new Set();
 /** Pages without data yet are left out, except the open one. */

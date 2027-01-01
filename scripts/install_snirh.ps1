@@ -37,7 +37,7 @@ if (-not (git -C $clone config user.name) -or -not (git -C $clone config user.em
 }
 
 New-Item -ItemType Directory -Force $program | Out-Null
-foreach ($name_ in "snirh", "build_history", "archive", "episodes", "series", "quality") {
+foreach ($name_ in "snirh", "reservoirs", "build_history", "archive", "episodes", "series", "quality") {
     Copy-Item -Force (Join-Path $PSScriptRoot "$name_.py") $program
 }
 $script = Join-Path $program "snirh.py"

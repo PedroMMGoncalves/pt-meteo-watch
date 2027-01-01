@@ -13,6 +13,7 @@ scripts/install_snirh.ps1 makes the clone and the daily task of Windows. The tas
 the scripts outside the clone, so that a change on GitHub never runs on the computer by itself.
 The clone has only data, and CLONE cannot be the folder of the running script. The start of each
 download is the last value on GitHub, so days without the computer are recovered.
+The volume of the reservoirs is asked for by reservoirs.py.
 New stations and sensors are found from the lists of SNIRH, which are kept in data/snirh/lists.
 
 Dependencies: Python >= 3.11 and git, no packages.
@@ -32,6 +33,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import reservoirs
 from archive import to_csv
 from build_history import LINE, SERIES, WORKERS, ask, data_url, fetch_lists, listed_stations, series_text, stations, values
 
@@ -164,16 +166,29 @@ def update() -> None:
             listed = read_lists(fresh, known)
         except (OSError, ValueError, StopIteration) as e:
             print("lists not read:", e)
-        update_with(download(due(state, today) + quiet(state, listed, known, today), today), fresh if listed else None, lists)
+        update_with(download(due(state, today) + quiet(state, listed, known, today), today), fresh if listed else None, lists, volumes(today))
 
 
-def update_with(new: dict[tuple, str], fresh: Path | None, lists: Path) -> None:
+def volumes(today: dt.date) -> dict:
+    """Reservoirs. An error here does not stop the other values."""
+    try:
+        new = reservoirs.download(ROOT / "data/snirh/reservoirs", today)
+        print(f"{len(new)} volumes of reservoirs")
+        return new
+    except Exception as e:
+        print("reservoirs not read:", e)
+        return {}
+
+
+def update_with(new: dict[tuple, str], fresh: Path | None, lists: Path, dams: dict) -> None:
     for k in range(5):   # the hourly archive may push at the same moment
         git("fetch", "-q", "--depth", "1", "origin", "main")
         git("reset", "-q", "--hard", "origin/main")
         if fresh:
             new_lists(lists, fresh)
         merge(ROOT / "data/snirh", new)
+        if dams:
+            reservoirs.merge(ROOT / "data/snirh/reservoirs", dams)
         if not git("status", "--porcelain"):
             print("nothing new")
             return

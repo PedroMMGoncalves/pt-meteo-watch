@@ -2,7 +2,8 @@
 import * as L from "../vendor/leaflet/leaflet.js";
 import * as hz from "./hazards.js";
 import { areaAt, clock, dayClock, esc, fmt, HOUR, local } from "./model.js";
-import { bounds } from "./satellite.js";
+import { bounds, get } from "./satellite.js";
+import * as rv from "./reservoirs.js";
 import { loadMunicipalities } from "./extra.js";
 import { byTown, KINDS, loadOccurrences } from "./occurrences.js";
 import { loadTowns } from "./town.js";
@@ -126,6 +127,25 @@ const LAYERS = {
         <small><strong>Modelo de cerca de 5 km, não é medição nem aviso de cheia.</strong> Não segue as descargas reais das barragens. Fonte: ${link("https://global-flood.emergency.copernicus.eu/", "GloFAS, Copernicus")}, via ${link("https://open-meteo.com/", "Open-Meteo")}</small>`;
     },
   },
+  albufeiras: {
+    async load() { if (!(app.now() - data.damsAt < HOUR)) { data.dams = await rv.load(get, app.archive, app.now()); data.damsAt = app.now(); } },
+    ready: () => data.dams,
+    draw(slot, group, main) {
+      if (!main) return;
+      const on = data.dams.filter((r) => r.volume !== null);
+      for (const r of rv.apart(on, (r) => slot.map.project(r.at))) {
+        const sign = r.doubt ? "?" : r.state ? rv.STATE[r.state][0] : "○";
+        mark(r.at, `<span class="flow">${sign}${r.pct === null ? "" : ` ${fmt(r.pct, 0)} %`}</span>`, group, rv.tip(r));
+      }
+    },
+    legend() {
+      const on = data.dams.filter((r) => r.volume !== null), count = (k) => on.filter((r) => r.state === k).length, none = on.filter((r) => !r.state && !r.doubt).length;
+      return `<small>Volume medido, em % do máximo registado em cada albufeira</small>
+        <ul class="plain">${Object.entries(rv.STATE).map(([k, [sign, text]]) => `<li>${sign} ${text[0].toUpperCase()}${text.slice(1)}: <strong>${count(k)}</strong></li>`).join("")}${none ? `<li>○ Menos de 10 anos de dados: <strong>${none}</strong></li>` : ""}</ul>
+        <small>Último valor de cada uma, até 30 dias. As maiores aparecem primeiro: aproxime o mapa para ver as outras</small>
+        <small><strong>Não é um aviso de cheia.</strong> ${link("episodios.html#albufeiras", "Ver a tabela")}. Fonte: ${link("https://snirh.apambiente.pt/", "SNIRH")}</small>`;
+    },
+  },
   poeiras: {
     async load() {
       const region = app.state.main;
@@ -182,7 +202,7 @@ export const has = (key) => Object.hasOwn(LAYERS, key);
 export const read = (key) => LAYERS[key].ready();
 export const occurrencesIn = (towns) => { const codes = new Set(towns.map((t) => t.code)); return byTown(data.open.list, data.towns).towns.filter(({ town }) => codes.has(town.code)).flatMap(({ list }) => list); };
 
-const TITLES = { terreno: "Chuva e terreno", espanha: "Avisos de Espanha (AEMET)", ardida: "Área ardida, últimos 12 meses", caudal: "Rios, caudal do modelo", poeiras: "Poeiras, modelo", ocorrencias: "Ocorrências em aberto" };
+const TITLES = { terreno: "Chuva e terreno", espanha: "Avisos de Espanha (AEMET)", ardida: "Área ardida, últimos 12 meses", caudal: "Rios, caudal do modelo", albufeiras: "Albufeiras, volume medido", poeiras: "Poeiras, modelo", ocorrencias: "Ocorrências em aberto" };
 export const INFO = {
   terreno: `<p><strong>Chuva e terreno</strong></p><p>Reúne três dados no mesmo mapa: a chuva prevista para as 24 h seguintes ao momento escolhido, a chuva dos últimos 7 dias e as áreas ardidas nos últimos 12 meses. A chuva forte causa mais facilmente cheias rápidas e deslizamentos onde o solo está saturado ou perdeu a vegetação.</p>
     <p class="muted">Não é um aviso nem um nível de risco: não considera o declive, o tipo de solo nem as linhas de água. A previsão é do modelo ICON para a sede do município: nas serras pode chover mais. A chuva caída é a estimativa do IPMA para o município. Nas áreas ardidas faltam os fogos com menos de 10 ha. Os limites de 20 mm, 50 mm e 100 ha só determinam o que aparece na lista e a ponteado.</p>`,
@@ -192,6 +212,8 @@ export const INFO = {
     <p class="muted">Os fogos pequenos muitas vezes não são mapeados, e aqui só entram os de 10 ha ou mais. Os contornos foram simplificados. Não são os números oficiais, que são do ICNF, e não mostra fogos ativos. A linha do tempo não altera esta camada.</p>`,
   caudal: `<p><strong>Rios (modelo)</strong></p><p>Estimativa do modelo GloFAS para seis pontos de grandes rios, comparada com os valores do mesmo modelo para esse mês entre 1997 e 2020.</p>
     <p class="muted">Não é uma medição nem um aviso de cheia, e “acima do habitual” não significa que haja cheia. Os pontos foram comparados com estações hidrométricas. O Sado foi excluído, porque o modelo indica quase o triplo do caudal medido. Para níveis medidos, veja o <a href="https://snirh.apambiente.pt/">SNIRH</a>.</p>`,
+  albufeiras: `<p><strong>Albufeiras</strong></p><p>Último volume medido em cada albufeira do SNIRH. A percentagem é em relação ao volume mais alto registado. O habitual é a metade central dos anos desde 1990, para o mesmo mês.</p>
+    <p class="muted">O máximo registado pode ser diferente da capacidade oficial. Uma albufeira cheia não significa que haja cheia nem descargas, que não estão nestes dados. Algumas têm um valor por dia, outras um por semana. A linha do tempo não altera esta camada.</p>`,
   poeiras: `<p><strong>Poeiras (modelo)</strong></p><p>PM10 são as partículas até 10 µm, de qualquer origem: poeiras do deserto, sal do mar, fumo ou tráfego. A outra opção mostra só as poeiras do deserto.</p>
     <p class="muted">São valores de cada hora de um modelo, que não representa as fontes locais, como o tráfego de uma rua. Não se comparam diretamente com o limite legal, que é para a média de 24 h. Para valores medidos, veja o <a href="https://qualar.apambiente.pt/">QualAr</a>.</p>`,
   ocorrencias: `<p><strong>Ocorrências em aberto</strong></p><p>Ocorrências da Proteção Civil (ANEPC) ainda em aberto no continente, só as de perigos naturais: cheias e inundações, movimentos de massa, queda de árvores ou estruturas e incêndios rurais.</p>
