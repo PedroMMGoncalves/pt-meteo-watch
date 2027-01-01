@@ -125,8 +125,8 @@ def ask(url: str, data: bytes | None = None, opener=None, tries: int = 4) -> byt
             r = (opener.open if opener else urllib.request.urlopen)(req(url, data), timeout=120)
             body = r.read()
             return gzip.decompress(body) if r.headers.get("Content-Encoding") == "gzip" else body
-        except OSError:
-            if k == tries - 1:
+        except OSError as e:
+            if k == tries - 1 or getattr(e, "code", None) == 403:   # a refusal is not asked again
                 raise
             time.sleep(5 * (k + 1))
     raise AssertionError

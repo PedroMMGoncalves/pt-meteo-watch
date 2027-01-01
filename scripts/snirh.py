@@ -44,6 +44,7 @@ AGAIN = 45               # days read again, because values arrive late
 ACTIVE = 400             # days without values after which a series is asked for only once in ROUND days
 ROUND = 30
 MOST_FAILED = 0.2        # share of the requests
+REFUSED = 3              # answers 403 after which nothing more is asked that day
 HEAD = ("uid", "series", "date", "values")
 
 
@@ -121,11 +122,13 @@ def merge(folder: Path, new: dict[tuple, str]) -> int:
 
 
 def download(jobs: list[tuple], today: dt.date) -> dict[tuple, str]:
-    end, failed = f"{today:%d/%m/%Y}", []
+    end, failed, refused = f"{today:%d/%m/%Y}", [], []
     print(f"{len(jobs)} series to ask")
 
     def one(job):
         uid, name, start = job
+        if len(refused) >= REFUSED:
+            return {}
         try:
             body = ask(data_url(uid, name, f"{start:%d/%m/%Y}", end), tries=3) if start else series_text(uid, name, today)
             if b"DATA," not in body:
@@ -133,10 +136,14 @@ def download(jobs: list[tuple], today: dt.date) -> dict[tuple, str]:
             return rows_of(uid, name, body, today)
         except (OSError, ValueError) as e:
             failed.append((uid, name, str(e)))
+            if getattr(e, "code", None) == 403:
+                refused.append(uid)
             return {}
 
     with ThreadPoolExecutor(WORKERS) as pool:
         out = {k: v for rows in pool.map(one, jobs) for k, v in rows.items()}
+    if len(refused) >= REFUSED:
+        raise RuntimeError("SNIRH refuses this computer (403): the download stopped. The next one recovers the days")
     print(f"{len(jobs)} series asked, {len(failed)} failed, {len(out)} days with values", *failed[:5], sep="\n")
     if not jobs or len(failed) > MOST_FAILED * len(jobs):
         raise RuntimeError("SNIRH did not answer to most requests" if jobs else "no active series")

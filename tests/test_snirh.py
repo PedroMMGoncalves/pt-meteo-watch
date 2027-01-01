@@ -6,6 +6,7 @@ import re
 import shutil
 import subprocess
 import unittest
+import urllib.error
 from pathlib import Path
 from unittest import mock
 
@@ -50,6 +51,13 @@ class Snirh(unittest.TestCase):
     def test_stops_when_most_requests_fail(self):
         with mock.patch.object(s, "ask", side_effect=OSError("403")), mock.patch("builtins.print"), self.assertRaises(RuntimeError):
             s.download([("1", "rain", TODAY)], TODAY)
+
+    def test_stops_at_once_when_the_server_refuses(self):
+        refusal = urllib.error.HTTPError("x", 403, "Forbidden", {}, None)
+        with mock.patch.object(b.urllib.request, "urlopen", side_effect=refusal) as asked, mock.patch("builtins.print"), \
+                self.assertRaisesRegex(RuntimeError, "refuses"):
+            s.download([(str(n), "rain", TODAY) for n in range(700)], TODAY)
+        self.assertLessEqual(asked.call_count, s.REFUSED + s.WORKERS)
 
     def test_quiet_series_are_asked_once_in_30_days_and_new_stations_at_once(self):
         state = {"1": {"rain": "2026-12-20", "tavg": "2020-05-01"}}
