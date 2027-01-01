@@ -1,18 +1,20 @@
 // The page that compares stations and years: reads the files and answers the controls.
 // What it draws is in compare.js.
 import * as cp from "./compare.js";
+import { parseCsv } from "./episodes.js";
 import * as csv from "./export.js";
 import * as hs from "./history.js";
+import * as wv from "./waves.js";
 
 export const FRAME = `<div id="siderows"></div><p class="noprint"><button type="button" class="print" id="sideadd">Juntar série</button></p>
-  <div class="statbar" id="sidebar"></div><p id="sidestate" role="status">A ler as estações…</p><section id="sidechart" hidden></section><section id="sidetable" hidden></section>`;
+  <div class="statbar" id="sidebar"></div><p id="sidestate" role="status">A ler as estações…</p><section id="sidechart" hidden></section><section id="sidetable" hidden></section><section id="sidewaves" hidden></section>`;
 /** Shown when the address has no series: a dry and a wet year in a gauge that measures as before. */
 const EXAMPLE = "snirh-920685338:2017,snirh-920685338:2018";
 
 export async function start(root, to, api, turn) {
   const $ = (id) => root.querySelector(`#${id}`), alive = () => api.current(turn), s = { m: to.measure, list: cp.parseList(to.list), usual: true };
   if (!s.list.length) s.list = cp.parseList(EXAMPLE);
-  let stations, loss, job = 0;
+  let stations, loss, waves, job = 0;
   const months = (id) => api.read(`months/${id}.csv`, hs.parseRows, api.HISTORY).then((r) => r ?? []);
   const fail = (e) => { console.error(e); if (alive()) $("sidestate").innerHTML = 'Não foi possível ler as estações. Verifique a ligação e <a href="" id="again">tente de novo</a>.'; };
   try {
@@ -31,6 +33,10 @@ export async function start(root, to, api, turn) {
     if (!alive() || mine !== job) return;
     const years = files.map((f) => cp.yearsOf(f, s.m));
     const series = s.list.map((x, k) => ({ ...x, name: stations.get(x.id).name, values: cp.yearOf(files[k], x.year, s.m), usual: cp.usualOf(files[k], s.m) }));
+    // The waves are an addition: the page works without them
+    const found = s.m in wv.KINDS ? wv.wavesOf(series, s.m, ...(waves ??= await Promise.all(["waves", "waves-base"].map((f) => api.read(`${f}.csv`, parseCsv, api.HISTORY).then((r) => r ?? []))).catch((e) => { console.error(e); return null; })) ?? [[], []]) : [];
+    if (!alive() || mine !== job) return;
+    const lanes = wv.lanesSvg(found);
     // The usual values of a station, once, as one more series
     const withUsual = () => [...series, ...(s.usual ? series.filter((x, k) => x.usual && series.findIndex((o) => o.id === x.id) === k).map((x) => ({ ...x, year: cp.usualName(x.usual), values: x.usual.values, usual: undefined })) : [])];
     $("sidestate").textContent = "";
@@ -42,7 +48,9 @@ export async function start(root, to, api, turn) {
     $("sidebar").innerHTML = `<div class="kinds" role="group" aria-label="Medida">${Object.entries(cp.MEASURES).map(([k, v]) => `<button type="button" id="side-${k}" data-m="${k}" aria-pressed="${k === s.m}">${v[0]}</button>`).join("")}</div><label class="tick"><input type="checkbox" id="sideusual"${s.usual ? " checked" : ""}>Mostrar o habitual</label>`;
     const [, unit, , title] = cp.MEASURES[s.m];
     $("sidechart").hidden = $("sidetable").hidden = false;
-    $("sidechart").innerHTML = `<h3>${title}, ${unit}</h3>${cp.chartHtml(series, s.m, s.usual)}`;
+    $("sidechart").innerHTML = `<h3>${title}, ${unit}</h3>${cp.chartHtml(series, s.m, s.usual, lanes ? { svg: lanes, height: wv.LANE * found.filter((x) => x.known.length).length + 8, keys: wv.keyHtml(found) } : undefined)}`;
+    $("sidewaves").hidden = !found.length;
+    $("sidewaves").innerHTML = !found.length ? "" : waves?.[1].length ? wv.tableHtml(found, s.m) : "<h3>Ondas de calor e de frio</h3><p>Não foi possível ler as ondas de calor e de frio.</p>";
     $("sidetable").innerHTML = `<h3>Valores</h3>${csv.box([{ label: "Tabela e gráfico", excel: true, name: csv.bookName("comparar", cp.MEASURES[s.m][0], ...series.map((x) => `${x.name}-${x.year}`)), make: async () => (await import("./book.js")).compareBook({ series: withUsual(), measure: s.m, url: location.href }) }, { label: `${cp.MEASURES[s.m][0]}, séries desta página`, name: csv.fileName("comparar", cp.MEASURES[s.m][0], ...series.map((x) => `${x.name}-${x.year}`)), make: () => csv.compareCsv(withUsual(), s.m) }])}${cp.tableHtml(series, s.m, s.usual)}${cp.notesHtml(series, s.m, loss)}<p class="muted">Fontes: SNIRH, Agência Portuguesa do Ambiente; IPMA (séries longas). Valores verificados e resumidos por esta página.</p>`;
     history.replaceState(null, "", cp.link(s.list, s.m));
     if (focus) $(focus)?.focus({ preventScroll: true });

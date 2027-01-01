@@ -4,6 +4,7 @@ import * as sat from "./satellite.js";
 import * as measured from "./measured.js";
 import { keepLettering } from "./lettering.js";
 import { dryText, extremes, rainOf, rainTotal } from "./extremes.js";
+import * as tr from "./trend.js";
 import * as fc from "./forecast.js";
 import * as fr from "./fronts.js";
 import * as rd from "./radar.js";
@@ -1774,9 +1775,9 @@ function drawStation() {
   const rows = o ? m.series(o, s.id) : null, rain24 = rows && rainOf(rows, now());
   el.innerHTML = `<header><h2>${esc(s.name)}</h2><button type="button" class="link" data-close>Voltar às estações</button></header>
     <p class="muted">Observação: ${m.fullClock(s.t)}</p>
-    <dl><div><dt>Temperatura</dt><dd>${s.temp === null ? "sem dados" : `${fmt(s.temp)} °C`}</dd></div><div><dt>Humidade</dt><dd>${s.hum === null ? "sem dados" : `${fmt(s.hum, 0)} %`}</dd></div>
-    <div><dt>Vento médio</dt><dd>${s.wind === null ? "sem dados" : `${fmt(s.wind, 0)} km/h ${m.windDir(s.dir)}`}</dd></div><div><dt>Chuva na hora</dt><dd>${s.rain === null ? "sem dados" : `${fmt(s.rain)} mm`}</dd></div></dl>
-    ${s.press === null ? "" : `<p class="muted">Pressão: ${fmt(s.press)} hPa</p>`}
+    <dl><div><dt>Temperatura</dt><dd>${s.temp === null ? "sem dados" : `${fmt(s.temp)} °C${tr.html(rows, "temp", now())}`}</dd></div><div><dt>Humidade</dt><dd>${s.hum === null ? "sem dados" : `${fmt(s.hum, 0)} %`}</dd></div>
+    <div><dt>Vento médio</dt><dd>${s.wind === null ? "sem dados" : `${fmt(s.wind, 0)} km/h ${m.windDir(s.dir)}${tr.html(rows, "wind", now())}`}</dd></div><div><dt>Chuva na hora</dt><dd>${s.rain === null ? "sem dados" : `${fmt(s.rain)} mm`}</dd></div></dl>
+    ${s.press === null ? "" : `<p>Pressão: <strong>${fmt(s.press)} hPa</strong> ${tr.html(rows, "press", now())}</p>`}
     ${state.observations ? `<p>Chuva em 24 h: ${!rain24 ? "sem dados" : rain24.least ? `pelo menos ${fmt(rain24.value)} mm, com dados de ${rain24.hours} h` : `${fmt(rain24.value)} mm`}</p>` : ""}
     ${state.sums?.size ? `<p>${Object.entries(rs.DAYS).map(([k, n]) => `Chuva em ${n} dias: ${rs.sumText(state.sums.get(s.id)?.[k])}`).join("<br>")}</p>` : ""}
     <p>${esc(m.areaName(area))}${approx}: ${warned}</p>

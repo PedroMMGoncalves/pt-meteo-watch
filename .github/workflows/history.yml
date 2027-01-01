@@ -60,6 +60,9 @@ jobs:
       - name: Climate normals
         run: python3 scripts/build_climate.py out
 
+      - name: Recent extremes, heat and cold waves
+        run: python3 scripts/build_extremes.py out
+
       - name: Last value of each series
         run: python3 scripts/snirh.py state raw out/snirh.json
 

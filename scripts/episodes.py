@@ -52,6 +52,7 @@ EPISODE = ("id", "area", "type", "level_first", "level_max", "start_first", "end
 VERSION = ("id", "version", "seen", "not_seen_at", "change", "level", "start", "end", "text")
 MEASURED = ("id", "metric", "value", "unit", "time", "idEstacao", "station", "level_reached",
             "stations", "stations_with_data", "hours_present", "hours_expected", "through")
+HOURS = ("date", "area", "type", "yellow", "orange", "red", "unconfirmed")
 
 # Criteria for the hour, the 6 h total and the mean wind: same numbers as site/js/measured.js
 # (IPMA, read on 2026-12-28), checked by a test. [yellow from, orange above, red above]
@@ -271,6 +272,36 @@ def confirmed(checks: list, a: dt.datetime, b: dt.datetime) -> dt.timedelta:
     return total
 
 
+def highest(spans: list[tuple]) -> list[tuple]:
+    """Periods without overlap, each with its highest level: [(from, to, level)]."""
+    edges = sorted({t for s in spans for t in s[:2]})
+    return [(a, b, level) for a, b in zip(edges, edges[1:]) if (level := max((s[2] for s in spans if s[0] <= a and s[1] >= b), default=0))]
+
+
+def day_hours(episodes: list, checks: list) -> dict[str, list[tuple]]:
+    """{month: rows} with the hours in force of each day (UTC) up to the last check, by area and type.
+    A blank type has the highest level of all the warnings of the area, so no hour counts twice."""
+    spans: dict[tuple, list] = {}
+    for e in episodes:
+        for a, b, level in in_force(e):
+            if (b := min(b, checks[-1])) > a:
+                for key in (e.key, (e.key[0], "")):
+                    spans.setdefault(key, []).append((a, b, level))
+    days: dict[tuple, list[float]] = {}
+    for (area, kind), list_ in spans.items():
+        for a, b, level in highest(list_):
+            while a < b:
+                end = min(b, a.replace(hour=0, minute=0, second=0, microsecond=0) + 24 * H)
+                row = days.setdefault((f"{a:%Y-%m-%d}", area, kind), [0.0] * 4)
+                row[level - 1] += (end - a) / H
+                row[3] += (end - a - confirmed(checks, a, end)) / H
+                a = end
+    out: dict[str, list[tuple]] = {}
+    for key, row in sorted(days.items()):
+        out.setdefault(key[0][:7], []).append((*key, *(round(v, 2) for v in row)))
+    return out
+
+
 def lead(start: dt.datetime, seen: dt.datetime, before: dt.datetime | None) -> tuple:
     """Shortest and longest possible time between the publication and the start, in hours."""
     return hours(start - seen), hours(start - before) if before else ""
@@ -430,6 +461,8 @@ def update(data: Path, areas: Path, rebuild: bool = False) -> list[Episode]:
             raw.load(f"{periods[0][0]:%Y-%m-%d}", f"{min(periods[-1][1], checks[-1]):%Y-%m-%d}")
             rows += measure(e, raw, stations)
         put(path, MEASURED, rows)
+    for month, rows in day_hours(episodes, checks).items():
+        put(out / "hours" / f"{month}.csv", HOURS, rows)
     index = {"first_check": stamp(checks[0]), "last_check": stamp(checks[-1]),
              "months": {m: len(g) for m, g in sorted(months.items())}}
     write_atomic(out / "index.json", (json.dumps(index, indent=1) + "\n").encode())

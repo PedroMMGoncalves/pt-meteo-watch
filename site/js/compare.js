@@ -45,8 +45,9 @@ export function total(values, m) {
 }
 export const mark = (k, x, y, r = 5) => [`<circle cx="${x}" cy="${y}" r="${r}" fill="${COLORS[0]}"/>`, `<rect x="${x - r + 0.5}" y="${y - r + 0.5}" width="${2 * r - 1}" height="${2 * r - 1}" fill="${COLORS[1]}"/>`, `<path d="M${x} ${y - r - 1}l${r + 1} ${2 * r}h-${2 * r + 2}z" fill="${COLORS[2]}"/>`][k];
 
-/** `series`: [{name, year, values, usual}]. Usual values of the same station appear once. */
-export function chartHtml(series, m, usual) {
+/** `series`: [{name, year, values, usual}]. Usual values of the same station appear once.
+ *  `above`: {svg, height, keys}, drawn over the chart. */
+export function chartHtml(series, m, usual, above = { svg: "", height: 0, keys: "" }) {
   const [, unit, dec, title] = MEASURES[m], own = usual ? series.map((s, k) => ({ ...s, k })).filter((s, k) => s.usual && series.findIndex((o) => o.id === s.id) === k) : [];
   const all = [...series.flatMap((s) => s.values), ...own.flatMap((s) => s.usual.values)].filter((v) => v !== null);
   if (!all.length) return "<p>Sem meses completos desta medida nos anos escolhidos.</p>";
@@ -64,8 +65,8 @@ export function chartHtml(series, m, usual) {
   });
   const stroke = (s) => (own.length > 1 ? COLORS[s.k] : "#EFF5F7");
   out += own.map((s) => s.usual.values.map((v, i) => `<path d="M${x(i) - 32} ${y(v).toFixed(1)}h64" stroke="${stroke(s)}" stroke-width="2.5" stroke-dasharray="6 4">${tip(s, i, v, usualName(s.usual))}</path>`).join("")).join("");
-  return `<div class="scroll" tabindex="0" role="group" aria-label="Gráfico"><svg class="compare" viewBox="0 0 920 320" role="img" aria-label="${title}, ${unit}. Os valores estão na tabela.">${out}</svg></div>
-    <ul class="keys2">${series.map((s, k) => `<li><svg class="sym" viewBox="0 0 16 16" aria-hidden="true">${mark(k, 8, 8)}</svg> ${esc(s.name)}, ${s.year}</li>`).join("")}${own.map((s) => `<li><svg viewBox="0 0 24 6" width="24" height="6" aria-hidden="true"><path d="M0 3h24" stroke="${stroke(s)}" stroke-width="2.5" stroke-dasharray="6 4"/></svg> ${esc(s.name)}, ${usualName(s.usual)}</li>`).join("")}</ul>`;
+  return `<div class="scroll" tabindex="0" role="group" aria-label="Gráfico"><svg class="compare" viewBox="0 ${-above.height} 920 ${320 + above.height}" role="img" aria-label="${title}, ${unit}. Os valores estão na tabela.">${above.svg}${out}</svg></div>
+    <ul class="keys2">${series.map((s, k) => `<li><svg class="sym" viewBox="0 0 16 16" aria-hidden="true">${mark(k, 8, 8)}</svg> ${esc(s.name)}, ${s.year}</li>`).join("")}${own.map((s) => `<li><svg viewBox="0 0 24 6" width="24" height="6" aria-hidden="true"><path d="M0 3h24" stroke="${stroke(s)}" stroke-width="2.5" stroke-dasharray="6 4"/></svg> ${esc(s.name)}, ${usualName(s.usual)}</li>`).join("")}${above.keys}</ul>`;
 }
 export function tableHtml(series, m, usual) {
   const [, unit, dec, , , how] = MEASURES[m], f = (v) => (v === null ? "–" : fmtColumn(v, dec)), sum = { sum: "Total", mean: "Média", max: "Máximo" }[how];

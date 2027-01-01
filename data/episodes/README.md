@@ -45,5 +45,14 @@ passed is given. `text` is the text of IPMA. The start of a warning already in f
 | `hours_present`, `hours_expected` | Station hours with a value, and all of them until `through` |
 | `through` | Last hour used |
 
+## `hours/YYYY-MM.csv`: hours under warning in each day, by area and type
+
+| Column | Meaning |
+|---|---|
+| `date` | Day in UTC |
+| `area`, `type` | As published by IPMA. A blank type has the highest level of all the warnings of the area in each moment: its hours are not the sum of the types |
+| `yellow`, `orange`, `red` | Hours in force at each level, up to the last check |
+| `unconfirmed` | Part of those hours that is more than 3 h after a check |
+
 A station maximum is not the maximum of the area. The stations measure no waves, gusts, snow, lightning or
 visibility. `index.json` has the first and last check and the number of episodes of each month.

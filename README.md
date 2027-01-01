@@ -462,6 +462,8 @@ so that the archive runs do not have to read them:
 | `loss.csv` | Each SNIRH gauge against IPMA's long series, before and after 2001: `less`, `unsure` or `steady`, with the change in % |
 | `shift.csv` | Half years in which the dates of a gauge seem to be one day late (1) or early (-1) |
 | `rare.csv` | Rain of one day with a chance of 1 in 10 and 1 in 50 in any year, with its 90 % interval |
+| `ranks.csv` | Values of the last 30 days among the 10 most extreme of their month in the series, with the place and the years compared |
+| `waves.csv`, `waves-base.csv` | Heat and cold waves, and the series with enough years to look for them |
 | `recent.csv` | Last day of each SNIRH station with a value in 30 days, for the main map |
 | `quality.csv` | Values left out (`excluded`) or doubtful but kept (`suspect`), with the test |
 
@@ -583,6 +585,17 @@ an estimated temperature.
 **Calculated values.** Reference evapotranspiration by the formula of Hargreaves (FAO-56,
 equation 52), and SPI by a gamma distribution with 30 years or more (WMO-No. 1090). They are
 not measured.
+
+### Recent extremes, heat and cold waves
+
+`python scripts/build_extremes.py OUT` compares each daily value of the last 30 days (rain, maximum and minimum temperature) with
+the days of the same calendar month in the same station. It needs 10 years of that month with 25 days or more. A gauge that measures,
+or may measure, less rain since 2001 is compared only with its days since 2002. The sheet of a station also gives the place
+of each month and year. IPMA's hourly stations are not ranked, because their record here starts in December 2026.
+
+A heat wave follows the [definition of IPMA](https://www.ipma.pt/pt/oclima/ondascalor/): 6 or more days in a row with a maximum more than
+5 °C above the mean of the daily maxima of the month in 1991-2020. Here 15 of those 30 years are enough, because the sensors of SNIRH
+are recent. A cold wave is the same rule with the daily minima below their mean. A day without a value ends a wave, so some may be missing.
 
 ## Statistics
 

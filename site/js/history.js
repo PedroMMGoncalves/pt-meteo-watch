@@ -244,7 +244,7 @@ export function periodHtml(s, rows, at, years, near, to = (key) => link(s.id, ke
 }
 
 /** One station: the whole series, one year or one month. `rows` are months and years, or days. */
-export function stationHtml(s, rows, at, years, { full = false, method = [], drought = [], counts = [], loss, shift = [], rare = null, show: asked = "", periods = rows } = {}) {
+export function stationHtml(s, rows, at, years, { full = false, method = [], drought = [], counts = [], loss, shift = [], rare = null, show: asked = "", periods = rows, place = "" } = {}) {
   const month = at.length === 7, year = at.slice(0, 4), i = years.indexOf(year);
   const near = month ? [-1, 1].map((n) => new Date(Date.UTC(+year, +at.slice(5) - 1 + n, 1)).toISOString().slice(0, 7)).map((k) => (years.includes(k.slice(0, 4)) ? k : null)) : at ? [years[i - 1], years[i + 1]] : [];
   const choice = pick(rows, at, asked), { show } = choice, less = lessRain(s), measured = (n) => (n ? stat("Dias medidos", fmt(n, 0), n < 548 ? "somados" : `${fmt(n / 365.25, 0)} anos somados`) : "");
@@ -258,6 +258,7 @@ export function stationHtml(s, rows, at, years, { full = false, method = [], dro
     <p class="muted">${s.source === "IPMA" ? "Série longa do IPMA" : `Estação ${esc(s.code)} do SNIRH${s.status ? `, ${status[s.status] ?? esc(s.status)}` : ""}`}${s.area ? `, ${esc(areaName(s.area))}` : ""}${s.altitude !== null ? `, ${fmt(s.altitude, 0)} m de altitude` : ""}. Valores de ${s.from.slice(0, 4)} a ${s.to.slice(0, 4)}.${s.now ? ` <a href="#estacao=${s.now}">Valores desde dezembro de 2026</a>` : ""}${s.normals ? ` <a href="${s.normals}">Normais climatológicas</a>` : ""}</p>
     ${pickerHtml(choice, (g) => link(s.id, at, full, g), compareLink(s, periods, show, year))}
     ${at || !(cards || quality) ? "" : `<section><h3>Toda a série</h3>${cards ? `<div class="cards three">${cards}</div>` : ""}${above}${quality}</section>`}
+    ${place}
     ${at && show === "rain" ? shiftHtml(shift.filter((r) => r.to >= at && r.from.slice(0, at.length) <= at)) : ""}
     ${periodHtml(s, rows, at, years, near, (key) => link(s.id, key, full, show), { full, method, all: true, show, note: (has) => `<p class="muted">${s.source === "IPMA" ? `${has("temp") ? "Temperatura média: ponto médio entre a mínima e a máxima. " : ""}As séries longas reúnem por vezes locais e instrumentos diferentes da mesma estação.`
     : `${full && !month ? "" : "Só valores desta estação. "}${has("rain") ? "A chuva de um dia corresponde às 24 h que terminam às 09:00 desse dia. " : ""}${s.excluded ? `O controlo de qualidade desta página retirou ${fmt(s.excluded, 0)} valores impossíveis, repetidos ou muito diferentes das vizinhas.` : "O controlo de qualidade desta página não retirou valores."}`}${has("et0") ? " A evapotranspiração não é medida: é calculada com a temperatura mínima e máxima (fórmula de Hargreaves)." : ""}</p>` })}

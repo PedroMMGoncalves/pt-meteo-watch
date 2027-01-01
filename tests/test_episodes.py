@@ -188,6 +188,16 @@ class Follow(Archive):
 
 
 class Stations(Archive):
+    def test_hours_of_each_day_count_once_and_stop_at_the_last_check(self):
+        rain = [w("yellow", T, T + 30 * H), w("orange", T + 6 * H, T + 9 * H, kind="Vento")]
+        self.write([(T - 2 * H, [])] + [(T + k * H, rain) for k in range(-1, 27)])
+        ep.update(self.d, AREAS)
+        rows = {(r["date"], r["type"]): [float(r[k]) for k in ("yellow", "orange", "red", "unconfirmed")] for r in a.read_csv(self.d / "episodes" / "hours" / "2027-01.csv")}
+        self.assertEqual(rows[("2027-01-10", "")], [21, 3, 0, 0])
+        self.assertEqual(rows[("2027-01-10", "Precipitação")], [24, 0, 0, 0])
+        self.assertEqual(rows[("2027-01-10", "Vento")], [0, 3, 0, 0])
+        self.assertEqual(rows[("2027-01-11", "")], [2, 0, 0, 0])  # the last check was at 02:00
+
     def test_criteria_are_those_of_the_page(self):
         js = (ROOT / "site/js/measured.js").read_text("utf-8")
         self.assertIn(f"RAIN_1H = {list(ep.RAIN_1H)};", js)

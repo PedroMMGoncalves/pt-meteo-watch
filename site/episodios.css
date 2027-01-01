@@ -273,3 +273,7 @@ svg.synoptic{display:block;width:100%;height:auto;border-radius:.5rem;background
   .siderow{grid-template-columns:1.25rem minmax(0,1fr) 5.75rem 2.75rem}
 }
 @media print{.daybar,#dayback,#siderows .print,#sidebar,#charthours .kinds{display:none!important}.daymapbox{position:static}.daygrid{display:block}.stationmap.daymap.upright{height:26rem}}
+.share{width:30%;min-width:8rem}
+.hoursbar{display:flex;gap:1px;height:.75rem}.hoursbar i{background:var(--yellow)}.hoursbar i.orange{background:var(--orange)}.hoursbar i.red{background:#C81E26}
+@media print{.hoursbar i{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+@media (max-width:40em){.force :is(.share,.days){display:none}.force td:first-child{white-space:normal!important}}

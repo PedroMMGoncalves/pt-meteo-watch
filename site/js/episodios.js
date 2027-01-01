@@ -12,6 +12,8 @@ import * as dv from "./dayview.js";
 import * as cv from "./compareview.js";
 import * as cl from "./climate.js";
 import * as csv from "./export.js";
+import * as fo from "./force.js";
+import * as rk from "./rank.js";
 import { longRecord, NETS, towns as townNames } from "./networks.js";
 import { chart, parseTable } from "./series.js";
 import { AREAS, areaName, clock, esc, fmt, fmtColumn, HOUR, LEVEL_NAME, LEVELS, local, regionOf, typeName } from "./model.js";
@@ -178,6 +180,19 @@ async function sheet(index, { id, month }, now, mine) {
     ${sea ? '<section><h3>Ondas no modelo</h3><div id="waves"><p class="muted">A ler o modelo…</p></div></section>' : ""}
     ${others.length ? `<section class="others-box"><h3>Outras áreas com o mesmo fenómeno neste período</h3><ul class="others">${others.map((k) => `<li><a href="#episodio=${esc(k.id)}">${esc(areaName(k.area))}, ${LEVEL_NAME[k.level_max]}</a></li>`).join("")}</ul></section>` : ""}
     <p class="caption"><button type="button" class="print">Imprimir esta ficha</button> <a href="${ev.link(e.area, local(e.start_last).date, local(e.end_last - 1).date)}">Relatório do evento, com todas as medições</a></p>`;
+}
+
+// -------------------------------------------------------- hours under warning
+
+async function hoursView(index, { period, type }, now) {
+  const all = x.monthsSince(index, now), years = [...new Set(all.map((m) => m.slice(0, 4)))], chosen = all.includes(period) || years.includes(period) ? period : all[0];
+  const rows = (await readAll(all.filter((m) => m.startsWith(chosen)).map((m) => `episodes/hours/${m}.csv`), fo.parseHours)).flatMap((r) => r ?? []);
+  const types = fo.typesOf(rows), kind = types.includes(type) ? type : "", list = fo.byArea(rows, kind), name = (p) => (p.length === 4 ? `Ano de ${p}` : upper(x.monthName(p))), first = Date.parse(index.first_check);
+  return `${heading("Horas sob aviso")}<p class="muted">Tempo em que cada local esteve sob aviso do IPMA.</p>
+    <div class="statbar"><label>Período<select id="hoursperiod">${[...all, ...years].map((p) => `<option value="${p}"${p === chosen ? " selected" : ""}>${name(p)}</option>`).join("")}</select></label>
+      <label>Fenómeno<select id="hourstype"><option value="">Todos</option>${types.map((t) => `<option value="${esc(t)}"${t === kind ? " selected" : ""}>${esc(typeName(t))}</option>`).join("")}</select></label></div>
+    <section><h3>${name(chosen)}${kind ? `, ${esc(typeName(kind)).toLowerCase()}` : ""}</h3>${new Date(first).toISOString().startsWith(chosen) ? `<p><strong>Incompleto.</strong> O arquivo de avisos começou a ${x.longDay(first)}.</p>` : ""}
+      ${list.length ? `${csv.box([{ label: "Horas sob aviso", name: csv.fileName("horas-sob-aviso", chosen, kind), make: () => fo.csvOf(list, kind) }])}${fo.tableHtml(list)}${fo.notesHtml(list)}` : "<p>Sem horas de aviso neste período.</p>"}</section>`;
 }
 
 // --------------------------------------------------------------------- report
@@ -429,6 +444,7 @@ async function history(_, { id, at, area, full, show }) {
   const files = csv.box([whole, ...(s.daily ? [{ label: "Dias", name: name("dias"), make: async () => csv.seriesCsv(me, (await old(`days/${s.id}.csv`, hs.parseRows)) ?? [], "dia") }] : []),
     ...spans(periods).map(([label, time, rows]) => ({ label, name: name(label), make: () => csv.seriesCsv(me, rows, time) })),
     ...(method.length ? [{ label: "Meses, com falhas estimadas", name: name("meses-com-estimativas"), make: async () => csv.completedCsv(me, (await old(`completed/${s.id}.csv`, hs.parseRows)) ?? []) }] : [])], `Toda a série, de ${s.from.slice(0, 4)} a ${s.to.slice(0, 4)}. Um mês ou ano pode estar incompleto: há uma coluna com o número de dias medidos.`);
+  extra.place = rk.sectionHtml(s, periods, when.length === 7 ? rows : null, when, extra.loss, hs.pick(rows, when, show).show);
   return `${heading(esc(s.name))}${files}${hs.stationHtml({ ...s, normals: await normalsOf(s.id) }, rows, when, years, extra)}${source}<a href="${HISTORY}months/${s.id}.csv">Meses e anos</a>${s.daily ? ` e <a href="${HISTORY}days/${s.id}.csv">dias</a>` : ""}${method.length ? ` e <a href="${HISTORY}completed/${s.id}.csv">série completada</a>` : ""} em CSV, com o vento em m/s.</p>`;
 }
 
@@ -444,6 +460,12 @@ async function stormView(index, to) {
   if (!storm) return `${heading("Tempestade desconhecida")}<p>Essa ficha não existe. <a href="#tempestades">Ver todas as tempestades</a></p>`;
   return `${heading(`Tempestade ${esc(storm.name)}`)}<p class="muted">${upper(ev.spanName(storm.from, storm.to))}. <a href="#tempestades">Todas as tempestades</a></p>${dv.frame(storm)}
     ${sr.factsHtml(storm)}${sr.photosHtml(storm.photos, towns, storm.accessed)}`;
+}
+/** Recent days among the most extreme of their month. */
+async function ranksView() {
+  const [rows, list, made] = await Promise.all([read("ranks.csv", hs.parseRows, HISTORY), read("stations.csv", hs.parseRows, HISTORY), read("index.json", JSON.parse, HISTORY)]);
+  if (!rows || !list) return `${heading("Extremos recentes")}<section><p>A tabela ainda não está disponível. É atualizada uma vez por dia.</p></section>`;
+  return `${heading("Extremos recentes")}${rk.listHtml(rows, list, made?.last ?? made?.made)}<p class="caption">Dados: <a href="${HISTORY}ranks.csv">valores</a> (CSV). Fonte: <a href="https://snirh.apambiente.pt/">SNIRH, Agência Portuguesa do Ambiente</a>.</p>`;
 }
 const dayView = () => `${heading("Um dia")}${dv.frame()}`;
 const sideView = () => `${heading("Comparar estações")}<p class="muted">Compare até três séries. Cada série é uma estação num ano.</p>${cv.FRAME}`;
@@ -473,6 +495,7 @@ async function event(index, to, now) {
   const old = town ? (everyOld ?? []).filter(near) : everyOld, wide = town ? [...new Set(old.map((s) => s.area))] : areas;
   const metarDays = [...days, last].filter((d) => d >= ev.FIRST || past?.includes(d)), monthsHere = [...new Set(days.filter((d) => d >= ev.FIRST_MUNICIPAL).map((d) => d.slice(0, 7)))];
   const known = await Promise.all(["loss", "shift", "rare"].map((k) => soft("notas sobre os udómetros", read(`${k}.csv`, hs.parseRows, HISTORY))));
+  const hoursIn = hasWarnings ? await soft("horas sob aviso", readAll([...new Set(recent.map((d) => d.slice(0, 7)))].map((m) => `episodes/hours/${m}.csv`), fo.parseHours)) : null;
   const [features, ipma, daily, snirh, episodes, metar, occurrences, municipal, residents] = await Promise.all([local$("data/areas.json"), read("stats/stations.csv", st.parseStations),
     readAll(recent.map((d) => `stats/days/${d.slice(0, 4)}/${d}.csv`), st.parseRows),
     soft("dados do SNIRH", Promise.all(wide.flatMap((a) => years.map((y) => read(`years/${a}/${y}.csv`, (text) => ev.parseYear(text, +y), HISTORY))))),
@@ -484,7 +507,7 @@ async function event(index, to, now) {
   const marks = Object.fromEntries(["loss", "shift", "rare"].map((k, i) => [k, (known[i] ?? [])]));
   const records = Object.fromEntries([["rain", "rain_max_day"], ["wind_max", "wind_max_day"], ["tmax", "tmax_day"], ["tmin", "tmin_day"]].map(([k, d]) => [k, new Map((old ?? []).filter((s) => s[`${k}_from`]).map((s) => [s.id, { day: s[d], since: s[`${k}_from`].slice(0, 4), years: s.to.slice(0, 4) - s[`${k}_from`].slice(0, 4) }]))]));
   const texts = (metar ?? []).filter(Boolean), d = { area, from, to: end, names, records, marks, mainland, ipma: ev.fromDays(ev.daysOf(from, end).map((day) => ({ day, rows: daily[recent.indexOf(day)] ?? null })), new Set(here.map((s) => s.id))), snirh: ev.fromYears((snirh ?? []).flatMap((r) => r ?? []).filter(town ? (r) => old.some((s) => s.id === r.id) : () => true), from, end),
-    warnings: episodes && ev.warningsOf(episodes.flat(), areas, from, end), partialWarnings: from <= "2026-12-28", occurrences: occurrences && ev.occurrencesOf(occurrences.flatMap((r) => r ?? []), town ? [town] : towns, areas, from, end), partialOccurrences: from <= "2026-12-29",
+    hours: fo.eventHtml((hoursIn ?? []).flatMap((r) => r ?? []), areas, from, end), warnings: episodes && ev.warningsOf(episodes.flat(), areas, from, end), partialWarnings: from <= "2026-12-28", occurrences: occurrences && ev.occurrencesOf(occurrences.flatMap((r) => r ?? []), town ? [town] : towns, areas, from, end), partialOccurrences: from <= "2026-12-29",
     gusts: texts.length ? ev.gustsOf(texts, ev.aerodromesOf(areas, features.features, town?.at), from, end) : [], town: town?.name };
   const own = (municipal ?? []).flatMap((r) => r ?? []).filter((r) => r.code === area && r.date >= from && r.date <= end);
   d.missed = missed;
@@ -524,13 +547,13 @@ view.addEventListener("click", async (e) => {
 
 // ----------------------------------------------------------------------- start
 
-const VIEWS = { list, episode: sheet, report, compare, stats, stations: stationsView, station: stationView, climate: climateView, state: stateView, history, event, storm: stormView, storms: stormsView, day: dayView, side: sideView };
+const VIEWS = { list, episode: sheet, report, compare, stats, stations: stationsView, station: stationView, climate: climateView, state: stateView, history, event, storm: stormView, storms: stormsView, day: dayView, side: sideView, hours: hoursView, ranks: ranksView };
 /** Views that go on working after they are on the page. */
 const api = { read, local: local$, HISTORY, current: (n) => n === turn };
 const START = { storm: (to, n) => dv.start(view, to, api, n), day: (to, n) => dv.start(view, to, api, n), side: (to, n) => cv.start(view, to, api, n) };
 /** The four subjects of the menu, with the pages of each. */
-const GROUPS = { warnings: [["list", "#", "Episódios"], ["compare", "#comparacao", "Comparação"]], stations: [["stations", "#estacoes", "Por estação", "Estação"], ["stats", "#estatisticas", "Por dia, mês ou ano", "Período"], ["side", "#comparar", "Comparar estações", "Comparar"], ["climate", "#normais", "Normais climatológicas", "Normais"], ["state", "#estado", "Estado das estações", "Estado"]],
-  days: [["day", "#dia", "Qualquer dia"], ["storms", "#tempestades", "Tempestades"]], reports: [["event", "#evento", "De um evento"], ["report", "#relatorio", "Mensal"]] };
+const GROUPS = { warnings: [["list", "#", "Episódios"], ["hours", "#horas", "Horas sob aviso"], ["compare", "#comparacao", "Comparação"]], stations: [["stations", "#estacoes", "Por estação", "Estação"], ["stats", "#estatisticas", "Por dia, mês ou ano", "Período"], ["side", "#comparar", "Comparar estações", "Comparar"], ["climate", "#normais", "Normais climatológicas", "Normais"], ["state", "#estado", "Estado das estações", "Estado"]],
+  days: [["day", "#dia", "Qualquer dia"], ["storms", "#tempestades", "Tempestades"], ["ranks", "#extremos", "Extremos recentes"]], reports: [["event", "#evento", "De um evento"], ["report", "#relatorio", "Mensal"]] };
 const PARENT = { episode: "list", station: "stations", history: "stations", storm: "storms" };
 let withData = new Set();
 /** Pages without data yet are left out, except the open one. */
@@ -569,6 +592,7 @@ view.addEventListener("change", (e) => {
   if (e.target.id === "period") location.hash = statsLink(e.target.value, now.area);
   if (e.target.id === "stationarea") location.hash = sx.listLink(e.target.value, now.net);
   if (e.target.id === "normalarea" || e.target.id === "normalperiod") location.hash = cl.listLink({ ...now, [e.target.id.slice(6)]: e.target.value });
+  if (e.target.id === "hoursperiod" || e.target.id === "hourstype") location.hash = fo.link(document.getElementById("hoursperiod").value, document.getElementById("hourstype").value);
   if (e.target.id === "histyear") location.hash = /^(snirh|ipma)-/.test(e.target.dataset.id) ? hs.link(e.target.dataset.id, e.target.value, now.full, now.show) : sx.link(e.target.dataset.id, e.target.value, now.show);
   if (e.target.id === "evarea") local$("data/towns.json").then((towns) => { document.getElementById("evtown").innerHTML = ev.townOptions(e.target.value, "", towns); });
   if (e.target.id === "metarday") location.hash = sx.link(now.id, e.target.value);
