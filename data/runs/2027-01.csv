@@ -10,3 +10,13 @@ fetched_at,dataset,status,source_last_modified,n_records,n_kept,changed,message
 2027-01-01T01:37:53Z,metar,ok,,78,26,1,
 2027-01-01T01:38:00Z,occurrences,ok,,5,8,1,
 2027-01-01T01:38:01Z,content,ok,,1,,,
+2027-01-01T02:34:18Z,warnings,ok,"Fri, 01 Jan 2027 01:15:01 GMT",217,17,0,
+2027-01-01T02:34:24Z,ground,ok,,278,278,1,
+2027-01-01T02:34:25Z,notices_azores,ok,,2,0,1,
+2027-01-01T02:34:25Z,notices_madeira,error,,,,,RemoteDisconnected: Remote end closed connection without response
+2027-01-01T02:34:25Z,notices_santacruz,ok,,10,0,1,
+2027-01-01T02:34:25Z,notices_funchal,ok,,0,0,1,
+2027-01-01T02:34:25Z,notices_portosanto,error,,,,,SourceError: notices: the feed of https://cm-portosanto.pt has another format
+2027-01-01T02:34:33Z,metar,ok,,78,26,1,
+2027-01-01T02:34:40Z,occurrences,ok,,4,3,1,
+2027-01-01T02:34:40Z,content,ok,,1,,,
