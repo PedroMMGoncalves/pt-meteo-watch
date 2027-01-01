@@ -47,7 +47,7 @@ def parse(text: str, uids: list[str], today: dt.date) -> dict[tuple[str, str], s
     return out
 
 
-def download(folder: Path, today: dt.date) -> dict[tuple[str, str], str]:
+def download(folder: Path, today: dt.date, ask=ask) -> dict[tuple[str, str], str]:
     with (folder / "list.csv").open(encoding="utf-8", newline="") as f:
         uids = [r["uid"] for r in csv.DictReader(f) if r["uid"].isdigit()]
     out = {}

@@ -140,7 +140,7 @@ def data_url(uid: str, series: str, a: str, b: str) -> str:
     return f"{SITE}/paraCSV/dados_csv.php?sites={uid}&pars={SERIES[series]}&tmin={a}&tmax={b}&formato=csv"
 
 
-def series_text(uid: str, series: str, today: dt.date) -> bytes:
+def series_text(uid: str, series: str, today: dt.date, ask=ask) -> bytes:
     """The whole series. The server fails with some long ones, which are read in parts."""
     end = f"{today:%d/%m/%Y}"
     try:
@@ -153,7 +153,7 @@ def series_text(uid: str, series: str, today: dt.date) -> bytes:
     return out
 
 
-def fetch_lists(folder: Path) -> None:
+def fetch_lists(folder: Path, ask=ask) -> None:
     """The map and the list of the stations of each network, for stations()."""
     folder.mkdir(parents=True, exist_ok=True)
     for net, code in NETWORKS.items():

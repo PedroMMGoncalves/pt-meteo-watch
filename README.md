@@ -519,10 +519,10 @@ powershell -ExecutionPolicy Bypass -File pt-meteo-watch\scripts\install_snirh.ps
 
 The task runs a copy of the scripts, made by the installer outside the clone: a change on GitHub does not run on
 that computer until somebody reads it and runs the installer again. The task runs every day at 10:30, or when the computer is on again. Nothing is kept only on
-that computer: each download starts 45 days before the last value on GitHub, so missed days
+that computer: each download starts 7 days before the last value on GitHub, and 45 days before it once a week, so missed days
 are recovered. After 7 days without new values, the workflow opens an issue. New
-stations of SNIRH are added when they appear in its list; series without values for 400 days,
-or never seen, are asked for once in 30 days. On other systems, run `python scripts/snirh.py update CLONE`, where
+stations of SNIRH are added when they appear in its list, read once a week. Series without values for 30 days are asked for
+once a week, and those without values for 400 days, or never seen, once in 30 days. On other systems, run `python scripts/snirh.py update CLONE`, where
 CLONE is another clone, used only for this.
 
 | `data/snirh/YYYY-MM.csv` | |
@@ -530,6 +530,11 @@ CLONE is another clone, used only for this.
 | `uid`, `date` | Number of the station in SNIRH, and day |
 | `series` | `rain`, `tavg`, `tmin`, `tmax`, `temp_h`, `wind_h`, `wmax_h` (maximum wind of the hour), `humidity`, `radiation`, `evaporation`, as received and before the tests |
 | `values` | One value, or 24 hours separated by spaces with `-` where empty |
+
+**Few requests to SNIRH.** It is a public service, so a day takes about 25 requests and never more than 60, one at a time and 3 seconds
+apart, each with up to 45 stations. The download stops at the third answer 403. The table of SNIRH does not say which column is of which
+station: it is used only when it has a column for each station and repeats at least 80 % of the values already stored. If not, it is
+asked for again in two halves, down to one station.
 
 **Reservoirs.** The same daily download asks for the volume of 76 reservoirs, in two requests (`scripts/reservoirs.py`).
 
