@@ -361,6 +361,14 @@ comes from `data/warnings`.
   three columns according to width and shape, and phones have controls below the map.
 - Libraries stored in `site/vendor`: Leaflet 1.9.4 (BSD-2) and Barlow (OFL).
 
+## Radon
+
+The tab of civil protection shows the radon susceptibility index of each parish, as published: APA for the 2882 parishes of
+the mainland (file of 2022) and the Regional Government of Madeira for its 54 (2024). No index was found for the Azores.
+It has three classes and is not a level of risk of this page. It does not give the value of a building, which only a
+measurement gives. `scripts/build_radon.py` makes `site/data/radon.json` from the two PDF files and stops when a
+parish has no municipality or the number of parishes is not the official one.
+
 ## River basins
 
 `site/bacias.html` shows river basins and their parts. The rivers shared with Spain are drawn in both countries.

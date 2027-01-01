@@ -25,6 +25,7 @@ import * as sr from "./series.js";
 import * as mt from "./metar.js";
 import * as rs from "./rainsum.js";
 import * as bs from "./basins.js";
+import { radonHtml } from "./radon.js";
 import * as em from "./estimate.js";
 import * as es from "./spain.js";
 import * as sn from "./snirh.js";
@@ -1645,6 +1646,12 @@ function clearDots() {
   if (state.auto.dots && dots && $("dots").value !== dots) { $("dots").value = dots; setVariable(); }
 }
 
+/** Radon index of the parishes of the place. It does not change, so it is read once, when the tab opens. */
+async function drawRadon() {
+  if (state.tab !== "protecao" || !state.towns.length) return;
+  try { state.radon ??= await sat.get("data/radon.json").then((r) => r.json()); } catch (e) { console.error(e); }
+  $("radon").innerHTML = state.radon ? radonHtml(state.radon, pl.townsOf(state.place, state.towns).map((t) => t.code)) : '<p class="muted">Não foi possível ler o índice.</p>';
+}
 /** Open occurrences and fire risk. `more` also reads the earthquakes, for the open tab. */
 async function loadCivil(more = false) {
   const old = now() - state.civilAt > REFRESH - 5e3;
@@ -1659,6 +1666,7 @@ async function loadCivil(more = false) {
 }
 const show = (key, text = "Ver no mapa") => `<button type="button" class="link" data-layer="${key}" aria-pressed="${state.extra === key}">${state.extra === key ? "Retirar do mapa" : text}</button>`;
 function drawCivil() {
+  drawRadon();
   const towns = pl.townsOf(state.place, state.towns), mainland = towns.filter((x) => x.code < "31"), open = hm.read("ocorrencias"), list = open && mainland.length ? hm.occurrencesIn(mainland) : [];
   const islands = state.towns.length && !mainland.length;
   $("b-protecao").hidden = !list.length || state.civilError;
