@@ -20,3 +20,8 @@ fetched_at,dataset,status,source_last_modified,n_records,n_kept,changed,message
 2027-01-01T02:34:33Z,metar,ok,,78,26,1,
 2027-01-01T02:34:40Z,occurrences,ok,,4,3,1,
 2027-01-01T02:34:40Z,content,ok,,1,,,
+2027-01-01T02:46:25Z,notices_madeira,ok,,1,0,1,
+2027-01-01T02:46:25Z,notices_portosanto,ok,,0,0,1,
+2027-01-01T02:46:27Z,metar,ok,,78,0,0,
+2027-01-01T02:46:29Z,occurrences,ok,,5,1,1,
+2027-01-01T02:46:29Z,content,ok,,1,,,
