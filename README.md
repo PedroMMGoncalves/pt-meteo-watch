@@ -52,6 +52,7 @@ what was warned can be compared with what was measured.
 | `data/spain/latest.json` | Warnings of AEMET for the zones of Spain near Portugal, without history | hourly |
 | `data/burnt/latest.json` | Burnt areas of the last 12 months, 10 ha or more, simplified, without history | daily |
 | `data/ground/latest.json` | By mainland municipality: forecast rain of each 3 h, rain of the last 7 and 30 days, burnt area of 12 months | replaced every 3 h |
+| `data/basins/latest.json` | Forecast rain of each river basin: the most in any 24, 48 and 72 h of the next 5 days, and when it starts | replaced every 3 h |
 | `data/notices/notices.csv`, `latest*.json` | Title, date and address of the notices to the population of civil protection: ANEPC, Azores, Madeira and three of its municipalities | read every 3 h |
 | `data/population.csv` | Residents of the 308 municipalities (INE, estimate at the end of the year) | once a year |
 | `data/occurrences/YYYY-MM.csv` | Civil protection occurrences of natural hazards on the mainland: opened, changed, closed, by municipality | every run |
@@ -359,6 +360,29 @@ comes from `data/warnings`.
   upwards. The map fills the height that is left by the timeline. There are one, two or
   three columns according to width and shape, and phones have controls below the map.
 - Libraries stored in `site/vendor`: Leaflet 1.9.4 (BSD-2) and Barlow (OFL).
+
+## River basins
+
+`site/bacias.html` shows river basins and their parts. The rivers shared with Spain are drawn in both countries.
+
+- **Terrain:** the 2 m LiDAR terrain model of DGT, reduced to 10 m with the lowest height of each cell, so that
+  water passes under bridges and embankments. In Spain, the 5 m LiDAR model of IGN. Shared rivers use one
+  grid of 20 m. The terrain is downloaded for one basin at a time and deleted afterwards. It is not in this repository.
+- **Parts:** Pfafstetter numbers, from the four largest tributaries at each level. Even numbers are
+  tributaries and odd numbers are reaches of the main river.
+- **Check:** a basin is added only when its area agrees with the outline of APA. Differences so far are below 3 %.
+- **Forecast rain** (`scripts/basins.py`): mean of ICON at points inside the basin, every 3 h.
+- **Rare rain:** rain reached once in 10 and once in 50 years on average. Daily means of the basin come from the
+  SNIRH and IPMA gauges, weighted by distance. The largest value of each year in 1, 2 and 3 days is fitted to a
+  Gumbel distribution, and multiplied by 1.13, 1.04 and 1.03 to compare with any 24, 48 or 72 h.
+- **Time of concentration:** six formulas, not shown above 2000 km². They do not include reservoirs.
+
+Limits: there are no flood flows, because they were not yet compared with measured flows. The basins of Minho and Lima
+have no rare rain until the Spanish gauges are added. The streams come from the terrain and differ
+from official maps, most of all near motorways and quarries. The page gives no level of risk.
+
+Files in `site/data/basins`: `index.json` (outlines and rare rain), `places.json` (search), one `.json` and one
+`.jpg` for each basin, read only when it is opened.
 
 ## Time series
 

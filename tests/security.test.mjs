@@ -16,12 +16,12 @@ const LINKS = new Set(["atmosphere.copernicus.eu", "arquivo.pt", "aviationweathe
   "cm-machico.pt", "cm-portosanto.pt", "cm-saovicente.pt", "www.cm-camaradelobos.pt", "www.cm-pontadosol.pt", "www.cm-ribeirabrava.pt", "www.cm-santacruz.pt", "www.cm-santana.com",
   "www.cmcalheta.pt", "www.funchal.pt", "www.portomoniz.pt"]);
 
-test("both pages have the same policy, and scripts run only from the site", () => {
+test("all pages have the same policy, and scripts run only from the site", () => {
   const p = policy("index.html");
-  assert.deepEqual(policy("episodios.html"), p);
+  for (const page of ["episodios.html", "bacias.html"]) assert.deepEqual(policy(page), p);
   assert.deepEqual(p["default-src"], ["'none'"]);
   assert.deepEqual(p["script-src"], ["'self'"]);
-  for (const page of ["index.html", "episodios.html"]) {
+  for (const page of ["index.html", "episodios.html", "bacias.html"]) {
     assert.doesNotMatch(read(page), /<script(?![^>]* src=")/);
     assert.doesNotMatch(read(page), /<[^>]* on[a-z]+="/);
   }
@@ -35,7 +35,7 @@ test("every address in the code is in the policy or is only a link", () => {
     for (const [, host] of text.matchAll(/"((?:[a-z0-9-]+\.)*open-meteo\.com)\//g)) used.add(host);
     assert.doesNotMatch(text, /\seval\(|new Function|document\.write/, f);
   }
-  for (const host of used) assert.ok(allowed.has(host) || LINKS.has(host), `${host}: add it to the policy of the two pages, or to the links`);
+  for (const host of used) assert.ok(allowed.has(host) || LINKS.has(host), `${host}: add it to the policy of the three pages, or to the links`);
   for (const host of allowed) assert.ok(used.has(host), `${host} is in the policy but no longer used`);
 });
 

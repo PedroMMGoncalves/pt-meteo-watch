@@ -101,6 +101,13 @@ jobs:
         timeout-minutes: 2
         run: python3 scripts/ground.py
 
+      # Forecast rain of each river basin, for the page of the basins.
+      - name: Basins
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python3 scripts/basins.py
+
       # Title, date and address of the notices of civil protection, in six requests. The page has a link when this fails.
       - name: Civil protection notices
         if: ${{ !cancelled() }}

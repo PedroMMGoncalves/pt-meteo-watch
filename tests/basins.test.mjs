@@ -1,0 +1,81 @@
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { test } from "node:test";
+import * as b from "../site/js/basins.js";
+
+const dir = new URL("../site/data/basins/", import.meta.url), json = (f) => JSON.parse(readFileSync(new URL(f, dir), "utf8"));
+const places = json("places.json"), index = json("index.json"), now = Date.parse("2027-01-02T10:30:00Z");
+const file = (basins, read_at = "2027-01-02T10:00:00Z") => ({ read_at, from: "2027-01-02T10:00:00Z", basins });
+const rare = { days: [[100, 150], [140, 200], [180, 240]], gauges: 4, years: [60, 1960, 2020] };
+
+test("forecast: periods with their start, and nothing when it is old or has another format", () => {
+  const f = b.parseForecast(file({ leca: { h24: [50, 3], h48: [70, 0] } }), now);
+  assert.deepEqual(f.rain.get("leca").map((p) => [p.hours, p.mm, p.start - f.from]), [[24, 50, 3 * 36e5], [48, 70, 0]]);
+  assert.equal(b.parseForecast(file({}, "2027-01-01T20:00:00Z"), now), null);
+  assert.throws(() => b.parseForecast({}, now));
+});
+
+test("comparison with rare rain: the period closest to it, and a sentence for each case", () => {
+  const p = (...mm) => mm.map((v, i) => ({ hours: b.WINDOWS[i], mm: v, start: 0 }));
+  assert.equal(b.closest(p(50, 112, 120), rare).hours, 48);
+  assert.match(b.line(p(50, 112, 120), rare).note, /^80 % da chuva de uma vez em 10 anos$/);
+  assert.match(b.line(p(50, 112, 120)).note, /^Sem comparação/);
+  assert.equal(b.line(undefined, rare).value, "–");
+  assert.match(b.verdict(p(50, 112, 120), rare), /fica abaixo/);
+  assert.match(b.verdict(p(100, 112, 120), rare), /uma vez em 10 anos/);
+  assert.match(b.verdict(p(50, 112, 241), rare), /uma vez em 50 anos/);
+  assert.equal(b.partColor(null), b.PARTS.none);
+  assert.equal(b.partColor(1), b.PARTS.colors[4]);
+});
+
+test("Pfafstetter: what flows into a unit", () => {
+  assert.ok(b.upstream("3", "5") && b.upstream("3", "4") && b.upstream("3", "91"));
+  assert.ok(!b.upstream("3", "2") && !b.upstream("4", "5") && !b.upstream("41", "5"));
+  assert.ok(b.upstream("41", "42") && !b.upstream("42", "43"));
+});
+
+test("the area upstream of each unit is the sum of its parts, in every basin", () => {
+  for (const { key } of index.list) {
+    const units = json(`${key}.json`).units;
+    for (const level of [2, 3]) {
+      const list = units.filter((u) => u.level === level), whole = units[0].area;
+      assert.ok(Math.abs(list.reduce((a, u) => a + u.own, 0) - whole) < whole * 0.01, `${key} ${level}`);
+      for (const u of list) { const sum = list.filter((x) => b.upstream(u.code, x.code)).reduce((a, x) => a + x.own, 0); assert.ok(Math.abs(sum - u.area) < 0.5 + whole * 0.005, `${key} ${u.code}: ${sum} ${u.area}`); }
+    }
+  }
+});
+
+test("search by municipality, river and basin, without accents", () => {
+  const towns = [{ code: "1601", name: "Arcos de Valdevez" }, { code: "1602", name: "Caminha" }];
+  assert.equal(b.search("lima", places, towns)[0].name, "Rio Lima");
+  assert.equal(b.search("leca", places, towns)[0].hash, "leca");
+  assert.match(b.search("arcos", places, towns)[0].note, /na bacia do rio/);
+  assert.deepEqual(b.search("a", places, towns), []);
+  assert.deepEqual(b.search("zzzz", places, towns), []);
+});
+
+test("basins of the panel: at most three, those of the place or those closest to rare rain", () => {
+  const f = b.parseForecast(file({ leca: { h24: [90, 0] }, ave: { h24: [20, 0] }, lima: { h24: [200, 0] } }), now);
+  assert.equal(b.nearest(null, places, f)[0].hash, "#leca");
+  assert.equal(b.nearest(null, places, null).length, 3);
+  assert.deepEqual(b.nearest(["0101"], places, f), []);
+  const caminha = b.nearest(["1602"], places, f);
+  assert.ok(caminha.length <= 3 && caminha[0].name.includes("Minho"));
+});
+
+test("addresses", () => {
+  assert.deepEqual(b.parseHash("#lima.19"), { key: "lima", code: "19" });
+  assert.deepEqual(b.parseHash("#lima"), { key: "lima", code: "0" });
+  assert.equal(b.parseHash('#lima"><img'), null);
+  assert.equal(b.hashOf("lima", "0"), "#lima");
+});
+
+test("files: every basin has its data and relief, and every address of the search exists", () => {
+  const names = readdirSync(dir);
+  for (const x of index.list) assert.ok(names.includes(`${x.key}.json`) && names.includes(`${x.key}.jpg`) && b.GROUPS[x.group], x.key);
+  const codes = new Map(index.list.map((x) => [x.key, new Set(json(`${x.key}.json`).units.map((u) => u.code))]));
+  for (const [name, key, code] of places.rivers) assert.ok(codes.get(key).has(code), name);
+  for (const list of Object.values(places.towns)) for (const [key, share, unit] of list) assert.ok(share > 0 && share <= 100 && codes.get(key).has(unit));
+});
+
+test("the words of the chart are escaped", () => assert.doesNotMatch(b.rainHtml([{ hours: 24, mm: 10, start: 0 }], { days: [["<img>", 20]] }), /<img/));

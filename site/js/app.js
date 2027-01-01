@@ -24,6 +24,7 @@ import { ready } from "./ready.js";
 import * as sr from "./series.js";
 import * as mt from "./metar.js";
 import * as rs from "./rainsum.js";
+import * as bs from "./basins.js";
 import * as em from "./estimate.js";
 import * as es from "./spain.js";
 import * as sn from "./snirh.js";
@@ -1613,7 +1614,7 @@ function openTab(id, { map = false, focus = false, show = "" } = {}) {
   }
   $("panes").scrollTop = 0;
   if (id === "protecao") loadCivil(true);
-  if (id === "mar") { loadRivers(); loadDams(); }
+  if (id === "mar") { loadRivers(); loadBasins(); loadDams(); }
   if (id === "arquivo") showReady();
   if (id === "tempo") { drawList(); loadDots(); }
   if (!map || !TAB_LAYERS[id]) return;
@@ -1682,6 +1683,25 @@ function drawRivers() {
     const x = hz.riverAt(r, cursor());
     return x ? pn.row(esc(r.river), `${hz.flow(x.value)} m³/s`, `${esc(r.place)}: ${hz.RIVER_STATE[x.state][1]} (${hz.flow(x.usual[0])} a ${hz.flow(x.usual[1])})`) : pn.row(esc(r.river), "–", "Sem valor para este dia");
   }).join("")}</ul>${show("caudal")}<p class="muted">${myAreas() ? "A lista abrange todo o país, mas tem poucos rios: pode não incluir nenhum do local escolhido. " : ""}Caudal médio do dia escolhido, de um modelo de cerca de 5 km. Não é medição nem aviso de cheia. Fonte: <a href="https://global-flood.emergency.copernicus.eu/">GloFAS, Copernicus</a></p>`;
+}
+
+async function loadBasins() {
+  const read = (url, options) => sat.get(url, options).then((r) => r.json());
+  try {
+    [state.basinPlaces, state.basinRain] = await Promise.all([state.basinPlaces ?? read("data/basins/places.json"),
+      read(`${ARCHIVE}basins/latest.json`, { cache: "no-cache" }).then((j) => bs.parseForecast(j, now())).catch((e) => { console.error(e); return null; })]);
+    state.basinsError = false;
+  } catch (e) { console.error(e); state.basinsError = true; }
+  drawBasins();
+}
+/** The basins of the place, or the three closest to rare rain. */
+function drawBasins() {
+  const places = state.basinPlaces;
+  if (!places) { $("basins").innerHTML = `<p class="muted">${state.basinsError ? "Não foi possível ler as bacias." : "A ler as bacias…"}</p>`; return; }
+  const codes = myAreas() ? pl.townsOf(state.place, state.towns).map((t) => t.code) : null, list = bs.nearest(codes, places, state.basinRain);
+  $("basins").innerHTML = `${list.length ? `<ul class="facts">${list.map((x) => pn.row(`<a href="bacias.html${x.hash}">${esc(x.name)}</a>`, x.value, x.note)).join("")}</ul>`
+    : `<p class="muted">Ainda sem bacias desenhadas neste local.</p>`}<p><a href="bacias.html">Ver o mapa das bacias</a></p>
+    <p class="muted">${codes ? "" : `As três mais perto da chuva rara, das ${Object.keys(places.basins).length} já desenhadas. `}Média da chuva prevista em toda a bacia, nos próximos 5 dias. Estimativa do modelo ICON, não é um aviso de cheia.</p>`;
 }
 
 async function loadDams() {
@@ -1823,7 +1843,7 @@ function render() {
   const key = ["area", "group", "chart", "region", "station"].find((k) => data[k]);
   const value = key && data[key], scroll = $("rows").scrollTop;
   drawHeadline(); drawAreas(); drawImageTime(); drawWarnings(); drawTimeline(); drawTown(); drawSummary();
-  if (state.tab === "mar") { drawRivers(); drawDams(); }
+  if (state.tab === "mar") { drawRivers(); drawBasins(); drawDams(); }
   $("rows").scrollTop = scroll;
   if (key && !f.isConnected) document.querySelector(`[data-${key}="${CSS.escape(value)}"]`)?.focus({ preventScroll: true });
 }
@@ -1967,7 +1987,7 @@ async function refresh() {
   loadDots();
   if (state.town) loadTown();
   loadCivil(state.tab === "protecao");
-  if (state.tab === "mar") { loadRivers(); loadDams(); }
+  if (state.tab === "mar") { loadRivers(); loadBasins(); loadDams(); }
   await Promise.all([loadWarnings(), loadStations()]);
   loadObservations(); // after the stations, which it needs
 }
@@ -2093,7 +2113,7 @@ function listen() {
     if (b.dataset.tab) openTab(b.dataset.tab, { map: true, show: b.dataset.dots });
     if (b.dataset.layer) {
       state.extra = state.extra === b.dataset.layer ? "" : b.dataset.layer; state.auto.extra = !state.extra; clearDots();
-      loadExtra(); drawCivil(); drawRivers(); drawDams();
+      loadExtra(); drawCivil(); drawRivers(); drawBasins(); drawDams();
       document.querySelector(`#panes [data-layer="${b.dataset.layer}"]`)?.focus({ preventScroll: true });
     }
     if (b.dataset.station) { openStation(b.dataset.station); $("station").focus({ preventScroll: true }); }

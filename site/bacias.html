@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<!-- Code runs only from this site, and data and images come only from these addresses. tests/security.test.mjs keeps the list. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://api.ipma.pt https://www.ipma.pt https://raw.githubusercontent.com https://view.eumetsat.int https://s3.r1.cloud.eumetsat.int https://maps.dwd.de https://api.open-meteo.com https://marine-api.open-meteo.com https://archive-api.open-meteo.com https://flood-api.open-meteo.com https://air-quality-api.open-meteo.com https://www.ioc-sealevelmonitoring.org https://services-eu1.arcgis.com https://sniambgeoogc.apambiente.pt https://api.meteogate.eu https://gibs.earthdata.nasa.gov; connect-src 'self' https://api.ipma.pt https://www.ipma.pt https://raw.githubusercontent.com https://view.eumetsat.int https://s3.r1.cloud.eumetsat.int https://maps.dwd.de https://api.open-meteo.com https://marine-api.open-meteo.com https://archive-api.open-meteo.com https://flood-api.open-meteo.com https://air-quality-api.open-meteo.com https://www.ioc-sealevelmonitoring.org https://services-eu1.arcgis.com https://sniambgeoogc.apambiente.pt https://api.meteogate.eu https://gibs.earthdata.nasa.gov; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bacias hidrográficas, PT Meteo Watch</title>
+<meta name="description" content="Bacias e sub-bacias dos rios portugueses, desenhadas com LiDAR, com a chuva prevista comparada com a chuva rara de cada uma. Página não oficial.">
+<meta name="theme-color" content="#0B1216">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/touch.png">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="bacias.css">
+<script type="module" src="js/bacias.js"></script>
+</head>
+<body class="basins">
+<a class="skip" href="#sheet">Saltar para os dados</a>
+<header>
+  <img class="mark" src="img/mark.svg" alt="" width="34" height="33">
+  <div class="name"><h1>PT Meteo Watch</h1><span class="about muted">Bacias hidrográficas</span></div>
+  <span id="read" class="muted"></span>
+  <a class="back" href="./">Voltar ao mapa</a>
+</header>
+<noscript><p class="noscript">Esta página precisa de JavaScript.</p></noscript>
+<p class="limits">Estimativas para estudo. Não é um aviso de cheia nem uma carta de zonas inundáveis.</p>
+<main>
+  <section id="mapcard" aria-label="Mapa">
+    <div id="lookup">
+      <label for="q">Procurar município, rio ou bacia</label>
+      <input id="q" type="search" autocomplete="off" placeholder="Por exemplo, Arcos de Valdevez">
+      <ul id="found" hidden></ul>
+    </div>
+    <nav id="trail" aria-label="Onde está"></nav>
+    <div id="tools" role="group" aria-label="Opções do mapa"></div>
+    <div id="stage">
+      <svg id="basinmap" role="group" aria-label="Mapa das bacias"><defs><clipPath id="none"></clipPath></defs><image id="relief"/><g id="shapes"></g><g id="lines"></g><g id="marks"></g></svg>
+      <p id="tip" hidden></p>
+    </div>
+    <div id="key"></div>
+  </section>
+  <section id="sheet" aria-labelledby="h-view"><h2 id="h-view" tabindex="-1">A ler as bacias…</h2></section>
+</main>
+<p id="said" class="vh" role="status"></p>
+<footer>
+  <div>
+    <p><strong>Página independente e não oficial.</strong> Não a use para decisões de segurança. Avisos em vigor: <a href="https://www.ipma.pt/pt/otempo/prev-sam/">página do IPMA</a>.</p>
+    <details><summary>Como foi calculado</summary>
+      <ul>
+        <li><strong>Relevo em Portugal:</strong> modelo digital do terreno LiDAR de 2 m da Direção-Geral do Território, reduzido a 10 m. Em cada quadrado conta a altura mais baixa, para a água passar por baixo de pontes e aterros.</li>
+        <li><strong>Relevo em Espanha:</strong> modelo LiDAR de 5 m do Instituto Geográfico Nacional. Nos rios partilhados, os dois terrenos são juntos numa grelha de 20 m.</li>
+        <li><strong>Sub-bacias:</strong> numeração de Pfafstetter. Em cada nível contam os quatro maiores afluentes. Os números pares são afluentes, os ímpares são troços do rio principal.</li>
+        <li><strong>Linhas de água:</strong> saem do relevo e não são as da cartografia oficial. Perto de autoestradas e pedreiras, o limite pode desviar-se.</li>
+        <li><strong>Chuva prevista:</strong> média de pontos do modelo ICON dentro da bacia, lida de 3 em 3 horas. O modelo pode dar menos ou mais chuva do que cai nas serras.</li>
+        <li><strong>Chuva rara:</strong> em cada dia, média das estações do SNIRH e do IPMA na bacia, pesada pela distância. Com a maior chuva de cada ano em 1, 2 e 3 dias faz-se uma distribuição de Gumbel. Os dias vão das 9 h às 9 h: para comparar com quaisquer 24, 48 ou 72 horas, multiplica-se por 1,13, 1,04 e 1,03.</li>
+        <li><strong>Tempo de concentração:</strong> seis fórmulas, com a área, o comprimento, o declive do rio entre 10 % e 85 % do percurso e a altitude média acima da saída. Foram feitas quase todas para bacias pequenas e não contam as barragens.</li>
+      </ul>
+    </details>
+    <p>Fontes: LiDAR de Portugal continental, Direção-Geral do Território (<a href="https://creativecommons.org/licenses/by/4.0/deed.pt">CC BY 4.0</a>); MDT05 (PNOA-LiDAR), CC BY 4.0 scne.es; nomes dos rios, Agência Portuguesa do Ambiente e MITECO; SNIRH e IPMA; ICON (DWD), <a href="https://open-meteo.com/" lang="en">Weather data by Open-Meteo.com</a>.</p>
+  </div>
+</footer>
+</body>
+</html>
