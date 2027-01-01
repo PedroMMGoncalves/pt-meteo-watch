@@ -114,4 +114,8 @@ test("notes about a gauge in the days of the report", () => {
   assert.deepEqual(ev.notesOf({ ...r, best: 120, doubt: true }, ["1990-01-01"], marks), []);
   assert.deepEqual(ev.notesOf({ id: "b", best: 500 }, days, marks), []);
   assert.deepEqual(ev.notesOf(r, days, undefined), []);
+  const long = { rare: [{ id: "a", p10: 60, p50: 100, d2_p10: 80, d2_p50: 130, d3_p10: null, d3_p50: null }] }, two = { id: "a", best: 50, values: [10, 50, 40, null, 45] };
+  assert.match(ev.notesOf(two, days, long)[0], /2 dias seguidos: 90 mm\. O valor de 80 mm tem probabilidade de 1 em 10/);
+  assert.deepEqual(ev.notesOf({ ...two, values: [50, null, 40] }, days, long), []); // the days have to be in a row
+  assert.deepEqual(ev.rarest({ best: 70, values: [70, 65] }, long.rare[0]), { n: 2, sum: 135, level: 50, limit: 130 });
 });

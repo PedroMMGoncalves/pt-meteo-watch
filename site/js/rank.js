@@ -50,8 +50,17 @@ export function sectionHtml(s, periods, days, at, loss, show = "") {
 }
 
 const KINDS = { rain: ["Chuva", "mm"], tmax: ["Máxima mais alta", "°C"], tmin: ["Mínima mais baixa", "°C"] };
+/** Rain of 1 to 3 days that is rare in any month of the year. `rows`: rare-recent.csv, or null without it. */
+export function rareHtml(rows, stations) {
+  if (!rows) return "";
+  const by = new Map(stations.map((s) => [s.id, s])), day = (d) => `${+d.slice(8)} ${periodName(d.slice(0, 7)).slice(0, 3)}`, list = rows.filter((r) => by.has(r.id)).sort((a, b) => b.level - a.level || b.value / b.limit - a.value / a.limit);
+  return `<section><h3>Chuva rara em 1, 2 ou 3 dias</h3>${list.length ? `<div class="scroll" tabindex="0" role="group" aria-label="Tabela"><table class="stats"><thead><tr><th>Estação</th><th>Dias</th><th class="n">Total, mm</th><th>Hipótese em cada ano</th></tr></thead>
+      <tbody>${list.map((r) => { const s = by.get(r.id); return `<tr><td><a href="${link(r.id, r.to.slice(0, 7), false, "rain")}">${esc(s.name)}</a>${s.area ? `<small>${esc(areaName(s.area))}</small>` : ""}</td><td>${r.days === 1 ? day(r.to) : `${day(r.from)} a ${day(r.to)}`}</td><td class="n"><strong>${fmt(r.value)}</strong></td><td>1 em ${r.level} ou menos (${fmt(r.limit, 0)} mm)</td></tr>`; }).join("")}</tbody></table></div>`
+    : "<p>Nos últimos 30 dias, nenhuma estação atingiu um valor com probabilidade de 1 em 10, ou menos, em cada ano.</p>"}
+    <p class="muted">Compara com todo o ano, e não só com o mesmo mês. Só entram estações com pelo menos 30 anos de chuva. É uma estimativa desta página.</p></section>`;
+}
 /** Recent days that are among the most extreme of their month. `rows`: ranks.csv. */
-export function listHtml(rows, stations, last) {
+export function listHtml(rows, stations, last, rare = null) {
   const by = new Map(stations.map((s) => [s.id, s]));
   const table = ([k, [name, unit]]) => {
     const list = rows.filter((r) => r.variable === k && by.has(r.id)).sort((a, b) => a.rank - b.rank || b.years - a.years || b.date.localeCompare(a.date));
@@ -61,5 +70,5 @@ export function listHtml(rows, stations, last) {
   };
   return `<p class="muted">Dias dos últimos 30 que ficaram entre os 10 mais extremos do mesmo mês, em cada estação do SNIRH. Valores até ${periodName(last)}.</p>
     ${Object.entries(KINDS).map(table).join("")}
-    <p class="muted">Só entram estações com pelo menos ${YEARS} anos de dados nesse mês. A chuva de um dia é a das 24 h que terminam às 09:00. Nos udómetros que passaram a registar menos chuva, só conta desde ${SINCE}. As estações do IPMA não entram: o arquivo desta página só tem os seus valores desde 28 de dezembro de 2026. Não são recordes oficiais.</p>`;
+    <p class="muted">Só entram estações com pelo menos ${YEARS} anos de dados nesse mês. A chuva de um dia é a das 24 h que terminam às 09:00. Nos udómetros que passaram a registar menos chuva, só conta desde ${SINCE}. As estações do IPMA não entram: o arquivo desta página só tem os seus valores desde 28 de dezembro de 2026. Não são recordes oficiais.</p>${rareHtml(rare, stations)}`;
 }

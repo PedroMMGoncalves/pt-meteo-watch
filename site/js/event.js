@@ -145,12 +145,21 @@ export const introHtml = () => `<section><h3>O que tem o relatório</h3><p>Escol
     <li><strong>Desde 9 de dezembro de 2026, por município do continente:</strong> chuva e temperatura estimadas pelo IPMA.</li></ul>
     <p>Exemplos: <a href="${link("LRA", "2026-01-27", "2026-01-29")}">Leiria, 27 a 29 de janeiro de 2026</a>, <a href="${link("1010", "2026-01-27", "2026-01-29")}">Marinha Grande, nos mesmos dias</a>, <a href="${link("LSB", "1967-11-25", "1967-11-26")}">Lisboa, 25 e 26 de novembro de 1967</a>.</p></section>`;
 
+/** The rarest rain of 1, 2 or 3 days in a row, and the shortest of these: {n, sum, level, limit}. */
+export function rarest({ best, values = [] }, rare) {
+  const sums = (n) => values.map((_, i) => values.slice(i, i + n)).filter((w) => w.length === n && w.every((v) => (v ?? null) !== null)).map((w) => w.reduce((a, b) => a + b, 0));
+  for (const level of [50, 10]) for (const n of [1, 2, 3]) {
+    const limit = rare[`${n === 1 ? "" : `d${n}_`}p${level}`] ?? null, sum = n === 1 ? best : Math.max(...sums(n));
+    if (limit !== null && Math.round(sum * 10) / 10 >= limit) return { n, sum, level, limit };
+  }
+  return null;
+}
 /** One table of stations: the first ones, and the others behind a button. */
 /** What is known about a gauge in these days: rare rain, less rain than before, dates one day off. */
 export function notesOf(r, days, marks) {
   const own = (k) => marks?.[k]?.filter((m) => m.id === r.id) ?? [], [rare] = own("rare"), [loss] = own("loss"), out = [];
-  const passed = !r.doubt && rare && [[50, rare.p50], [10, rare.p10]].find(([, v]) => r.best >= v);
-  if (passed) out.push(`dia raro: ultrapassa ${fmt(passed[1], 0)} mm, valor com probabilidade de 1 em ${passed[0]} por ano`);
+  const passed = !r.doubt && rare && rarest(r, rare);
+  if (passed) out.push(passed.n === 1 ? `dia raro: atinge ${fmt(passed.limit, 0)} mm, valor com probabilidade de 1 em ${passed.level} por ano` : `chuva rara em ${passed.n} dias seguidos: ${fmt(passed.sum)} mm. O valor de ${fmt(passed.limit, 0)} mm tem probabilidade de 1 em ${passed.level} por ano`);
   if (loss?.state === "less" && days.at(-1) >= "2002") out.push(`regista cerca de ${-loss.change} % menos chuva do que antes de 2001`);
   const shift = own("shift").find((m) => m.from <= days.at(-1) && m.to >= days[0]);
   if (shift) out.push(`a chuva parece estar registada um dia ${shift.days > 0 ? "depois" : "antes"}`);

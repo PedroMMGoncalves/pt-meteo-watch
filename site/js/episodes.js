@@ -135,6 +135,7 @@ export function route(hash) {
   if (q.has("relatorio")) return { view: "report", month: month.test(q.get("relatorio")) ? q.get("relatorio") : null };
   if (q.has("evento")) return { view: "event", ...eventOf(q) };
   if (q.has("extremos")) return { view: "ranks" };
+  if (q.has("epoca")) return { view: "season" };
   if (q.has("horas")) return { view: "hours", period: /^\d{4}(-(0[1-9]|1[0-2]))?$/.test(q.get("horas")) ? q.get("horas") : null, type: q.get("fenomeno") ?? "" };
   if (q.has("tempestades")) return { view: "storms" };
   const shown = { at: isDay(q.get("dia")) ? q.get("dia") : "", measure: /^(rain|wind_max|tmax|tmin)$/.test(q.get("ver") ?? "") ? q.get("ver") : "rain", station: /^(snirh-\d+|\d{4,12})$/.test(q.get("em") ?? "") ? q.get("em") : "" };

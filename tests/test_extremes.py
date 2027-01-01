@@ -19,6 +19,22 @@ def every(first, last, value=lambda d: 20.0):
     return out
 
 
+class Rare(unittest.TestCase):
+    today = dt.date(2026, 12, 31)
+    limits = {"p10": "60", "p50": "100", "d2_p10": "80", "d2_p50": "130", "d3_p10": "", "d3_p50": ""}
+
+    def test_rarest_then_shortest(self):
+        days = every(2026, 2026, lambda d: 0.0) | {dt.date(2026, 12, 20): 70.0, dt.date(2026, 12, 21): 20.0}
+        self.assertEqual(be.rare(days, self.limits, self.today), (1, "2026-12-20", "2026-12-20", "70", 10, "60"))
+        days[dt.date(2026, 12, 21)] = 65.0
+        self.assertEqual(be.rare(days, self.limits, self.today), (2, "2026-12-20", "2026-12-21", "135", 50, "130"))
+
+    def test_nothing(self):
+        days = every(2026, 2026, lambda d: 0.0) | {dt.date(2026, 11, 20): 200.0, dt.date(2026, 12, 20): 45.0, dt.date(2026, 12, 22): 45.0}
+        self.assertIsNone(be.rare(days, self.limits, self.today))
+        self.assertIsNone(be.rare(days, {}, self.today))
+
+
 class Ranks(unittest.TestCase):
     today = dt.date(2026, 12, 31)
 

@@ -190,10 +190,12 @@ export function qualityHtml(loss, less, shift) {
 /** Rain of one day that is passed with a chance of 1 in 10 and 1 in 50 in any year. */
 export function rareHtml(rare, less) {
   if (!rare) return "";
+  const more = [2, 3].filter((n) => (rare[`d${n}_p10`] ?? null) !== null), cell = (k) => `<td class="n">${fmt(rare[`${k}p10`], 0)}<small>${fmt(rare[`${k}p10_low`], 0)} a ${fmt(rare[`${k}p10_high`], 0)}</small></td><td class="n">${fmt(rare[`${k}p50`], 0)}<small>${fmt(rare[`${k}p50_low`], 0)} a ${fmt(rare[`${k}p50_high`], 0)}</small></td>`;
+  const table = more.length ? `<div class="scroll" tabindex="0" role="group" aria-label="Tabela da chuva rara"><table class="stats narrow"><thead><tr><th>Chuva em</th><th class="n">1 hipótese em 10 por ano, mm</th><th class="n">1 em 50 por ano, mm</th></tr></thead><tbody><tr><td>1 dia</td>${cell("")}</tr>${more.map((n) => `<tr><td>${n} dias seguidos</td>${cell(`d${n}_`)}</tr>`).join("")}</tbody></table></div>` : "";
   const card = (n, v, a, b) => stat(`1 hipótese em ${n} por ano`, `${fmt(v, 0)}\u00a0mm`, `entre ${fmt(a, 0)} e ${fmt(b, 0)} mm`);
-  return `<section><h3>Chuva rara num dia</h3><div class="cards">${card(10, rare.p10, rare.p10_low, rare.p10_high)}${card(50, rare.p50, rare.p50_low, rare.p50_high)}</div>
+  return `<section><h3>Chuva rara</h3>${table || `<div class="cards">${card(10, rare.p10, rare.p10_low, rare.p10_high)}${card(50, rare.p50, rare.p50_low, rare.p50_high)}</div>`}
     <p>Em cada ano, há uma probabilidade de 1 em 50 de ocorrer um dia com ${fmt(rare.p50, 0)} mm ou mais nesta estação. Pode acontecer em dois anos seguidos.</p>
-    <p class="muted">Estimativa desta página com a maior chuva de cada um de ${rare.years} anos, de ${rare.from} a ${rare.to} (distribuição de Gumbel).${less ? ` Os anos depois de ${LESS_RAIN} não contam, porque a estação passou a registar menos chuva.` : ""} O intervalo é de 90 %. Não serve para dimensionar obras.</p></section>`;
+    <p class="muted">Estimativa desta página com a maior chuva de cada ano, em ${rare.years} anos, de ${rare.from} a ${rare.to} (distribuição de Gumbel).${less ? ` Os anos depois de ${LESS_RAIN} não contam, porque a estação passou a registar menos chuva.` : ""} O intervalo é de 90 %. Não serve para dimensionar obras.</p></section>`;
 }
 
 /** Days of each year above or below fixed limits. */

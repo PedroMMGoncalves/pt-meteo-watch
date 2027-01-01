@@ -461,7 +461,9 @@ so that the archive runs do not have to read them:
 | `drought/<id>.csv` | Standardized precipitation index (SPI) of 1, 3, 6 and 12 months |
 | `loss.csv` | Each SNIRH gauge against IPMA's long series, before and after 2001: `less`, `unsure` or `steady`, with the change in % |
 | `shift.csv` | Half years in which the dates of a gauge seem to be one day late (1) or early (-1) |
-| `rare.csv` | Rain of one day with a chance of 1 in 10 and 1 in 50 in any year, with its 90 % interval |
+| `rare.csv` | Rain of 1, 2 and 3 days with a chance of 1 in 10 and 1 in 50 in any year, with its 90 % interval |
+| `rare-recent.csv` | Rain of the last 30 days that reached one of those values |
+| `season.csv`, `season/<id>.csv` | Rain since 1 October against the other years of the station, now and for each day of the year |
 | `ranks.csv` | Values of the last 30 days among the 10 most extreme of their month in the series, with the place and the years compared |
 | `waves.csv`, `waves-base.csv` | Heat and cold waves, and the series with enough years to look for them |
 | `recent.csv` | Last day of each SNIRH station with a value in 30 days, for the main map |
@@ -596,6 +598,14 @@ of each month and year. IPMA's hourly stations are not ranked, because their rec
 A heat wave follows the [definition of IPMA](https://www.ipma.pt/pt/oclima/ondascalor/): 6 or more days in a row with a maximum more than
 5 °C above the mean of the daily maxima of the month in 1991-2020. Here 15 of those 30 years are enough, because the sensors of SNIRH
 are recent. A cold wave is the same rule with the daily minima below their mean. A day without a value ends a wave, so some may be missing.
+
+### Rain since October
+
+`python scripts/build_season.py OUT` adds the rain of each station from 1 October and compares the sum with that of the
+other years up to the same day: median, middle half, driest and wettest year, and place. It needs 10 years with all days but 11,
+and at most 5 days missing in the season of now. Missing days are never estimated, so the sum is then a lower limit.
+Blocked gauges would look like a drought. Each season is therefore compared with the stations up to 60 km: past seasons that
+do not agree are left out, and the season of now is shown as doubtful, without a place. The rules are in the script.
 
 ## Statistics
 

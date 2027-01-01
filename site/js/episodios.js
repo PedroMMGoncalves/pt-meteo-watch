@@ -14,6 +14,7 @@ import * as cl from "./climate.js";
 import * as csv from "./export.js";
 import * as fo from "./force.js";
 import * as rk from "./rank.js";
+import * as se from "./season.js";
 import { longRecord, NETS, towns as townNames } from "./networks.js";
 import { chart, parseTable } from "./series.js";
 import { AREAS, areaName, clock, esc, fmt, fmtColumn, HOUR, LEVEL_NAME, LEVELS, local, regionOf, typeName } from "./model.js";
@@ -444,7 +445,8 @@ async function history(_, { id, at, area, full, show }) {
   const files = csv.box([whole, ...(s.daily ? [{ label: "Dias", name: name("dias"), make: async () => csv.seriesCsv(me, (await old(`days/${s.id}.csv`, hs.parseRows)) ?? [], "dia") }] : []),
     ...spans(periods).map(([label, time, rows]) => ({ label, name: name(label), make: () => csv.seriesCsv(me, rows, time) })),
     ...(method.length ? [{ label: "Meses, com falhas estimadas", name: name("meses-com-estimativas"), make: async () => csv.completedCsv(me, (await old(`completed/${s.id}.csv`, hs.parseRows)) ?? []) }] : [])], `Toda a série, de ${s.from.slice(0, 4)} a ${s.to.slice(0, 4)}. Um mês ou ano pode estar incompleto: há uma coluna com o número de dias medidos.`);
-  extra.place = rk.sectionHtml(s, periods, when.length === 7 ? rows : null, when, extra.loss, hs.pick(rows, when, show).show);
+  const now = !when && s.daily && hs.pick(periods, "", show).show === "rain" ? ((await old("season.csv", hs.parseRows)) ?? []).find((r) => r.id === s.id) : null;
+  extra.place = now ? se.sectionHtml(now, await old(`season/${s.id}.csv`, hs.parseRows)) : rk.sectionHtml(s, periods, when.length === 7 ? rows : null, when, extra.loss, hs.pick(rows, when, show).show);
   return `${heading(esc(s.name))}${files}${hs.stationHtml({ ...s, normals: await normalsOf(s.id) }, rows, when, years, extra)}${source}<a href="${HISTORY}months/${s.id}.csv">Meses e anos</a>${s.daily ? ` e <a href="${HISTORY}days/${s.id}.csv">dias</a>` : ""}${method.length ? ` e <a href="${HISTORY}completed/${s.id}.csv">série completada</a>` : ""} em CSV, com o vento em m/s.</p>`;
 }
 
@@ -463,9 +465,15 @@ async function stormView(index, to) {
 }
 /** Recent days among the most extreme of their month. */
 async function ranksView() {
-  const [rows, list, made] = await Promise.all([read("ranks.csv", hs.parseRows, HISTORY), read("stations.csv", hs.parseRows, HISTORY), read("index.json", JSON.parse, HISTORY)]);
+  const [rare, rows, list, made] = await Promise.all([read("rare-recent.csv", hs.parseRows, HISTORY), read("ranks.csv", hs.parseRows, HISTORY), read("stations.csv", hs.parseRows, HISTORY), read("index.json", JSON.parse, HISTORY)]);
   if (!rows || !list) return `${heading("Extremos recentes")}<section><p>A tabela ainda não está disponível. É atualizada uma vez por dia.</p></section>`;
-  return `${heading("Extremos recentes")}${rk.listHtml(rows, list, made?.last ?? made?.made)}<p class="caption">Dados: <a href="${HISTORY}ranks.csv">valores</a> (CSV). Fonte: <a href="https://snirh.apambiente.pt/">SNIRH, Agência Portuguesa do Ambiente</a>.</p>`;
+  return `${heading("Extremos recentes")}${rk.listHtml(rows, list, made?.last ?? made?.made, rare)}<p class="caption">Dados: <a href="${HISTORY}ranks.csv">extremos do mês</a> e <a href="${HISTORY}rare-recent.csv">chuva rara</a> (CSV). Fonte: <a href="https://snirh.apambiente.pt/">SNIRH, Agência Portuguesa do Ambiente</a>.</p>`;
+}
+/** Rain since 1 October at the stations with enough years. */
+async function seasonView() {
+  const [rows, list] = await Promise.all(["season.csv", "stations.csv"].map((f) => read(f, hs.parseRows, HISTORY)));
+  if (!rows || !list) return `${heading("Chuva desde 1 de outubro")}<section><p>A tabela ainda não está disponível. É atualizada uma vez por dia.</p></section>`;
+  return `${heading("Chuva desde 1 de outubro")}${se.listHtml(rows, list)}<p class="caption">Dados: <a href="${HISTORY}season.csv">valores</a> (CSV). Fonte: <a href="https://snirh.apambiente.pt/">SNIRH, Agência Portuguesa do Ambiente</a>.</p>`;
 }
 const dayView = () => `${heading("Um dia")}${dv.frame()}`;
 const sideView = () => `${heading("Comparar estações")}<p class="muted">Compare até três séries. Cada série é uma estação num ano.</p>${cv.FRAME}`;
@@ -547,13 +555,13 @@ view.addEventListener("click", async (e) => {
 
 // ----------------------------------------------------------------------- start
 
-const VIEWS = { list, episode: sheet, report, compare, stats, stations: stationsView, station: stationView, climate: climateView, state: stateView, history, event, storm: stormView, storms: stormsView, day: dayView, side: sideView, hours: hoursView, ranks: ranksView };
+const VIEWS = { list, episode: sheet, report, compare, stats, stations: stationsView, station: stationView, climate: climateView, state: stateView, history, event, storm: stormView, storms: stormsView, day: dayView, side: sideView, hours: hoursView, ranks: ranksView, season: seasonView };
 /** Views that go on working after they are on the page. */
 const api = { read, local: local$, HISTORY, current: (n) => n === turn };
 const START = { storm: (to, n) => dv.start(view, to, api, n), day: (to, n) => dv.start(view, to, api, n), side: (to, n) => cv.start(view, to, api, n) };
 /** The four subjects of the menu, with the pages of each. */
 const GROUPS = { warnings: [["list", "#", "Episódios"], ["hours", "#horas", "Horas sob aviso"], ["compare", "#comparacao", "Comparação"]], stations: [["stations", "#estacoes", "Por estação", "Estação"], ["stats", "#estatisticas", "Por dia, mês ou ano", "Período"], ["side", "#comparar", "Comparar estações", "Comparar"], ["climate", "#normais", "Normais climatológicas", "Normais"], ["state", "#estado", "Estado das estações", "Estado"]],
-  days: [["day", "#dia", "Qualquer dia"], ["storms", "#tempestades", "Tempestades"], ["ranks", "#extremos", "Extremos recentes"]], reports: [["event", "#evento", "De um evento"], ["report", "#relatorio", "Mensal"]] };
+  days: [["day", "#dia", "Qualquer dia"], ["storms", "#tempestades", "Tempestades"], ["ranks", "#extremos", "Extremos recentes", "Extremos"], ["season", "#epoca", "Chuva desde outubro", "Época"]], reports: [["event", "#evento", "De um evento"], ["report", "#relatorio", "Mensal"]] };
 const PARENT = { episode: "list", station: "stations", history: "stations", storm: "storms" };
 let withData = new Set();
 /** Pages without data yet are left out, except the open one. */

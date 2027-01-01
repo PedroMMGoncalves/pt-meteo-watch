@@ -63,6 +63,9 @@ jobs:
       - name: Recent extremes, heat and cold waves
         run: python3 scripts/build_extremes.py out
 
+      - name: Rain since October
+        run: python3 scripts/build_season.py out
+
       - name: Last value of each series
         run: python3 scripts/snirh.py state raw out/snirh.json
 

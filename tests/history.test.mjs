@@ -84,6 +84,7 @@ test("what is known about a gauge: lost rain, shifted dates and rare days", () =
   const [rare] = h.parseRows("id,years,from,to,p10,p10_low,p10_high,p50,p50_low,p50_high\nx,91,1916,2026,82,74,89,107,95,119\n");
   assert.match(h.rareHtml(rare), /probabilidade de 1 em 50 de ocorrer um dia com 107 mm ou mais/);
   assert.doesNotMatch(h.rareHtml(rare), /passou a medir menos/);
+  assert.match(h.rareHtml({ ...rare, d2_p10: 99, d2_p10_low: 90, d2_p10_high: 108, d2_p50: 125, d2_p50_low: 110, d2_p50_high: 140, d3_p10: null }), /2 dias seguidos<\/td><td class="n">99<small>90 a 108/);
   assert.equal(h.shiftHtml([]) + h.rareHtml(undefined), "");
 });
 

@@ -7,7 +7,8 @@ Usage:
 Writes in HISTORY
     loss.csv    each SNIRH gauge against the long series of IPMA, before and after 2001
     shift.csv   half years in which the dates of a gauge seem to be one day early or late
-    rare.csv    rain of one day that is passed, in any year, with a chance of 1 in 10 and 1 in 50
+    rare.csv    rain of one day that is passed, in any year, with a chance of 1 in 10 and 1 in 50,
+                and the same for 2 and 3 days in a row (d2_ and d3_)
 No value of the archive is changed.
 
 Methods
@@ -25,7 +26,8 @@ Methods
   (October to September), with 30 years or more that have 95 % of the days, also from October to
   March. Doubtful days are left out, and in gauges `less` also the years after 2001. `low` and
   `high` are the 90 % interval of 500 random samples. Fitted to alternate years, the 1 in 50 is passed 1.16
-  times as often as expected in the others. Values rarer than 1 in 50 are not given.
+  times as often as expected in the others (1.33 and 1.16 for 2 and 3 days, in 1 of 4 gauges). Values rarer than 1 in 50 are not given. The sums of 2 and 3
+  days need a value in each of them. They are left blank if any is not higher than that of fewer days.
 
 Methodological limits
 - `steady` says nothing after 2018, when the references end.
@@ -55,7 +57,8 @@ YEARS, SHARE, SAMPLES = 30, 0.95, 500
 DAY0 = dt.date(1900, 1, 1).toordinal()
 LOSS_HEADER = ("id", "state", "change", "from", "to", "years", "references")
 SHIFT_HEADER = ("id", "from", "to", "days", "same_day", "other_day")
-RARE_HEADER = ("id", "years", "from", "to", "p10", "p10_low", "p10_high", "p50", "p50_low", "p50_high")
+RARE_HEADER = ("id", "years", "from", "to", "p10", "p10_low", "p10_high", "p50", "p50_low", "p50_high",
+               *(f"d{n}_{k}" for n in (2, 3) for k in ("p10", "p10_low", "p10_high", "p50", "p50_low", "p50_high")))
 
 
 def table(path: Path) -> list[dict]:
@@ -197,6 +200,31 @@ def gumbel(x: np.ndarray, period: float) -> np.ndarray:
     return mean - 0.5772156649 * scale - scale * math.log(-math.log(1 - 1 / period))
 
 
+def sums(rain: np.ndarray, n: int) -> np.ndarray:
+    """Rain of the n days that end in each day, missing when one of them is."""
+    out = np.full(len(rain), np.nan)
+    if len(rain) >= n:
+        out[n - 1:] = np.lib.stride_tricks.sliding_window_view(rain, n).sum(-1)
+    return out
+
+
+def longer(rain: np.ndarray, until: int) -> tuple | None:
+    """Cells of the days alone and of 2 and 3 days, in the order of the table. None when one day is not possible."""
+    one = rare("", highest(rain, until))
+    if not one:
+        return None
+    cells, before = list(one[1:]), one[4:]
+    for n in (2, 3):
+        more = rare("", highest(sums(rain, n), until))
+        if before and more and more[4] > before[0] and more[7] > before[3]:
+            before = more[4:]
+            cells += before
+        else:
+            before = None
+            cells += [""] * 6
+    return tuple(cells)
+
+
 def rare(id_: str, x: dict[int, float]) -> tuple | None:
     if len(x) < YEARS:
         return None
@@ -223,7 +251,7 @@ def main(argv=None) -> int:
     loss = losses(folder, stations)
     less = {r[0] for r in loss if r[1] == "less"}
     shift = shifts(with_days, rain, size)
-    days = [r for s in with_days if (r := rare(s["id"], highest(np.where(doubt[s["id"]], np.nan, rain[s["id"]]), BREAK if s["id"] in less else dt.date.today().year)))]
+    days = [(s["id"], *r) for s in with_days if (r := longer(np.where(doubt[s["id"]], np.nan, rain[s["id"]]), BREAK if s["id"] in less else dt.date.today().year))]
     for name, header, rows in (("loss", LOSS_HEADER, loss), ("shift", SHIFT_HEADER, shift), ("rare", RARE_HEADER, days)):
         (folder / f"{name}.csv").write_bytes(to_csv(header, rows))
     print(f"ok marks: {len(less)} of {len(loss)} gauges measure less, {len(shift)} half years with shifted dates, rare days of {len(days)} gauges")

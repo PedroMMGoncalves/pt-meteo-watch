@@ -52,6 +52,17 @@ class Marks(unittest.TestCase):
         self.assertEqual([r[:2] for r in bm.shifted(late, around, halves)], [(3801, 1)])
         self.assertEqual({r[1] for r in bm.shifted(np.roll(own, -1), around, halves)}, {-1})
 
+    def test_rain_of_some_days(self):
+        rain = np.array([1.0, 2, np.nan, 4, 5, 6])
+        np.testing.assert_array_equal(bm.sums(rain, 2), [np.nan, 3, np.nan, np.nan, 9, 11])
+        size = dt.date(1990, 10, 1).toordinal() - bm.DAY0
+        rain = np.where(self.rng.random(size) < 0.3, self.rng.gamma(1, 12, size), 0)
+        cells = bm.longer(rain, 1990)
+        self.assertEqual(len(cells) + 1, len(bm.RARE_HEADER))
+        row = dict(zip(bm.RARE_HEADER[1:], cells))
+        self.assertTrue(row["p10"] < row["d2_p10"] < row["d3_p10"] and row["p50"] < row["d2_p50"] < row["d3_p50"])
+        self.assertIsNone(bm.longer(rain[:365 * 20], 1990))
+
     def test_rare_days(self):
         u = self.rng.random((200, 60))
         x = 50 - 12 * np.log(-np.log(u))

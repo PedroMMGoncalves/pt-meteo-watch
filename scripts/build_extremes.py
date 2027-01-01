@@ -8,6 +8,9 @@ Writes
     One row for each value of the last 30 days that is one of the 10 highest (rain, tmax) or
     lowest (tmin) of its month in the series. `years` counts the years of that month with
     enough days, and `from` is the first of them.
+- OUT/rare-recent.csv: id, days, from, to, value, level, limit
+    Rain of 1, 2 or 3 days in a row, in the last 30 days, that reached the value with a chance of 1 in
+    `level` (10 or 50) in any year (rare.csv). One row for each station: the rarest, then the shortest.
 - OUT/waves.csv: id, kind, from, to, days, peak, peak_day     kind: heat or cold
 - OUT/waves-base.csv: id, kind, years     series in which waves could be looked for
 
@@ -37,6 +40,7 @@ from pathlib import Path
 from archive import read_csv, to_csv
 
 RANKS = ("id", "date", "variable", "value", "rank", "years", "from")
+RARE = ("id", "days", "from", "to", "value", "level", "limit")
 WAVES = ("id", "kind", "from", "to", "days", "peak", "peak_day")
 BASE = ("id", "kind", "years")
 SIGN = {"rain": 1, "tmax": 1, "tmin": -1}
@@ -79,6 +83,23 @@ def ranks(days: dict[dt.date, float], sign: int, today: dt.date, since: int = 0)
     return out
 
 
+def rare(days: dict[dt.date, float], limits: dict[str, str], today: dt.date) -> tuple | None:
+    """(days, from, to, value, level, limit) of the rarest rain of the last days, or None."""
+    found = []
+    for n in (1, 2, 3):
+        for level in (50, 10):
+            limit = limits.get(("" if n == 1 else f"d{n}_") + f"p{level}")
+            for back in range(LAST if limit else 0):
+                span = [today - dt.timedelta(back + k) for k in range(n)]
+                if all(d in days for d in span) and (total := round(sum(days[d] for d in span), 1)) >= float(limit):
+                    found.append((-level, n, -total, -span[0].toordinal(), limit))
+    if not found:
+        return None
+    level, n, total, end, limit = min(found)
+    last = dt.date.fromordinal(-end)
+    return n, (last - dt.timedelta(n - 1)).isoformat(), last.isoformat(), f"{-total:g}", -level, limit
+
+
 def waves(days: dict[dt.date, float], sign: int) -> tuple[int, list[tuple]]:
     """Years of the reference in the month that has fewest, and [(from, to, days, peak, day of the peak)]."""
     by: dict[tuple, list[float]] = {}
@@ -109,8 +130,8 @@ def waves(days: dict[dt.date, float], sign: int) -> tuple[int, list[tuple]]:
     return years, out
 
 
-def station(args) -> tuple[list, list, list]:
-    path, state, today = args
+def station(args) -> tuple[list, list, list, list]:
+    path, state, limits, today = args
     id_, days = path.stem, read_days(path)
     found = []
     for k, sign in SIGN.items():
@@ -122,16 +143,18 @@ def station(args) -> tuple[list, list, list]:
         if years >= ENOUGH:
             base.append((id_, kind, years))
             runs += [(id_, kind, a.isoformat(), b.isoformat(), n, f"{v:g}", d.isoformat()) for a, b, n, v, d in list_]
-    return found, runs, base
+    seldom = rare(days["rain"], limits, today)
+    return found, runs, base, [(id_, *seldom)] if seldom else []
 
 
 def build(out: Path, today: dt.date) -> None:
     """Write the three tables."""
     state = {r["id"]: r["state"] for r in read_csv(out / "loss.csv")}
+    limits = {r["id"]: r for r in read_csv(out / "rare.csv")}
     paths = sorted((out / "days").glob("*.csv"))
     with ProcessPoolExecutor(4) as pool:
-        got = list(pool.map(station, [(p, state.get(p.stem, ""), today) for p in paths], chunksize=8))
-    for name, header, n in (("ranks", RANKS, 0), ("waves", WAVES, 1), ("waves-base", BASE, 2)):
+        got = list(pool.map(station, [(p, state.get(p.stem, ""), limits.get(p.stem, {}), today) for p in paths], chunksize=8))
+    for name, header, n in (("ranks", RANKS, 0), ("waves", WAVES, 1), ("waves-base", BASE, 2), ("rare-recent", RARE, 3)):
         (out / f"{name}.csv").write_bytes(to_csv(header, [r for g in got for r in g[n]]))
     print(f"ok extremes: {sum(len(g[0]) for g in got)} recent values, {sum(len(g[1]) for g in got)} waves in {len({b[0] for g in got for b in g[2]})} series")
 
