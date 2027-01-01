@@ -234,11 +234,12 @@ export function midnights(now) {
 // ------------------------------------------------------------------ shared link
 
 /** Text after "#" that reopens the page in the same state. */
-export function toLink({ main, product, dots, area, station, forecast, isobars, fronts, estimate, radar, extra, town, tab, all, t }) {
+export function toLink({ main, product, dots, area, station, forecast, warned = true, isobars, fronts, estimate, radar, extra, town, tab, all, t }) {
   const q = new URLSearchParams({ regiao: main, imagem: product, estacoes: dots });
   if (area) q.set("area", area);
   if (station) q.set("estacao", station);
   if (forecast) q.set("previsao", forecast);
+  if (!warned) q.set("avisos", "0");
   if (isobars) q.set("isobaras", "1");
   if (fronts) q.set("frentes", "1");
   if (estimate) q.set("estimado", "1");
@@ -266,6 +267,7 @@ export function fromLink(hash, products, now, layers = {}, extras = {}, tabs = [
   take("town", "concelho", (v) => /^\d{4}$/.test(v));
   take("tab", "painel", (v) => tabs.includes(v));
   if (q.get("redes") === "todas") out.all = true;
+  if (q.get("avisos") === "0") out.warned = false;
   if (q.get("isobaras") === "1") out.isobars = true;
   if (q.get("frentes") === "1") out.fronts = true;
   if (q.get("estimado") === "1") out.estimate = true;

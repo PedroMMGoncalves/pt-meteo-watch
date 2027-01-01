@@ -108,8 +108,9 @@ test("stations close to a criterion: without a warning first, sensor errors left
 });
 
 test("a shared link keeps the forecast", () => {
-  const view = { main: "n", product: "ir", dots: "off", forecast: "gusts", isobars: true, fronts: true, t: null };
-  assert.deepEqual(fromLink(`#${toLink(view)}`, { ir: 1 }, T, LAYERS), { main: "n", product: "ir", dots: "off", forecast: "gusts", isobars: true, fronts: true });
+  const view = { main: "n", product: "ir", dots: "off", forecast: "gusts", warned: false, isobars: true, fronts: true, t: null };
+  assert.deepEqual(fromLink(`#${toLink(view)}`, { ir: 1 }, T, LAYERS), { main: "n", product: "ir", dots: "off", forecast: "gusts", warned: false, isobars: true, fronts: true });
+  assert.ok(!toLink({ ...view, warned: true }).includes("avisos"), "warnings are shown unless the link says otherwise");
   assert.deepEqual(fromLink("#previsao=constructor&isobaras=x", {}, T, LAYERS), {});
 });
 

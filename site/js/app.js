@@ -60,6 +60,7 @@ const state = {
   areas: null, playing: false, playingAhead: false, notes: {}, nearAll: false,
   place: pl.NONE, tab: "resumo", others: false, openRows: new Set(), auto: { dots: true, extra: true }, // auto: layers that a tab may change
   civilAt: 0, civilError: false, riversError: false, damsError: false,
+  warned: true, // warnings drawn on the map; on at every visit, so that nobody misses one by an old choice
   forecast: "", isobars: false, autoIsobars: false, fieldError: false,
   fronts: false, autoFronts: false, frontCharts: null, frontError: false, pressureError: false, grid: null, forecastRun: null, forecastError: false,
   radar: false, radarFrames: null, radarError: false, islandsShown: null, // null while the colours are checked
@@ -291,7 +292,8 @@ function drawAreas() {
   const t = cursor(), warnings = shown();
   const lists = m.byArea(warnings ?? []);
   const chosen = selectedAreas();
-  const calm = warnings && !warnings.length && !doubt(), none = calmText();
+  const calm = state.warned && warnings && !warnings.length && !doubt(), none = calmText();
+  $("showwarnings").setAttribute("aria-pressed", String(state.warned));
   for (const slot of slots) {
     const inset = slot !== slots[0];
     slot.areas.eachLayer((layer) => {
@@ -300,7 +302,7 @@ function drawAreas() {
       const sel = chosen.includes(code);
       // Only what is in force at the chosen time has a colour. Later warnings are in the
       // tooltip, on the timeline and behind the button of drawMapNow.
-      const on = s.state === "on", none = !on;
+      const active = s.state === "on", on = active && state.warned, none = !on;
       // Islands are a few pixels wide in the wide views and insets: a thick outline in the
       // colour of the level keeps their warning visible around the stations.
       const tiny = on && m.regionOf(code) !== "c" && (inset || wide(slot.region));
@@ -315,7 +317,7 @@ function drawAreas() {
       // Names stay visible for the selection and appear on hover for the rest.
       const fixed = sel && !inset && [m.regionOf(code), "p"].includes(slot.region) && chosen.length <= 6;
       const text = fixed ? m.areaName(code).replace(/^(Açores|Madeira), /, "")
-        : `${m.areaName(code)}: ${!warnings ? "sem dados" : on ? m.LEVEL_NAME[s.level] : s.state === "future" ? `sem aviso a esta hora, próximo ${m.LEVEL_NAME[s.level]} ${m.plainClock(m.nextStart(lists.get(code), t), now())}` : none}`;
+        : `${m.areaName(code)}: ${!warnings ? "sem dados" : active ? m.LEVEL_NAME[s.level] : s.state === "future" ? `sem aviso a esta hora, próximo ${m.LEVEL_NAME[s.level]} ${m.plainClock(m.nextStart(lists.get(code), t), now())}` : none}`;
       if (layer.tipKey !== text + fixed) {
         layer.tipKey = text + fixed;
         layer.unbindTooltip().bindTooltip(text, { permanent: fixed, sticky: !fixed, direction: fixed ? "center" : "auto", className: "name" });
@@ -350,10 +352,10 @@ function drawMapNow(warnings) {
   const t = cursor(), el = $("mapnow"), live = state.t === null;
   const on = [...m.byArea(warnings ?? []).values()].map((list) => m.summary(list, t)).filter((s) => s.state === "on");
   const active = on.length, count = (level) => on.filter((s) => s.level === level).length;
-  const key = ["red", "orange", "yellow"].filter(count).map((l) => `<span class="key"><i class="dot ${l}"></i>Aviso ${m.LEVEL_NAME[l]}: ${count(l)} ${count(l) === 1 ? "área" : "áreas"}</span>`).join("");
+  const key = !state.warned ? '<span class="off">Avisos IPMA ocultos no mapa</span>' : ["red", "orange", "yellow"].filter(count).map((l) => `<span class="key"><i class="dot ${l}"></i>Aviso ${m.LEVEL_NAME[l]}: ${count(l)} ${count(l) === 1 ? "área" : "áreas"}</span>`).join("");
   const next = warnings && m.nextStart(inPlace(warnings), t), where = myAreas() ? "aqui" : "no país";
   const html = `${live ? "" : '<button type="button" data-goto="now">Voltar a agora</button>'}${key}`
-    + (next ? `<button type="button" data-goto="${next}">${active || !live ? "Aviso seguinte" : "Próximo aviso"} ${where}: ${m.dayClock(next)}</button>` : "");
+    + (!state.warned ? '<button type="button" data-warned>Mostrar avisos</button>' : next ? `<button type="button" data-goto="${next}">${active || !live ? "Aviso seguinte" : "Próximo aviso"} ${where}: ${m.dayClock(next)}</button>` : "");
   el.hidden = !key && !next && !(small() && !live); // the headline already says that there is none
   if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }
 }
@@ -2004,7 +2006,7 @@ async function share() {
   const areas = selectedAreas();
   const url = `${location.origin}${location.pathname}#${m.toLink({ main: state.main, product: state.product, dots: dotsField(), all: state.net === "T" && $("dots").value !== "off",
     area: areas.length === 1 ? areas[0] : null, station: state.station,
-    forecast: state.forecast, isobars: state.isobars, fronts: state.fronts, estimate: state.estimate, radar: state.radar, extra: state.extra, town: state.town, tab: state.tab, t: state.playing ? null : state.t })}`;
+    forecast: state.forecast, warned: state.warned, isobars: state.isobars, fronts: state.fronts, estimate: state.estimate, radar: state.radar, extra: state.extra, town: state.town, tab: state.tab, t: state.playing ? null : state.t })}`;
   if (navigator.share && L.Browser.mobile) {
     try { await navigator.share({ title: document.title, url }); } catch { /* closed by the person */ }
     return;
@@ -2023,6 +2025,7 @@ function openLink() {
   if (link.area) state.selected = { area: link.area };
   if (link.station) state.station = link.station;
   if (link.forecast) state.forecast = link.forecast;
+  if (link.warned === false) state.warned = false;
   if (link.isobars) state.isobars = true;
   if (link.fronts) state.fronts = true;
   if (link.estimate && !link.forecast) state.estimate = true;
@@ -2069,6 +2072,7 @@ function listen() {
   // Folded, the title of a legend opens them all: closing its colours is not what is asked
   $("scales").addEventListener("click", (e) => { if (e.target.closest("summary") && $("legends").classList.contains("closed")) { e.preventDefault(); foldLegends(false); saveLegends(); } });
   $("legendtoggle").onclick = () => { foldLegends(!$("legends").classList.contains("closed")); saveLegends(); };
+  $("showwarnings").onclick = () => { state.warned = !state.warned; drawAreas(); };
   $("isobars").onclick = () => { stop(); state.isobars = !state.isobars; state.autoIsobars = false; loadForecast(); };
   $("fronts").onclick = () => { state.fronts = !state.fronts; state.autoFronts = false; stop(); loadFronts(); drawInfo(); };
   $("radar").onclick = () => { stop(); state.radar = !state.radar; if (state.radar && state.t > now()) setTime(null); loadRadar(); drawInfo(); };
@@ -2101,6 +2105,7 @@ function listen() {
     const b = e.target.closest("button");
     if (!b) return;
     if (b.dataset.region) showRegion(b.dataset.region);
+    if ("warned" in b.dataset) { $("showwarnings").click(); $("showwarnings").focus(); return; }
     if (b.dataset.goto) { stop(); setTime(b.dataset.goto === "now" ? null : +b.dataset.goto); }
     if (b.dataset.mag) { state.minMag = +b.dataset.mag; drawQuakes(); drawExtraScale(); document.querySelector(`[data-mag="${state.minMag}"]`)?.focus(); }
     if (b.dataset.dust) { hm.setField(b.dataset.dust); hm.draw(); drawExtraScale(); document.querySelector(`[data-dust="${b.dataset.dust}"]`)?.focus(); }
