@@ -185,16 +185,19 @@ const LAYERS = {
       if (slot.region === "a") return;
       // About 3000 parishes: a canvas is lighter than one element for each. The pointer is read by here()
       slot.radon ??= L.canvas({ pane: "fire", padding: 0.3 });
+      // The parishes of Madeira are all of one class: lines between them show that each one has data.
+      const lines = slot.region === "m" && slot.el.clientWidth > 300;
       L.geoJSON(data.radon, { pane: "fire", renderer: slot.radon, interactive: false,
-        style: (f) => { const color = rd.CLASSES[f.properties.level][1]; return { color, weight: 0.5, opacity: 1, fillColor: color, fillOpacity: 1 }; } }).addTo(group);
+        style: (f) => { const color = rd.CLASSES[f.properties.level][1]; return { color: lines ? "#1A1430" : color, weight: lines ? 1 : 0.5, opacity: 1, fillColor: color, fillOpacity: 1 }; } }).addTo(group);
     },
     legend() {
       const madeira = app.state.main === "m", n = rd.count(data.radon.features.filter((f) => madeira === f.properties.town > "31" || app.isWide(app.state.main)));
       if (app.state.main === "a") return "<small>Não foi encontrado este índice para os Açores</small>";
-      return `<small>Índice de suscetibilidade, por freguesia</small>
-        <ul class="plain radon">${rd.CLASSES.map(([name, color], i) => `<li><i style="background:${color}"></i>${name}: <strong>${fmt(n[i], 0)}</strong> ${n[i] === 1 ? "freguesia" : "freguesias"}</li>`).reverse().join("")}</ul>
+      const total = n[0] + n[1] + n[2], only = n.indexOf(total); // all in one class: one sentence, and the colours as a key
+      return `<small>Índice de suscetibilidade, por freguesia</small>${only < 0 ? "" : `<p>Todas as ${total} freguesias têm índice ${rd.CLASSES[only][0].toLowerCase()}</p>`}
+        <ul class="plain radon">${rd.CLASSES.map(([name, color], i) => `<li><i style="background:${color}"></i>${name}${only < 0 ? `: <strong>${fmt(n[i], 0)}</strong> ${n[i] === 1 ? "freguesia" : "freguesias"}` : ""}</li>`).reverse().join("")}</ul>
         <small id="radonhere">${RADON_HERE}</small>
-        <small><strong>Não diz o valor de um edifício:</strong> para isso é preciso medir. Fontes: ${link(rd.APA, "APA")}, 2022; ${link(rd.MADEIRA, "Governo Regional da Madeira")}, 2024. Limites: DGT</small>`;
+        <small><strong>Não diz o valor de um edifício:</strong> para isso é preciso medir. ${app.state.main === "c" ? "" : "Os índices do continente e da Madeira vêm de listas diferentes e podem não ser comparáveis. "}Fontes: ${link(rd.APA, "APA")}, 2022; ${link(rd.MADEIRA, "Governo Regional da Madeira")}, 2024. Limites: DGT</small>`;
     },
   },
   ocorrencias: {

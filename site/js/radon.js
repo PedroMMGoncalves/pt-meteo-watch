@@ -1,8 +1,8 @@
 // Radon susceptibility index by parish, as published. Pure functions, tested in tests/. hazardmap.js draws the layer.
 import { get } from "./satellite.js";
 
-/** One hue from dark to light: yellow, orange and red are only for warnings. */
-export const CLASSES = [["Baixo", "#1F4A4C"], ["Moderado", "#3C8C89"], ["Elevado", "#A9E5DD"]];
+/** One hue from dark to light, all lighter than the map, so that the lowest class does not look like missing data. Yellow, orange and red are only for warnings. */
+export const CLASSES = [["Baixo", "#5F5191"], ["Moderado", "#9B7FD1"], ["Elevado", "#E6D3FF"]];
 export const APA = "https://apambiente.pt/prevencao-e-gestao-de-riscos/mapa-de-suscetibilidade-ao-radao";
 export const MADEIRA = "https://madeira.gov.pt//Portals/12/Documentos/Ambiente/Programas%20Ambientais/%c3%8dndice%20de%20Suscetibilidade%20ao%20Rad%c3%a3o%20por%20Freguesia_2711.pdf";
 
