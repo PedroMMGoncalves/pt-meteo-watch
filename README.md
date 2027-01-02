@@ -379,8 +379,10 @@ PDF and CAOP files and stops when a parish of one is not in the other.
   grid of 20 m. The terrain is downloaded for one basin at a time and deleted afterwards. It is not in this repository.
 - **Madeira:** the 10 m terrain model of the Regional Government, which is not LiDAR. Its file declares EPSG:5016, but
   the heights only agree with the summits and with an independent model (GEM-15 of Google) when it is read as EPSG:3061,
-  the older system: about 510 m apart. The 23 basins shown differ by less than 6 % from the areas of Caetano (2014, IST).
-  Santa Luzia, João Gomes and Madalena differ by 8 to 14 % and are left out. There is no rare rain yet.
+  the older system: about 510 m apart. The 26 basins differ by less than 6 % from the areas of Caetano (2014, IST), except
+  Santa Luzia, which is 8 % below it and 1 % above EARAM2, the study of the Regional Government. On the plateau of Paul da Serra
+  the model is almost flat, and GEM-15 (CC BY 4.0) gives the divide between Janela and Madalena. An urban strip of 1.2 km²
+  between Santa Luzia and João Gomes is in neither, because the studies do not agree. There is no rare rain yet.
 - **Parts:** Pfafstetter numbers, from the four largest tributaries at each level. Even numbers are
   tributaries and odd numbers are reaches of the main river.
 - **Check:** a basin is added only when its area agrees with the outline of APA. Differences so far are below 3 %.

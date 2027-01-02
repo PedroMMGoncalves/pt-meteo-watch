@@ -132,7 +132,7 @@ function countrySheet() {
   const { index, spain, region } = state, groups = Object.entries(b.GROUPS).map(([g, name]) => [name, index.list.filter((x) => x.group === g && (x.region ?? null) === region).sort((p, q) => (region ? q.area - p.area : p.c[1] - q.c[1]))]).filter(([, l]) => l.length);
   const note = (x) => { const l = b.line(periods(x.key), x.rare); return `<li><a href="${b.hashOf(x.key, "0")}"><strong>${esc(x.name)}</strong><span>${l.value}</span><small>${area(x.area)}${x.pt ? `, ${fmt(x.pt, 0)} em Portugal` : ""}${x.region ? "" : `. ${l.note}`}</small></a></li>`; };
   if (region) {
-    $("sheet").innerHTML = `<h2 id="h-view" tabindex="-1">Bacias da ${esc(index.regions[region].name)}</h2><p class="muted">${groups[0][1].length} bacias com 6 km² ou mais, desenhadas a partir do modelo oficial do terreno, de 10 m, que não é LiDAR. Faltam as ribeiras de Santa Luzia, de João Gomes e da Madalena: a área obtida ainda não coincide com a publicada.</p>
+    $("sheet").innerHTML = `<h2 id="h-view" tabindex="-1">Bacias da ${esc(index.regions[region].name)}</h2><p class="muted">${groups[0][1].length} bacias com 6 km² ou mais, desenhadas a partir do modelo oficial do terreno, de 10 m, que não é LiDAR.</p>
       <p class="muted">À direita: chuva prevista na bacia nos próximos 5 dias. Ainda não há comparação com a chuva rara.</p><ul class="choice">${groups[0][1].map(note).join("")}</ul>`;
     return;
   }
