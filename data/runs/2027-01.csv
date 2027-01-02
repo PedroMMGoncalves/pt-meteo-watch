@@ -234,3 +234,10 @@ fetched_at,dataset,status,source_last_modified,n_records,n_kept,changed,message
 2027-01-02T04:31:08Z,metar,ok,,67,26,1,
 2027-01-02T04:31:24Z,occurrences,ok,,3,0,0,
 2027-01-02T04:31:24Z,content,ok,,2,,,
+2027-01-02T05:27:08Z,warnings,ok,"Sat, 02 Jan 2027 04:15:02 GMT",210,10,0,
+2027-01-02T05:27:14Z,notices,error,,,,,URLError: <urlopen error timed out>
+2027-01-02T05:27:14Z,notices_madeira,ok,,1,0,1,
+2027-01-02T05:27:14Z,notices_portosanto,ok,,0,0,1,
+2027-01-02T05:27:42Z,metar,ok,,78,26,1,
+2027-01-02T05:27:50Z,occurrences,ok,,4,1,1,
+2027-01-02T05:27:51Z,content,ok,,1,,,
