@@ -8,7 +8,7 @@ const ARCHIVE = "https://raw.githubusercontent.com/PedroMMGoncalves/pt-meteo-wat
 const $ = (id) => document.getElementById(id);
 const narrow = () => matchMedia("(max-width:53.6875em)").matches, calm = () => matchMedia("(prefers-reduced-motion:reduce)").matches;
 const read = (file, options) => get(file, options).then((r) => r.json());
-const state = { index: null, spain: null, places: null, towns: [], forecast: undefined, wide: false, key: null, basin: null, units: new Map(), sel: null, zoom: null, level: 2, paint: "slope" };
+const state = { index: null, spain: null, places: null, towns: [], forecast: undefined, wide: false, region: null, key: null, basin: null, units: new Map(), sel: null, zoom: null, level: 2, paint: "slope" };
 const files = new Map();
 
 const RAMP = ["#17333F", "#1E4E61", "#276C88", "#3789AD", "#5AA9CD", "#8CCAE6"];
@@ -20,6 +20,9 @@ const PAINT = {
   time: ["Tempo de concentração", "h", [1, 2, 3, 5, 10], 1, middle],
   none: ["Só o relevo"],
 };
+/** The islands are much steeper and higher: with the classes of the mainland they would have one colour. */
+const STEEP = { slope: [40, 50, 60, 70, 80], height: [300, 600, 900, 1200, 1500] };
+const paintOf = (k) => { const p = PAINT[k]; return state.region && STEEP[k] ? [...p.slice(0, 2), STEEP[k], ...p.slice(3)] : p; };
 const LARGE = 2000; // km² from which the formulas of the time of concentration have no meaning
 const item = (key) => state.index.list.find((x) => x.key === key);
 const root = () => state.units.get("10");
@@ -28,8 +31,8 @@ const inside = (code, level) => state.basin.units.filter((u) => u.level === leve
 const shown = () => (state.level === 1 ? [root()] : state.zoom ? inside(state.zoom.code, state.level) : state.basin.units.filter((u) => u.level === state.level));
 const periods = (key) => state.forecast?.rain.get(key);
 const area = (v) => `${fmt(v, v < 1000 ? 1 : 0)} km²`;
-const classOf = (u) => { const [, , limits, , value] = PAINT[state.paint]; return limits ? RAMP[limits.filter((x) => value(u) >= x).length] : "transparent"; };
-const valueOf = (u) => { const [name, measure, limits, digits, value] = PAINT[state.paint]; return limits ? `${name}: ${fmt(value(u), digits)} ${measure}` : ""; };
+const classOf = (u) => { const [, , limits, , value] = paintOf(state.paint); return limits ? RAMP[limits.filter((x) => value(u) >= x).length] : "transparent"; };
+const valueOf = (u) => { const [name, measure, limits, digits, value] = paintOf(state.paint); return limits ? `${name}: ${fmt(value(u), digits)} ${measure}` : ""; };
 
 /* Map */
 const extent = (units) => {
@@ -53,17 +56,37 @@ function labels(view, px) {
     return out.push(`${before}<text class="${kind}" style="font-size:${size}px;stroke-width:${3.5 * px}px" x="${x}" y="${y}">${esc(text)}</text>`);
   } };
 }
+/** One island region: its outline, its basins and the rain of the next days in mm, as there is no rare rain yet. */
+function drawRegion() {
+  const { index, region } = state, place = index.regions[region], list = index.list.filter((x) => x.region === region), px = frame(place.view), text = labels(place.view, px);
+  const day = (key) => periods(key)?.find((p) => p.hours === 24)?.mm ?? null;
+  $("relief").removeAttribute("href");
+  $("shapes").innerHTML = `<path class="land" d="${place.land}"/>` + list.map((x) => `<path class="u" tabindex="0" role="link" style="fill:${b.mmColor(day(x.key))}" aria-label="${esc(x.name)}, ${area(x.area)}" data-go="${b.hashOf(x.key, "0")}" d="${x.g}"/>`).join("");
+  $("lines").innerHTML = "";
+  for (const x of [...list].sort((p, q) => q.area - p.area)) text.put(x.name.replace(/^Ribeira (d[aeo]s? )?/, ""), x.c[0], x.c[1] + text.size * 0.35);
+  $("marks").innerHTML = `<g id="focus"></g>${text.out.join("")}`;
+  $("key").innerHTML = `<b>Chuva prevista em 24 horas</b>, mm<ul>${b.MM.names.map((name, i) => `<li><i style="background:${b.PARTS.colors[i]}"></i>${name}</li>`).join("")}<li><i class="land"></i>por desenhar</li></ul>`;
+}
+/** Buttons of the whole maps: the mainland, with Spain, and each island region that is ready. */
+function places() {
+  const now = state.region ?? (state.wide ? "1" : "");
+  $("tools").innerHTML = [["", "Continente"], ["1", "Continente e Espanha"], ...Object.entries(state.index.regions ?? {}).map(([key, r]) => [key, r.name])].map(([v, name]) => `<button type="button" data-wide="${v}" aria-pressed="${v === now}">${esc(name)}</button>`).join("");
+  $("trail").innerHTML = `<strong>${state.region ? esc(state.index.regions[state.region].name) : "Portugal continental"}</strong>`;
+}
 function drawCountry() {
+  places();
+  if (state.region) { drawRegion(); return; }
+  const mainland = state.index.list.filter((x) => !x.region);
   const { index, spain, wide } = state, [x0, y0, w, h] = wide ? index.all : index.view, top = wide ? 0 : 500, view = [x0 - 1000, y0 - top, w + 1000, h + top], px = frame(view), text = labels(view, px);
   $("relief").removeAttribute("href");
   const part = (key) => b.closest(periods(key), item(key).rare)?.part ?? null;
   $("shapes").innerHTML = (spain ?? []).filter((s) => !s.done).map((s) => `<path class="spain" d="${s.g}"/>`).join("") + index.todo.map((t) => `<path class="todo" d="${t.g}"/>`).join("")
-    + index.list.map((x) => `<path class="u" tabindex="0" role="link" style="fill:${b.partColor(part(x.key))}" aria-label="${esc(x.name)}, ${area(x.area)}" data-go="${b.hashOf(x.key, "0")}" d="${x.g}"/>`).join("");
+    + mainland.map((x) => `<path class="u" tabindex="0" role="link" style="fill:${b.partColor(part(x.key))}" aria-label="${esc(x.name)}, ${area(x.area)}" data-go="${b.hashOf(x.key, "0")}" d="${x.g}"/>`).join("");
   $("lines").innerHTML = (spain ?? []).flatMap((s) => s.r.map(([a, d]) => `<path class="way" stroke="#5CC3F2" stroke-opacity=".8" stroke-width="${Math.min(3, 0.6 + Math.sqrt(a) / 90)}" d="${d}"/>`)).join("");
   if (wide) for (const s of spain ?? []) if (!s.done) text.put(`${s.name} (Espanha)`, s.c[0], s.c[1], "town");
   // Small basins have their name in the sea, with a line to them
-  const at = (x) => (wide ? x.cw : x.c), small = index.list.filter((x) => x.area < 3000).sort((p, q) => at(p)[1] - at(q)[1]), edge = Math.min(...small.map((x) => at(x)[0])) - 45 * px;
-  for (const x of index.list) if (x.area >= 3000) text.put(x.name.replace("Rio ", ""), at(x)[0], at(x)[1] + text.size * 0.35);
+  const at = (x) => (wide ? x.cw : x.c), small = mainland.filter((x) => x.area < 3000).sort((p, q) => at(p)[1] - at(q)[1]), edge = Math.min(...small.map((x) => at(x)[0])) - 45 * px;
+  for (const x of mainland) if (x.area >= 3000) text.put(x.name.replace("Rio ", ""), at(x)[0], at(x)[1] + text.size * 0.35);
   small.reduce((last, x) => {
     const name = x.name.replace("Rio ", ""), [cx, cy] = at(x), y = Math.max(last + 18 * px, cy);
     text.put(name, edge - name.length * text.size * 0.27, y + text.size * 0.35, "", `<path class="way" stroke="#8FA3AB" stroke-width="1" d="M${edge + 3 * px} ${y}L${cx} ${cy}"/><circle cx="${cx}" cy="${cy}" r="${2 * px}" fill="#fff"/>`);
@@ -71,8 +94,6 @@ function drawCountry() {
   }, -1e9);
   for (const t of [...index.todo].sort((p, q) => q.area - p.area)) if (t.area > 500) text.put(t.name, t.c[0], t.c[1], "town");
   $("marks").innerHTML = `<g id="focus"></g>${text.out.join("")}`;
-  $("tools").innerHTML = [[false, "Portugal"], [true, "Portugal e Espanha"]].map(([v, name]) => `<button type="button" data-wide="${v ? 1 : ""}" aria-pressed="${v === wide}">${name}</button>`).join("");
-  $("trail").innerHTML = "<strong>Portugal continental</strong>";
   $("key").innerHTML = `<b>Chuva prevista</b>, em percentagem da que acontece, em média, uma vez em 10 anos<ul>${b.PARTS.names.map((name, i) => `<li><i style="background:${b.PARTS.colors[i]}"></i>${name}</li>`).join("")}<li><i style="background:${b.PARTS.none}"></i>sem comparação</li><li><i class="todo"></i>por desenhar</li>${spain?.some((s) => !s.done) ? '<li><i class="spain"></i>parte em Espanha</li>' : ""}</ul>`;
 }
 function drawBasin() {
@@ -89,12 +110,12 @@ function drawBasin() {
   for (const [name, x, y] of basin.towns) if (x > view[0] && x < view[0] + view[2] && y > view[1] && y < view[1] + view[3]) text.put(name, Math.max(x, view[0] + name.length * text.size * 0.3 + 6 * px), y - 7 * px, "town", `<circle cx="${x}" cy="${y}" r="${3 * px}" fill="#fff" stroke="#0B1216" stroke-width="${px}"/>`);
   $("marks").innerHTML = `<path class="way" stroke="#fff" stroke-width="1.5" d="${root().g}"/>${part ? line(sel.f, 2, "#fff", 'stroke-dasharray="7 5"') : ""}${sel.level > 1 ? line(sel.g, 4, "#fff") : ""}${line(sel.p, 2, "#CBEBF8")}${basin.border.map((d) => `<path class="way frontier" d="${d}"/>`).join("")}<g id="focus"></g>${text.out.join("")}`;
   const up = zoom?.level === 3 ? unit(zoom.code[0]) : null, name = item(state.key).name;
-  $("trail").innerHTML = `<a href="#">Portugal</a><span aria-hidden="true">›</span>${zoom ? `<a href="${b.hashOf(state.key, "0")}">${esc(name)}</a><span aria-hidden="true">›</span>${up ? `<button type="button" class="links" data-zoom="2${up.code}">${esc(up.name)}</button><span aria-hidden="true">›</span>` : ""}<strong>${esc(zoom.name)}</strong>` : `<strong>${esc(name)}</strong>`}`;
+  $("trail").innerHTML = `<a href="#">${esc(state.index.regions?.[item(state.key).region]?.name ?? "Portugal")}</a><span aria-hidden="true">›</span>${zoom ? `<a href="${b.hashOf(state.key, "0")}">${esc(name)}</a><span aria-hidden="true">›</span>${up ? `<button type="button" class="links" data-zoom="2${up.code}">${esc(up.name)}</button><span aria-hidden="true">›</span>` : ""}<strong>${esc(zoom.name)}</strong>` : `<strong>${esc(name)}</strong>`}`;
   const option = (u) => `<option value="${u.level}${u.code}"${u === sel ? " selected" : ""}>${esc(u.name)} (${u.code})</option>`, within = (l) => basin.units.filter((u) => u.level === l).map((u) => [u, inside(u.code, l + 1)]).filter(([, x]) => x.length);
   $("tools").innerHTML = [[1, "Bacia inteira"], [2, "Sub-bacias"], [3, "Sub-bacias menores"]].map(([l, n]) => `<button type="button" data-level="${l}" aria-pressed="${!zoom && level === l}">${n}</button>`).join("")
     + `<label>Cor <select id="paint">${Object.entries(PAINT).filter(([k]) => k !== "time" || root().area <= LARGE).map(([k, p]) => `<option value="${k}"${k === paint ? " selected" : ""}>${p[0]}</option>`).join("")}</select></label>`
     + `<label>Ir para <select id="jump"><option value="10">${esc(name)}, toda a bacia</option><optgroup label="Sub-bacias">${basin.units.filter((u) => u.level === 2).map(option).join("")}</optgroup>${[2, 3].flatMap((l) => within(l)).map(([g, x]) => `<optgroup label="Dentro de ${esc(g.name)} (${g.code})">${x.map(option).join("")}</optgroup>`).join("")}</select></label>`;
-  const [title, measure, limits] = PAINT[paint];
+  const [title, measure, limits] = paintOf(paint);
   $("key").innerHTML = `${limits ? `<b>${title}</b>, ${measure}<ul>${RAMP.map((c, i) => `<li><i style="background:${c}"></i>${i === 0 ? `menos de ${limits[0]}` : i === limits.length ? `${limits[i - 1]} ou mais` : `${limits[i - 1]} a ${limits[i]}`}</li>`).join("")}` : "<ul>"}${basin.border.length ? '<li><i class="frontier"></i>fronteira</li>' : ""}</ul>`;
 }
 
@@ -103,14 +124,19 @@ const pairs = (rows) => `<dl class="pairs">${rows.map(([name, value, note]) => `
 function rainBlock(x) {
   const rain = periods(x.key);
   if (!rain?.length) return `<h3>Chuva prevista</h3><p>${state.forecast === undefined ? "A ler a previsão…" : "Sem previsão recente para esta bacia."}</p>`;
-  const day = rain.find((p) => p.hours === 24), note = `Média da bacia: a maior chuva em cada número de horas, nos próximos 5 dias.${day ? ` As 24 horas com mais chuva começam ${b.moment(day.start)}.` : ""} Modelo ICON, lido ${dayClock(state.forecast.at)}.`;
-  if (!x.rare) return `<h3>Chuva prevista</h3>${pairs(rain.map((p) => [`Em ${p.hours} horas`, `${fmt(p.mm, 0)} mm`]))}<p class="muted">${note} ${x.group === "shared" ? "Ainda sem comparação com a chuva rara: falta juntar as estações espanholas." : "Sem comparação com a chuva rara: não há estações suficientes."}</p>`;
+  const day = rain.find((p) => p.hours === 24), note = `Média da bacia: a maior chuva em cada número de horas, nos próximos 5 dias.${day?.mm >= 0.5 ? ` As 24 horas com mais chuva começam ${b.moment(day.start)}.` : ""} Modelo ICON, lido ${dayClock(state.forecast.at)}.`;
+  if (!x.rare) return `<h3>Chuva prevista</h3>${pairs(rain.map((p) => [`Em ${p.hours} horas`, `${fmt(p.mm, 0)} mm`]))}<p class="muted">${note} ${x.group === "shared" ? "Ainda sem comparação com a chuva rara: falta juntar as estações espanholas." : x.region ? "Ainda sem comparação com a chuva rara nesta região." : "Sem comparação com a chuva rara: não há estações suficientes."}</p>`;
   return `<h3>Chuva prevista e chuva rara</h3><p><strong>${b.verdict(rain, x.rare)}</strong></p>${b.rainHtml(rain, x.rare)}<p class="muted">Valores em mm. ${note}</p><p class="muted">Chuva rara: ${x.rare.gauges} estações, ${x.rare.years[0]} anos, de ${x.rare.years[1]} a ${x.rare.years[2]}.</p>`;
 }
 function countrySheet() {
-  const { index, spain } = state, groups = Object.entries(b.GROUPS).map(([g, name]) => [name, index.list.filter((x) => x.group === g).sort((p, q) => p.c[1] - q.c[1])]).filter(([, l]) => l.length);
-  const note = (x) => { const l = b.line(periods(x.key), x.rare); return `<li><a href="${b.hashOf(x.key, "0")}"><strong>${esc(x.name)}</strong><span>${l.value}</span><small>${area(x.area)}${x.pt ? `, ${fmt(x.pt, 0)} em Portugal` : ""}. ${l.note}</small></a></li>`; };
-  $("sheet").innerHTML = `<h2 id="h-view" tabindex="-1">Bacias hidrográficas</h2><p class="muted">${index.list.length} bacias desenhadas a partir do LiDAR. As outras aparecem só com o contorno geral da APA e vão sendo acrescentadas.</p>
+  const { index, spain, region } = state, groups = Object.entries(b.GROUPS).map(([g, name]) => [name, index.list.filter((x) => x.group === g && (x.region ?? null) === region).sort((p, q) => (region ? q.area - p.area : p.c[1] - q.c[1]))]).filter(([, l]) => l.length);
+  const note = (x) => { const l = b.line(periods(x.key), x.rare); return `<li><a href="${b.hashOf(x.key, "0")}"><strong>${esc(x.name)}</strong><span>${l.value}</span><small>${area(x.area)}${x.pt ? `, ${fmt(x.pt, 0)} em Portugal` : ""}${x.region ? "" : `. ${l.note}`}</small></a></li>`; };
+  if (region) {
+    $("sheet").innerHTML = `<h2 id="h-view" tabindex="-1">Bacias da ${esc(index.regions[region].name)}</h2><p class="muted">${groups[0][1].length} bacias com 6 km² ou mais, desenhadas a partir do modelo oficial do terreno, de 10 m, que não é LiDAR. Faltam as ribeiras de Santa Luzia, de João Gomes e da Madalena: a área obtida ainda não coincide com a publicada.</p>
+      <p class="muted">À direita: chuva prevista na bacia nos próximos 5 dias. Ainda não há comparação com a chuva rara.</p><ul class="choice">${groups[0][1].map(note).join("")}</ul>`;
+    return;
+  }
+  $("sheet").innerHTML = `<h2 id="h-view" tabindex="-1">Bacias hidrográficas</h2><p class="muted">${index.list.filter((x) => !x.region).length} bacias desenhadas a partir do LiDAR. As outras aparecem só com o contorno geral da APA e vão sendo acrescentadas.</p>
     <p class="muted">À direita: chuva prevista na bacia nos próximos 5 dias.</p>${groups.map(([name, l]) => `<h3>${name}</h3><ul class="choice">${l.map(note).join("")}</ul>`).join("")}
     <h3>Por desenhar</h3><p>${index.todo.map((t) => esc(t.name)).sort((p, q) => p.localeCompare(q, "pt")).join(", ")}.</p>
     ${spain ? `<h3>Área dos rios partilhados com Espanha</h3>${pairs(spain.map((s) => [esc(s.name), `${fmt(s.es + s.pt, 0)} km²`, `${fmt(s.pt, 0)} em Portugal${s.done ? "" : ". Área oficial da APA em Portugal; contorno em Espanha"}`]))}` : ""}`;
@@ -157,7 +183,7 @@ async function openHash(move = true) {
     }
     if (location.hash !== hash) return; // another one was opened meanwhile
     const basin = files.get(to.key);
-    Object.assign(state, { key: to.key, basin, units: new Map(basin.units.map((u) => [`${u.level}${u.code}`, u])) });
+    Object.assign(state, { key: to.key, region: known.region ?? null, basin, units: new Map(basin.units.map((u) => [`${u.level}${u.code}`, u])) });
     if (state.paint === "time" && root().area > LARGE) state.paint = "slope";
   }
   if (known) choose(unit(to.code) ?? root(), true);
@@ -199,7 +225,7 @@ document.addEventListener("click", (e) => {
   const d = t.dataset;
   const back = (selector) => document.querySelector(selector)?.focus({ preventScroll: true });
   if (d.go) location.hash = d.go;
-  else if (d.wide !== undefined) { state.wide = d.wide === "1"; draw(); back(`[data-wide="${d.wide}"]`); }
+  else if (d.wide !== undefined) { state.wide = d.wide === "1"; state.region = d.wide.length > 1 ? d.wide : null; draw(); back(`[data-wide="${d.wide}"]`); }
   else if (d.unit) { pick(state.units.get(d.unit)); $("said").textContent = `${state.sel.name}, ${area(state.sel.area)}`; if (narrow()) show(); else back(`[data-unit="${d.unit}"]`); }
   else if (d.level) { state.level = +d.level; state.zoom = null; if (state.sel.level > state.level || state.level === 1) pick(root()); else draw(); back(`[data-level="${d.level}"]`); }
   else if (d.zoom) { const u = state.units.get(d.zoom); pick(u); state.zoom = u; state.level = u.level + 1; draw(); show(); }

@@ -28,6 +28,7 @@
 #basinmap .u:hover{stroke-opacity:1;stroke-width:2.5}
 #basinmap .u:focus-visible{outline:none;stroke:#fff;stroke-opacity:1;stroke-width:4}
 #basinmap .todo{fill:#131F27;stroke:#5B7079;stroke-width:1;stroke-dasharray:3 3}
+#basinmap .land{fill:#1B2A33;stroke:#8FA3AB;stroke-width:1}#key i.land{background:#1B2A33;border:1px solid #8FA3AB}
 #basinmap .spain{fill:#22313A;stroke:#8FA3AB;stroke-width:1}
 #basinmap .way{fill:none;pointer-events:none;stroke-linejoin:round;stroke-linecap:round}
 #basinmap .frontier{stroke:#D9B8FF;stroke-width:2;stroke-dasharray:10 5;stroke-linecap:butt}

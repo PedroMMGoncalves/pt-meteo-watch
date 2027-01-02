@@ -1704,7 +1704,7 @@ function drawBasins() {
   const codes = myAreas() ? pl.townsOf(state.place, state.towns).map((t) => t.code) : null, list = bs.nearest(codes, places, state.basinRain);
   $("basins").innerHTML = `${list.length ? `<ul class="facts">${list.map((x) => pn.row(`<a href="bacias.html${x.hash}">${esc(x.name)}</a>`, x.value, x.note)).join("")}</ul>`
     : `<p class="muted">Ainda sem bacias desenhadas neste local.</p>`}<p><a href="bacias.html">Ver o mapa das bacias</a></p>
-    <p class="muted">${codes ? "" : `As três mais perto da chuva rara, das ${Object.keys(places.basins).length} já desenhadas. `}Média da chuva prevista em toda a bacia, nos próximos 5 dias. Estimativa do modelo ICON, não é um aviso de cheia.</p>`;
+    <p class="muted">${codes ? "" : `As três mais perto da chuva rara, das ${Object.values(places.basins).filter((x) => x.rare).length} com essa comparação. `}Média da chuva prevista em toda a bacia, nos próximos 5 dias. Estimativa do modelo ICON, não é um aviso de cheia.</p>`;
 }
 
 async function loadDams() {

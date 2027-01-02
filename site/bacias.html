@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://api.ipma.pt https://www.ipma.pt https://raw.githubusercontent.com https://view.eumetsat.int https://s3.r1.cloud.eumetsat.int https://maps.dwd.de https://api.open-meteo.com https://marine-api.open-meteo.com https://archive-api.open-meteo.com https://flood-api.open-meteo.com https://air-quality-api.open-meteo.com https://www.ioc-sealevelmonitoring.org https://services-eu1.arcgis.com https://sniambgeoogc.apambiente.pt https://api.meteogate.eu https://gibs.earthdata.nasa.gov; connect-src 'self' https://api.ipma.pt https://www.ipma.pt https://raw.githubusercontent.com https://view.eumetsat.int https://s3.r1.cloud.eumetsat.int https://maps.dwd.de https://api.open-meteo.com https://marine-api.open-meteo.com https://archive-api.open-meteo.com https://flood-api.open-meteo.com https://air-quality-api.open-meteo.com https://www.ioc-sealevelmonitoring.org https://services-eu1.arcgis.com https://sniambgeoogc.apambiente.pt https://api.meteogate.eu https://gibs.earthdata.nasa.gov; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bacias hidrográficas, PT Meteo Watch</title>
-<meta name="description" content="Bacias e sub-bacias dos rios portugueses, desenhadas com LiDAR, com a chuva prevista comparada com a chuva rara de cada uma. Página não oficial.">
+<meta name="description" content="Bacias e sub-bacias dos rios portugueses, desenhadas a partir do relevo, com a chuva prevista comparada com a chuva rara de cada uma. Página não oficial.">
 <meta name="theme-color" content="#0B1216">
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="img/touch.png">
@@ -49,6 +49,7 @@
       <ul>
         <li><strong>Relevo em Portugal:</strong> modelo digital do terreno LiDAR de 2 m da Direção-Geral do Território, reduzido a 10 m. Em cada quadrado conta a altura mais baixa, para a água passar por baixo de pontes e aterros.</li>
         <li><strong>Relevo em Espanha:</strong> modelo LiDAR de 5 m do Instituto Geográfico Nacional. Nos rios partilhados, os dois terrenos são juntos numa grelha de 20 m.</li>
+        <li><strong>Relevo na Madeira:</strong> modelo digital do terreno de 10 m do Governo Regional, que não é LiDAR. O ficheiro indica um sistema de coordenadas diferente daquele em que foi feito: a posição foi corrigida cerca de 510 m. As áreas foram comparadas com as de Caetano (2014): diferem menos de 6 %.</li>
         <li><strong>Sub-bacias:</strong> numeração de Pfafstetter. Em cada nível contam os quatro maiores afluentes. Os números pares são afluentes, os ímpares são troços do rio principal.</li>
         <li><strong>Linhas de água:</strong> saem do relevo e não são as da cartografia oficial. Perto de autoestradas e pedreiras, o limite pode desviar-se.</li>
         <li><strong>Chuva prevista:</strong> média de pontos do modelo ICON dentro da bacia, lida de 3 em 3 horas. O modelo pode dar menos ou mais chuva do que cai nas serras.</li>
@@ -56,7 +57,7 @@
         <li><strong>Tempo de concentração:</strong> seis fórmulas, com a área, o comprimento, o declive do rio entre 10 % e 85 % do percurso e a altitude média acima da saída. Foram feitas quase todas para bacias pequenas e não contam as barragens.</li>
       </ul>
     </details>
-    <p>Fontes: LiDAR de Portugal continental, Direção-Geral do Território (<a href="https://creativecommons.org/licenses/by/4.0/deed.pt">CC BY 4.0</a>); MDT05 (PNOA-LiDAR), CC BY 4.0 scne.es; nomes dos rios, Agência Portuguesa do Ambiente e MITECO; SNIRH e IPMA; estações da AEMET, via GHCN-Daily (NOAA); MeteoGalicia, Xunta de Galicia; ICON (DWD), <a href="https://open-meteo.com/" lang="en">Weather data by Open-Meteo.com</a>.</p>
+    <p>Fontes: LiDAR de Portugal continental, Direção-Geral do Território (<a href="https://creativecommons.org/licenses/by/4.0/deed.pt">CC BY 4.0</a>); MDT05 (PNOA-LiDAR), CC BY 4.0 scne.es; modelo do terreno da ilha da Madeira, <a href="https://dados.gov.pt/en/datasets/modelo-digital-do-terreno-mdt-da-ilha-da-madeira/">Governo Regional da Madeira</a>; nomes e áreas de controlo das ribeiras da Madeira, <a href="https://fenix.tecnico.ulisboa.pt/downloadFile/844820067123674/Dissertacao%20de%20Mestrado_Claudia%20Caetano.pdf">Caetano (2014)</a>, Instituto Superior Técnico; nomes dos rios, Agência Portuguesa do Ambiente e MITECO; SNIRH e IPMA; estações da AEMET, via GHCN-Daily (NOAA); MeteoGalicia, Xunta de Galicia; ICON (DWD), <a href="https://open-meteo.com/" lang="en">Weather data by Open-Meteo.com</a>.</p>
   </div>
 </footer>
 </body>

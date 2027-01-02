@@ -5,7 +5,7 @@ import { esc, fmt, HOUR, local } from "./model.js";
 export const WINDOWS = [24, 48, 72];
 /** A forecast read longer ago is not shown. */
 export const OLD = 12 * HOUR;
-export const GROUPS = { shared: "Rios internacionais", national: "Rios nacionais", coast: "Ribeiras da costa" };
+export const GROUPS = { shared: "Rios internacionais", national: "Rios nacionais", coast: "Ribeiras da costa", madeira: "Ribeiras da Madeira" };
 
 /** Forecast of each basin: {at, from, rain: Map(key → [{hours, mm, start}])}, or null when it is old. */
 export function parseForecast(json, now) {
@@ -36,6 +36,10 @@ export function line(periods, rare) {
 /** Steps of colour of the map: part of the rain of once in 10 years. */
 export const PARTS = { from: [0.25, 0.5, 0.75, 1], names: ["menos de 25 %", "25 a 50 %", "50 a 75 %", "75 a 100 %", "100 % ou mais"], colors: ["#1E4E61", "#276C88", "#3789AD", "#8CCAE6", "#F4FBFF"], none: "#3A525E" };
 export const partColor = (part) => (part === null || part === undefined ? PARTS.none : PARTS.colors[PARTS.from.filter((x) => part >= x).length]);
+
+/** Steps of colour where there is no rare rain to compare with: mm in 24 h. */
+export const MM = { from: [10, 25, 50, 100], names: ["menos de 10", "10 a 25", "25 a 50", "50 a 100", "100 ou mais"] };
+export const mmColor = (mm) => (mm === null || mm === undefined ? PARTS.none : PARTS.colors[MM.from.filter((x) => mm >= x).length]);
 
 /** Pfafstetter codes: whether unit b sends its water to unit a. At the first different digit b must be
  *  higher, and the rest of a must be on the main river, which has only odd digits. */

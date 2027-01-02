@@ -34,6 +34,16 @@ test("Pfafstetter: what flows into a unit", () => {
   assert.ok(b.upstream("41", "42") && !b.upstream("42", "43"));
 });
 
+test("Madeira: 23 basins inside the outline of the island, without rare rain, coloured by mm", () => {
+  const list = index.list.filter((x) => x.region === "madeira"), [x0, y0, w, h] = index.regions.madeira.view;
+  assert.equal(list.length, 23);
+  for (const x of list) assert.ok(!x.rare && x.c[0] > x0 && x.c[0] < x0 + w && x.c[1] > y0 && x.c[1] < y0 + h && /^Ribeira /.test(x.name), x.key);
+  // Areas published by Caetano (2014), IST, in km2
+  const known = { janela: 51.7, faial: 49.5, brava: 40.9, socorridos: 38.7, saovicente: 38.3, machico: 24.3, tabua: 8.8 };
+  for (const [key, area] of Object.entries(known)) assert.ok(Math.abs(list.find((x) => x.key === key).area / area - 1) < 0.06, key);
+  assert.deepEqual([null, 0, 10, 120].map(b.mmColor), [b.PARTS.none, b.PARTS.colors[0], b.PARTS.colors[1], b.PARTS.colors[4]]);
+});
+
 test("the area upstream of each unit is the sum of its parts, in every basin", () => {
   for (const { key } of index.list) {
     const units = json(`${key}.json`).units;
