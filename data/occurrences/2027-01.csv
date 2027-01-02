@@ -69,3 +69,6 @@ seen_at,event,number,code,type,municipality,started_at
 2027-01-02T11:34:06Z,open,20270005949,3329,Queda de estruturas temporárias ou móveis,Torres Vedras,2027-01-02T11:03:00Z
 2027-01-02T11:34:06Z,open,20270005953,3301,Queda de Árvore,Baião,2027-01-02T11:00:00Z
 2027-01-02T11:34:06Z,open,20270005988,3301,Queda de Árvore,Ponte de Lima,2027-01-02T11:00:00Z
+2027-01-02T12:33:07Z,closed,20270005541,3301,Queda de Árvore,Montalegre,2027-01-02T08:30:00Z
+2027-01-02T12:33:07Z,closed,20270005953,3301,Queda de Árvore,Baião,2027-01-02T11:00:00Z
+2027-01-02T12:33:07Z,closed,20270005988,3301,Queda de Árvore,Ponte de Lima,2027-01-02T11:00:00Z

@@ -291,3 +291,10 @@ fetched_at,dataset,status,source_last_modified,n_records,n_kept,changed,message
 2027-01-02T11:33:57Z,metar,ok,,85,19,1,
 2027-01-02T11:34:06Z,occurrences,ok,,12,3,1,
 2027-01-02T11:34:06Z,content,ok,,1,,,
+2027-01-02T12:29:40Z,warnings,error,,,,,SourceError: https://api.ipma.pt/open-data/forecast/warnings/warnings_www.json: URLError: <urlopen error timed out>
+2027-01-02T12:30:42Z,fire,error,,,,,URLError: <urlopen error timed out>
+2027-01-02T12:32:35Z,notices_madeira,error,,,,,URLError: <urlopen error timed out>
+2027-01-02T12:32:35Z,notices_portosanto,error,,,,,SourceError: notices: the feed of https://cm-portosanto.pt has another format
+2027-01-02T12:33:01Z,metar,ok,,85,33,1,
+2027-01-02T12:33:07Z,occurrences,ok,,9,3,1,
+2027-01-02T12:33:07Z,content,ok,,1,,,
