@@ -54,6 +54,24 @@ test("Azores: every basin has its island, its own name and an address that opens
   for (const [key, area] of Object.entries(known)) assert.ok(Math.abs(list.find((x) => x.key === key).area / area - 1) < 0.08, key);
 });
 
+test("map tiles fit the drawing: neighbours share their corners and the view is covered", () => {
+  for (const key of ["minho", "leca", "socorridos", "mib15"]) {
+    const { geo, view } = json(`${key}.json`), px = Math.max(view[2] / 850, view[3] / 500), list = b.tiles(geo, view, px), at = new Map(list.map((t) => [`${t.x} ${t.y}`, t.matrix]));
+    assert.ok(list.length >= 4 && list.length <= 40, `${key}: ${list.length} tiles`);
+    for (const t of list) {
+      const side = Math.hypot(t.matrix[0], t.matrix[1]) * 256 / px, next = at.get(`${t.x + 1} ${t.y}`);
+      assert.ok(side > 170 && side < 370, `${key}: ${side} pixels`);
+      if (next) assert.ok(Math.hypot(t.matrix[4] + 256 * t.matrix[0] - next[4], t.matrix[5] + 256 * t.matrix[1] - next[5]) < 0.1 * px, key);
+    }
+    const inside = (x, y) => list.some(({ matrix: [a, c, d, e, f, g] }) => { const k = a * e - c * d, u = ((x - f) * e - (y - g) * d) / k, v = ((y - g) * a - (x - f) * c) / k; return u >= -1 && v >= -1 && u <= 257 && v <= 257; });
+    for (const i of [0.01, 0.5, 0.99]) for (const j of [0.01, 0.5, 0.99]) assert.ok(inside(view[0] + i * view[2], view[1] + j * view[3]), key);
+  }
+});
+
+test("every basin has the position for the map", () => {
+  for (const { key } of index.list) assert.ok(json(`${key}.json`).geo?.x.length === 10, key);
+});
+
 test("the area upstream of each unit is the sum of its parts, in every basin", () => {
   for (const { key } of index.list) {
     const units = json(`${key}.json`).units;

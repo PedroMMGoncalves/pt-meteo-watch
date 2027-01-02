@@ -8,7 +8,7 @@ const ARCHIVE = "https://raw.githubusercontent.com/PedroMMGoncalves/pt-meteo-wat
 const $ = (id) => document.getElementById(id);
 const narrow = () => matchMedia("(max-width:53.6875em)").matches, calm = () => matchMedia("(prefers-reduced-motion:reduce)").matches;
 const read = (file, options) => get(file, options).then((r) => r.json());
-const state = { index: null, spain: null, places: null, towns: [], forecast: undefined, wide: false, region: null, key: null, basin: null, units: new Map(), sel: null, zoom: null, level: 2, paint: "slope" };
+const state = { index: null, spain: null, places: null, towns: [], forecast: undefined, wide: false, region: null, key: null, basin: null, units: new Map(), sel: null, zoom: null, level: 2, paint: "slope", roads: false };
 const files = new Map();
 
 const RAMP = ["#17333F", "#1E4E61", "#276C88", "#3789AD", "#5AA9CD", "#8CCAE6"];
@@ -77,6 +77,7 @@ function places() {
 }
 function drawCountry() {
   places();
+  drawRoads();
   if (state.region) { drawRegion(); return; }
   const mainland = state.index.list.filter((x) => !x.region);
   const { index, spain, wide } = state, [x0, y0, w, h] = wide ? index.all : index.view, top = wide ? 0 : 500, view = [x0 - 1000, y0 - top, w + 1000, h + top], px = frame(view), text = labels(view, px);
@@ -98,6 +99,14 @@ function drawCountry() {
   $("marks").innerHTML = `<g id="focus"></g>${text.out.join("")}`;
   $("key").innerHTML = `<b>Chuva prevista</b>, em percentagem da que acontece, em média, uma vez em 10 anos<ul>${b.PARTS.names.map((name, i) => `<li><i style="background:${b.PARTS.colors[i]}"></i>${name}</li>`).join("")}<li><i style="background:${b.PARTS.none}"></i>sem comparação</li><li><i class="todo"></i>por desenhar</li>${spain?.some((s) => !s.done) ? '<li><i class="spain"></i>parte em Espanha</li>' : ""}</ul>`;
 }
+const WIDE = 3000; // km² from which the map has names of regions and not of towns: the names of the page stay
+/** Roads and places of OpenStreetMap over the relief, asked for only while the button is on. The image covers the whole stage, wider than the view. */
+function drawRoads(view, px) {
+  const on = state.roads && !!state.basin?.geo, r = $("basinmap").getBoundingClientRect(), w = r.width * px, h = r.height * px;
+  $("stage").classList.toggle("roads", on);
+  $("osm").hidden = !on;
+  $("tiles").innerHTML = on ? b.tiles(state.basin.geo, [view[0] + (view[2] - w) / 2, view[1] + (view[3] - h) / 2, w, h], px).map((t) => `<image href="https://tile.openstreetmap.org/${t.z}/${t.x}/${t.y}.png" width="256.5" height="256.5" transform="matrix(${t.matrix.join(" ")})"/>`).join("") : "";
+}
 function drawBasin() {
   const { basin, sel, zoom, level, paint } = state, list = shown();
   let view = basin.view;
@@ -105,16 +114,18 @@ function drawBasin() {
   const px = frame(view), text = labels(view, px), part = sel.level > 1 && sel.area > sel.own + 0.05;
   const relief = $("relief");
   relief.setAttribute("href", `${FILES}${state.key}.jpg`); relief.setAttribute("width", basin.size[0]); relief.setAttribute("height", basin.size[1]);
+  drawRoads(view, px);
   $("shapes").innerHTML = list.map((u) => `<path class="u${sel.level === 1 || b.upstream(sel.code, u.code) ? "" : " dim"}" tabindex="0" role="button" aria-pressed="${u === sel}" style="fill:${classOf(u)}" aria-label="${esc(u.name)}, ${area(u.area)}. ${valueOf(u)}" data-unit="${u.level}${u.code}" d="${u.g}"/>`).join("");
   const rivers = basin.rivers.filter(([order]) => order > 1 || zoom);
   $("lines").innerHTML = [["#0B1216", 3.4, 0.55], ["#5CC3F2", 1.2, 1]].map(([color, width, opacity]) => rivers.map(([order, d]) => `<path class="way" stroke="${color}" stroke-opacity="${opacity}" stroke-width="${width + (order - 1) * 0.5}" d="${d}"/>`).join("")).join("");
   if (level > 1) for (const u of [...list].sort((p, q) => (q === sel) - (p === sel) || q.own - p.own)) { const [x0, y0, x1, y1] = extent([u]); if (u.c && (u === sel || Math.min(x1 - x0, y1 - y0) > 24 * px)) text.put(u.code, u.c[0], u.c[1] + text.size * 0.35); }
-  for (const [name, x, y] of basin.towns) if (x > view[0] && x < view[0] + view[2] && y > view[1] && y < view[1] + view[3]) text.put(name, Math.max(x, view[0] + name.length * text.size * 0.3 + 6 * px), y - 7 * px, "town", `<circle cx="${x}" cy="${y}" r="${3 * px}" fill="#fff" stroke="#0B1216" stroke-width="${px}"/>`);
+  if (!state.roads || (root().area > WIDE && !zoom)) for (const [name, x, y] of basin.towns) if (x > view[0] && x < view[0] + view[2] && y > view[1] && y < view[1] + view[3]) text.put(name, Math.max(x, view[0] + name.length * text.size * 0.3 + 6 * px), y - 7 * px, "town", `<circle cx="${x}" cy="${y}" r="${3 * px}" fill="#fff" stroke="#0B1216" stroke-width="${px}"/>`);
   $("marks").innerHTML = `<path class="way" stroke="#fff" stroke-width="1.5" d="${root().g}"/>${part ? line(sel.f, 2, "#fff", 'stroke-dasharray="7 5"') : ""}${sel.level > 1 ? line(sel.g, 4, "#fff") : ""}${line(sel.p, 2, "#CBEBF8")}${basin.border.map((d) => `<path class="way frontier" d="${d}"/>`).join("")}<g id="focus"></g>${text.out.join("")}`;
   const up = zoom?.level === 3 ? unit(zoom.code[0]) : null, name = item(state.key).name;
   $("trail").innerHTML = `<a href="#">${esc(state.index.regions?.[item(state.key).region]?.name ?? "Portugal")}</a><span aria-hidden="true">›</span>${zoom ? `<a href="${b.hashOf(state.key, "0")}">${esc(name)}</a><span aria-hidden="true">›</span>${up ? `<button type="button" class="links" data-zoom="2${up.code}">${esc(up.name)}</button><span aria-hidden="true">›</span>` : ""}<strong>${esc(zoom.name)}</strong>` : `<strong>${esc(name)}</strong>`}`;
   const option = (u) => `<option value="${u.level}${u.code}"${u === sel ? " selected" : ""}>${esc(u.name)} (${u.code})</option>`, within = (l) => basin.units.filter((u) => u.level === l).map((u) => [u, inside(u.code, l + 1)]).filter(([, x]) => x.length);
   $("tools").innerHTML = [[1, "Bacia inteira"], [2, "Sub-bacias"], [3, "Sub-bacias menores"]].map(([l, n]) => `<button type="button" data-level="${l}" aria-pressed="${!zoom && level === l}">${n}</button>`).join("")
+    + `<button type="button" data-roads aria-pressed="${state.roads}">Estradas e povoações</button>`
     + `<label>Cor <select id="paint">${Object.entries(PAINT).filter(([k]) => k !== "time" || root().area <= LARGE).map(([k, p]) => `<option value="${k}"${k === paint ? " selected" : ""}>${p[0]}</option>`).join("")}</select></label>`
     + `<label>Ir para <select id="jump"><option value="10">${esc(name)}, toda a bacia</option><optgroup label="Sub-bacias">${basin.units.filter((u) => u.level === 2).map(option).join("")}</optgroup>${[2, 3].flatMap((l) => within(l)).map(([g, x]) => `<optgroup label="Dentro de ${esc(g.name)} (${g.code})">${x.map(option).join("")}</optgroup>`).join("")}</select></label>`;
   const [title, measure, limits] = paintOf(paint);
@@ -222,11 +233,12 @@ document.addEventListener("click", (e) => {
   if (!e.target.closest("#lookup")) $("found").hidden = true;
   const link = e.target.closest("#found a");
   if (link) { $("found").hidden = true; $("q").value = ""; if (link.hash === location.hash) openHash(); return; }
-  const t = e.target.closest("[data-go],[data-unit],[data-level],[data-zoom],[data-wide]");
+  const t = e.target.closest("[data-go],[data-unit],[data-level],[data-zoom],[data-wide],[data-roads]");
   if (!t) return;
   const d = t.dataset;
   const back = (selector) => document.querySelector(selector)?.focus({ preventScroll: true });
-  if (d.go) location.hash = d.go;
+  if (d.roads !== undefined) { state.roads = !state.roads; drawBasin(); back("[data-roads]"); }
+  else if (d.go) location.hash = d.go;
   else if (d.wide !== undefined) { state.wide = d.wide === "1"; state.region = d.wide.length > 1 ? d.wide : null; draw(); back(`[data-wide="${d.wide}"]`); }
   else if (d.unit) { pick(state.units.get(d.unit)); $("said").textContent = `${state.sel.name}, ${area(state.sel.area)}`; if (narrow()) show(); else back(`[data-unit="${d.unit}"]`); }
   else if (d.level) { state.level = +d.level; state.zoom = null; if (state.sel.level > state.level || state.level === 1) pick(root()); else draw(); back(`[data-level="${d.level}"]`); }

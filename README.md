@@ -409,6 +409,10 @@ Limits: there are no flood flows, because they were not yet compared with measur
 gauges, and the value of the Minho depends on them. The streams come from the terrain and differ
 from official maps, most of all near motorways and quarries. The page gives no level of risk.
 
+**Roads and places:** the button "Estradas e povoações" puts the map of OpenStreetMap over the relief, in greys. The tiles are asked for only
+while it is on, and only those in view, as the tile policy of OpenStreetMap requires. The drawings are in national coordinates: `geo` in the file of each basin
+is a polynomial that gives the place of each tile (error below 0.1 pixels of the drawing).
+
 Files in `site/data/basins`: `index.json` (outlines and rare rain), `places.json` (search), one `.json` and one
 `.jpg` for each basin, read only when it is opened.
 

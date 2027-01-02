@@ -103,3 +103,20 @@ export function rainHtml(periods, rare) {
     return `<div><span>${p.hours} h</span><span class="track" role="img" aria-label="Previstos ${fmt(p.mm, 0)} mm. Uma vez em 10 anos: ${esc(ten)} mm. Uma vez em 50 anos: ${esc(fifty)} mm"><i style="width:${at(p.mm)}"></i><u style="left:${at(ten)}"><em>${esc(ten)}</em></u><u class="b" style="left:${at(fifty)}"><em>${esc(fifty)}</em></u></span><b>${fmt(p.mm, 0)} mm</b></div>`;
   }).join("")}</div>`;
 }
+
+/** Place on the drawing of a basin of a point of the Web Mercator square, from 0 to 1 in both directions. */
+export function spot(geo, u, v) {
+  const a = (u - geo.at[0]) / geo.scale, b = (v - geo.at[1]) / geo.scale, terms = [1, a, b, a * a, a * b, b * b, a ** 3, a * a * b, a * b * b, b ** 3];
+  return [geo.x, geo.y].map((c) => c.reduce((sum, k, i) => sum + k * terms[i], 0));
+}
+/** Map tiles of 256 pixels that touch the view, with the matrix that fits each one to the drawing. px: units of the drawing in one pixel. */
+export function tiles(geo, view, px) {
+  const z = Math.max(6, Math.min(18, Math.round(Math.log2(Math.abs(geo.x[1]) / geo.scale / (256 * px))))), n = 2 ** z, out = [];
+  const [x0, y0, x1, y1] = geo.box.map((c) => Math.floor(c * n));
+  for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
+    const [p, q, r, s] = [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]].map(([i, j]) => spot(geo, i / n, j / n)), xs = [p[0], q[0], r[0], s[0]], ys = [p[1], q[1], r[1], s[1]];
+    if (Math.max(...xs) < view[0] || Math.min(...xs) > view[0] + view[2] || Math.max(...ys) < view[1] || Math.min(...ys) > view[1] + view[3]) continue;
+    out.push({ z, x, y, matrix: [q[0] - p[0], q[1] - p[1], r[0] - p[0], r[1] - p[1]].map((d) => d / 256).concat(p).map((d) => +d.toPrecision(7)) });
+  }
+  return out;
+}

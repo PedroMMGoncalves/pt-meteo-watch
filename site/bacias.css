@@ -27,6 +27,10 @@
 #basinmap .u.dim{fill-opacity:.38;stroke-opacity:.35}
 #basinmap .u:hover{stroke-opacity:1;stroke-width:2.5}
 #basinmap .u:focus-visible{outline:none;stroke:#fff;stroke-opacity:1;stroke-width:4}
+/* Roads and places: the light map inverted, and only its light parts added over the relief and the colours */
+#tiles{pointer-events:none;mix-blend-mode:screen;filter:grayscale(1) invert(1) contrast(1.9) brightness(1.25)}
+#stage.roads .u{fill-opacity:.42}#stage.roads .u.dim{fill-opacity:.15}#stage.roads #relief{opacity:.62}
+#osm{position:absolute;right:0;bottom:0;margin:0;padding:.25rem .5rem;background:#0B1216CC;font-size:var(--fs-1)}
 #basinmap .todo{fill:#131F27;stroke:#5B7079;stroke-width:1;stroke-dasharray:3 3}
 #sheet .muted+.choice{margin-top:.75rem}
 #basinmap .land{fill:#1B2A33;stroke:#8FA3AB;stroke-width:1}#key i.land{background:#1B2A33;border:1px solid #8FA3AB}
