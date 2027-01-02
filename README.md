@@ -385,7 +385,10 @@ PDF and CAOP files and stops when a parish of one is not in the other.
   between Santa Luzia and João Gomes is in neither, because the studies do not agree. There is no rare rain yet.
 - **Azores:** the 5 m LiDAR terrain model of DGT (2024), reduced to 10 m. Each basin is compared with the official map at
   1:25 000 of the Regional Government (CC BY 4.0). It is shown when it has a name, at least 3 km², an area within 8 % and an
-  overlap (intersection over union) of at least 0.85: 73 streams in seven islands. The closed basins of lakes and craters are left out,
+  overlap (intersection over union) of at least 0.85: 75 streams in seven islands. Ribeira Grande and Ribeira Seca, in the north of São Miguel, are 10 and 11 % smaller
+  than in the official map, with an overlap above 0.85. The valleys are the same. The plain near the sea has no channels, and the divide is
+  the one of the LiDAR, the same with the lowest and with the mean height of each cell. A plain of 2.5 km² that only
+  reaches the sea behind the beach is in neither. The closed basins of lakes and craters are left out,
   as in the official map. On recent lava, as in Pico, few streams pass, and none in Graciosa and Corvo. The forecast model
   has cells of about 11 km there, so neighbouring streams can get the same value.
 - **Parts:** Pfafstetter numbers, from the four largest tributaries at each level. Even numbers are
