@@ -376,7 +376,7 @@ PDF and CAOP files and stops when a parish of one is not in the other.
 
 - **Terrain:** the 2 m LiDAR terrain model of DGT, reduced to 10 m with the lowest height of each cell, so that
   water passes under bridges and embankments. In Spain, the 5 m LiDAR model of IGN. Shared rivers use one
-  grid of 20 m. The terrain is downloaded for one basin at a time and deleted afterwards. It is not in this repository.
+  grid of 20 m, or 40 m in the Douro because of its size. The terrain is downloaded for one basin at a time and deleted afterwards. It is not in this repository.
 - **Madeira:** the 10 m terrain model of the Regional Government, which is not LiDAR. Its file declares EPSG:5016, but
   the heights only agree with the summits and with an independent model (GEM-15 of Google) when it is read as EPSG:3061,
   the older system: about 510 m apart. The 26 basins differ by less than 6 % from the areas of Caetano (2014, IST), except
@@ -394,6 +394,9 @@ PDF and CAOP files and stops when a parish of one is not in the other.
 - **Parts:** Pfafstetter numbers, from the four largest tributaries at each level. Even numbers are
   tributaries and odd numbers are reaches of the main river.
 - **Check:** a basin is added only when its area agrees with the outline of APA. Differences so far are below 3 %.
+- **Douro:** 97 689 km², of which 18 643 km² in Portugal (APA: 18 640 km²). The overlap with the official outlines is 0.999.
+  There is no rare rain yet, because the Spanish gauges are still missing. Some reaches have no name in the official lists of
+  rivers, or a different one on each side of the border. They use the name of the maps (Tâmega, Sabor, Tuela, Maçãs, Arlanza).
 - **Forecast rain** (`scripts/basins.py`): mean of ICON at points inside the basin, every 3 h.
 - **Rare rain:** rain reached once in 10 and once in 50 years on average. Daily means of the basin come from the
   SNIRH and IPMA gauges, weighted by distance. The largest value of each year in 1, 2 and 3 days is fitted to a
