@@ -66,3 +66,6 @@ seen_at,event,number,code,type,municipality,started_at
 2027-01-02T10:36:37Z,open,20270005713,3329,Queda de estruturas temporárias ou móveis,Vila Real,2027-01-02T10:00:00Z
 2027-01-02T10:36:37Z,closed,20270005206,3301,Queda de Árvore,Figueira da Foz,2027-01-02T08:29:00Z
 2027-01-02T10:36:37Z,closed,20270005421,3301,Queda de Árvore,Ponte da Barca,2027-01-02T09:16:00Z
+2027-01-02T11:34:06Z,open,20270005949,3329,Queda de estruturas temporárias ou móveis,Torres Vedras,2027-01-02T11:03:00Z
+2027-01-02T11:34:06Z,open,20270005953,3301,Queda de Árvore,Baião,2027-01-02T11:00:00Z
+2027-01-02T11:34:06Z,open,20270005988,3301,Queda de Árvore,Ponte de Lima,2027-01-02T11:00:00Z

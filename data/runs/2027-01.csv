@@ -285,3 +285,9 @@ fetched_at,dataset,status,source_last_modified,n_records,n_kept,changed,message
 2027-01-02T10:36:29Z,metar,ok,,98,33,1,
 2027-01-02T10:36:37Z,occurrences,ok,,9,6,1,
 2027-01-02T10:36:38Z,content,ok,,4,,,
+2027-01-02T11:33:52Z,warnings,ok,"Sat, 02 Jan 2027 10:15:02 GMT",214,14,0,
+2027-01-02T11:33:56Z,notices,ok,,6,0,1,
+2027-01-02T11:33:56Z,notices_portosanto,error,,,,,SourceError: notices: the feed of https://cm-portosanto.pt has another format
+2027-01-02T11:33:57Z,metar,ok,,85,19,1,
+2027-01-02T11:34:06Z,occurrences,ok,,12,3,1,
+2027-01-02T11:34:06Z,content,ok,,1,,,
