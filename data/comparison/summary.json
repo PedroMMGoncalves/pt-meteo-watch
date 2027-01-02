@@ -1,29 +1,29 @@
 {
  "warnings": {
-  "days": 2,
+  "days": 3,
   "days_needed": 182,
   "results": null
  },
  "model": {
   "temp": {
-   "days": 3,
+   "days": 4,
    "days_needed": 30,
    "first": "2026-12-28",
-   "last": "2026-12-30",
+   "last": "2026-12-31",
    "results": null
   },
   "wind": {
-   "days": 3,
+   "days": 4,
    "days_needed": 30,
    "first": "2026-12-28",
-   "last": "2026-12-30",
+   "last": "2026-12-31",
    "results": null
   },
   "rain": {
-   "days": 3,
+   "days": 4,
    "days_needed": 182,
    "first": "2026-12-28",
-   "last": "2026-12-30",
+   "last": "2026-12-31",
    "results": null
   }
  }

@@ -2,3 +2,6 @@ date,area,metric,warning,value,unit,time,idEstacao,station,level_reached
 2026-12-30,ACE,rain_6h,none,28.5,mm,2026-12-30T22:00:00Z,11217510,São Jorge / Pico do Areeiro (DROTRH),yellow
 2026-12-30,AOR,rain_1h,none,12.4,mm,2026-12-30T22:00:00Z,1210518,São Miguel - Pico Santos De Cima,yellow
 2026-12-30,AOR,rain_6h,none,27.2,mm,2026-12-30T23:00:00Z,1210518,São Miguel - Pico Santos De Cima,yellow
+2026-12-31,AOR,rain_6h,none,30.4,mm,2026-12-31T02:00:00Z,1210518,São Miguel - Pico Santos De Cima,yellow
+2026-12-31,MRM,rain_1h,none,10.1,mm,2026-12-31T13:00:00Z,1210973,"Madeira, Areeiro",yellow
+2026-12-31,MRM,rain_6h,none,40.9,mm,2026-12-31T17:00:00Z,1210973,"Madeira, Areeiro",orange
