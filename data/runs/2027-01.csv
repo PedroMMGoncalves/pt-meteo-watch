@@ -260,3 +260,9 @@ fetched_at,dataset,status,source_last_modified,n_records,n_kept,changed,message
 2027-01-02T07:46:16Z,metar,ok,,88,17,1,
 2027-01-02T07:46:17Z,occurrences,ok,,6,3,1,
 2027-01-02T07:46:18Z,content,ok,,1,,,
+2027-01-02T08:41:53Z,warnings,ok,"Sat, 02 Jan 2027 08:15:02 GMT",214,14,1,
+2027-01-02T08:41:58Z,notices_madeira,error,,,,,URLError: <urlopen error [Errno 104] Connection reset by peer>
+2027-01-02T08:41:58Z,notices_portosanto,ok,,0,0,1,
+2027-01-02T08:42:12Z,metar,ok,,94,32,1,
+2027-01-02T08:42:20Z,occurrences,ok,,8,6,1,
+2027-01-02T08:42:20Z,content,ok,,1,,,

@@ -9,3 +9,7 @@ VCT-precipitacao-20270102T0300,1,2027-01-01T09:19:37Z,2027-01-01T08:23:37Z,new,y
 VCT-precipitacao-20270102T0300,2,2027-01-01T17:49:47Z,2027-01-01T16:51:06Z,period,yellow,2027-01-02T03:00:00Z,2027-01-02T12:00:00Z,"Períodos de chuva persistente e por vezes forte, em especial nas terras altas."
 VRL-precipitacao-20270102T0300,1,2027-01-01T09:19:37Z,2027-01-01T08:23:37Z,new,yellow,2027-01-02T03:00:00Z,2027-01-02T09:00:00Z,"Períodos de chuva, por vezes forte."
 VRL-precipitacao-20270102T0300,2,2027-01-01T17:49:47Z,2027-01-01T16:51:06Z,period,yellow,2027-01-02T03:00:00Z,2027-01-02T12:00:00Z,"Períodos de chuva persistente e por vezes forte, em especial nas terras altas."
+BRG-precipitacao-20270103T1200,1,2027-01-02T08:41:53Z,2027-01-02T07:19:46Z,new,yellow,2027-01-03T12:00:00Z,2027-01-03T21:00:00Z,"Chuva, por vezes forte."
+PTO-precipitacao-20270103T1200,1,2027-01-02T08:41:53Z,2027-01-02T07:19:46Z,new,yellow,2027-01-03T12:00:00Z,2027-01-03T21:00:00Z,"Chuva, por vezes forte."
+VCT-precipitacao-20270103T1200,1,2027-01-02T08:41:53Z,2027-01-02T07:19:46Z,new,yellow,2027-01-03T12:00:00Z,2027-01-03T21:00:00Z,"Chuva, por vezes forte."
+VRL-precipitacao-20270103T1200,1,2027-01-02T08:41:53Z,2027-01-02T07:19:46Z,new,yellow,2027-01-03T12:00:00Z,2027-01-03T21:00:00Z,"Chuva, por vezes forte."
