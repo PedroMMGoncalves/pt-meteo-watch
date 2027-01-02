@@ -266,3 +266,12 @@ fetched_at,dataset,status,source_last_modified,n_records,n_kept,changed,message
 2027-01-02T08:42:12Z,metar,ok,,94,32,1,
 2027-01-02T08:42:20Z,occurrences,ok,,8,6,1,
 2027-01-02T08:42:20Z,content,ok,,1,,,
+2027-01-02T09:37:54Z,warnings,ok,"Sat, 02 Jan 2027 09:15:02 GMT",214,14,0,
+2027-01-02T09:37:54Z,stations,ok,"Sat, 02 Jan 2027 09:35:04 GMT",4478,1310,1,
+2027-01-02T09:38:01Z,radar,ok,,33,6,1,
+2027-01-02T09:38:10Z,forecasts,ok,"Sat, 02 Jan 2027 09:31:02 GMT",117,106,1,
+2027-01-02T09:38:15Z,notices,error,,,,,URLError: <urlopen error timed out>
+2027-01-02T09:38:15Z,notices_madeira,ok,,1,0,1,
+2027-01-02T09:38:42Z,metar,ok,,96,33,1,
+2027-01-02T09:38:49Z,occurrences,ok,,7,5,1,
+2027-01-02T09:38:49Z,content,ok,,5,,,
