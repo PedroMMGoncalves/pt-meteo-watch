@@ -383,6 +383,11 @@ PDF and CAOP files and stops when a parish of one is not in the other.
   Santa Luzia, which is 8 % below it and 1 % above EARAM2, the study of the Regional Government. On the plateau of Paul da Serra
   the model is almost flat, and GEM-15 (CC BY 4.0) gives the divide between Janela and Madalena. An urban strip of 1.2 km²
   between Santa Luzia and João Gomes is in neither, because the studies do not agree. There is no rare rain yet.
+- **Azores:** the 5 m LiDAR terrain model of DGT (2024), reduced to 10 m. Each basin is compared with the official map at
+  1:25 000 of the Regional Government (CC BY 4.0). It is shown when it has a name, at least 3 km², an area within 8 % and an
+  overlap (intersection over union) of at least 0.85: 73 streams in seven islands. The closed basins of lakes and craters are left out,
+  as in the official map. On recent lava, as in Pico, few streams pass, and none in Graciosa and Corvo. The forecast model
+  has cells of about 11 km there, so neighbouring streams can get the same value.
 - **Parts:** Pfafstetter numbers, from the four largest tributaries at each level. Even numbers are
   tributaries and odd numbers are reaches of the main river.
 - **Check:** a basin is added only when its area agrees with the outline of APA. Differences so far are below 3 %.

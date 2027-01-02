@@ -5,7 +5,7 @@ import { esc, fmt, HOUR, local } from "./model.js";
 export const WINDOWS = [24, 48, 72];
 /** A forecast read longer ago is not shown. */
 export const OLD = 12 * HOUR;
-export const GROUPS = { shared: "Rios internacionais", national: "Rios nacionais", coast: "Ribeiras da costa", madeira: "Ribeiras da Madeira" };
+export const GROUPS = { shared: "Rios internacionais", national: "Rios nacionais", coast: "Ribeiras da costa", madeira: "Ribeiras da Madeira", azores: "Ribeiras dos Açores" };
 
 /** Forecast of each basin: {at, from, rain: Map(key → [{hours, mm, start}])}, or null when it is old. */
 export function parseForecast(json, now) {
@@ -86,7 +86,7 @@ export function nearest(codes, places, forecast, most = 3) {
 
 /** Address of a unit: #lima is the whole basin, #lima.19 is its unit 19. */
 export function parseHash(hash) {
-  const m = /^#([a-z]{2,20})(?:\.([1-9]{1,3}))?$/.exec(hash);
+  const m = /^#([a-z]{2,20}\d{0,3})(?:\.([1-9]{1,3}))?$/.exec(hash);
   return m ? { key: m[1], code: m[2] ?? "0" } : null;
 }
 export const hashOf = (key, code) => `#${key}${code === "0" ? "" : `.${code}`}`;

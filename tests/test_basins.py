@@ -49,11 +49,11 @@ class Basins(unittest.TestCase):
 
     def test_index(self):
         for b in LIST:
-            self.assertIn(b["group"], ("shared", "national", "coast", "madeira"))
-            island = b.get("region") == "madeira"
-            self.assertTrue((3 if island else 4) <= len(b["at"]) <= 25)
+            self.assertIn(b["group"], ("shared", "national", "coast", "madeira", "azores"))
+            south, north, west, east, least = {"madeira": (32.6, 32.9, -17.3, -16.6, 3), "azores": (36.9, 39.6, -31.3, -25, 1)}.get(b["group"], (36.8, 43.6, -9.6, -1, 4))
+            self.assertTrue(least <= len(b["at"]) <= 25)
             for lat, lon in b["at"]:
-                self.assertTrue(32.6 < lat < 32.9 and -17.3 < lon < -16.6 if island else 36.8 < lat < 43.6 and -9.6 < lon < -1)
+                self.assertTrue(south < lat < north and west < lon < east)
             for ten, fifty in b.get("rare", {"days": []})["days"]:
                 self.assertLess(ten, fifty)
 

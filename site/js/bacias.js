@@ -21,8 +21,8 @@ const PAINT = {
   none: ["Só o relevo"],
 };
 /** The islands are much steeper and higher: with the classes of the mainland they would have one colour. */
-const STEEP = { slope: [40, 50, 60, 70, 80], height: [300, 600, 900, 1200, 1500] };
-const paintOf = (k) => { const p = PAINT[k]; return state.region && STEEP[k] ? [...p.slice(0, 2), STEEP[k], ...p.slice(3)] : p; };
+const STEEP = { slope: [40, 50, 60, 70, 80], height: [300, 600, 900, 1200, 1500] }, AZORES = { slope: [15, 25, 35, 45, 55], height: [200, 300, 400, 500, 600] };
+const paintOf = (k) => { const p = PAINT[k], steps = state.region && (state.index.regions[state.region].set ? AZORES : STEEP)[k]; return steps ? [...p.slice(0, 2), steps, ...p.slice(3)] : p; };
 const LARGE = 2000; // km² from which the formulas of the time of concentration have no meaning
 const item = (key) => state.index.list.find((x) => x.key === key);
 const root = () => state.units.get("10");
@@ -63,14 +63,16 @@ function drawRegion() {
   $("relief").removeAttribute("href");
   $("shapes").innerHTML = `<path class="land" d="${place.land}"/>` + list.map((x) => `<path class="u" tabindex="0" role="link" style="fill:${b.mmColor(day(x.key))}" aria-label="${esc(x.name)}, ${area(x.area)}" data-go="${b.hashOf(x.key, "0")}" d="${x.g}"/>`).join("");
   $("lines").innerHTML = "";
-  for (const x of [...list].sort((p, q) => q.area - p.area)) text.put(x.name.replace(/^Ribeira (d[aeo]s? )?/, ""), x.c[0], x.c[1] + text.size * 0.35);
+  for (const x of [...list].sort((p, q) => q.area - p.area)) text.put(x.name.replace(/ \(.*$/, "").replace(/^(Ribeira|Grota) (d[aeo]s? )?/, ""), x.c[0], x.c[1] + text.size * 0.35);
   $("marks").innerHTML = `<g id="focus"></g>${text.out.join("")}`;
-  $("key").innerHTML = `<b>Chuva prevista em 24 horas</b>, mm<ul>${b.MM.names.map((name, i) => `<li><i style="background:${b.PARTS.colors[i]}"></i>${name}</li>`).join("")}<li><i class="land"></i>por desenhar</li></ul>`;
+  $("key").innerHTML = `<b>Chuva prevista em 24 horas</b>, mm<ul>${b.MM.names.map((name, i) => `<li><i style="background:${b.PARTS.colors[i]}"></i>${name}</li>`).join("")}<li><i class="land"></i>${place.set ? "sem bacia nesta página" : "por desenhar"}</li></ul>`;
 }
-/** Buttons of the whole maps: the mainland, with Spain, and each island region that is ready. */
+/** Buttons of the whole maps: the mainland, with Spain, Madeira and the Azores, with a list of the islands that are ready. */
 function places() {
-  const now = state.region ?? (state.wide ? "1" : "");
-  $("tools").innerHTML = [["", "Continente"], ["1", "Continente e Espanha"], ...Object.entries(state.index.regions ?? {}).map(([key, r]) => [key, r.name])].map(([v, name]) => `<button type="button" data-wide="${v}" aria-pressed="${v === now}">${esc(name)}</button>`).join("");
+  const now = state.region ?? (state.wide ? "1" : ""), all = Object.entries(state.index.regions ?? {}), set = state.index.regions?.[now]?.set, sets = new Map();
+  for (const [key, r] of all) if (!sets.has(r.set ?? key)) sets.set(r.set ?? key, [key, r.set ?? r.name]);
+  $("tools").innerHTML = [["", "Continente"], ["1", "Continente e Espanha"], ...sets.values()].map(([v, name]) => `<button type="button" data-wide="${v}" aria-pressed="${v === now || (!!set && name === set)}">${esc(name)}</button>`).join("")
+    + (set ? `<label>Ilha <select id="isle">${all.filter(([, r]) => r.set === set).map(([key, r]) => `<option value="${key}"${key === now ? " selected" : ""}>${esc(r.name)}</option>`).join("")}</select></label>` : "");
   $("trail").innerHTML = `<strong>${state.region ? esc(state.index.regions[state.region].name) : "Portugal continental"}</strong>`;
 }
 function drawCountry() {
@@ -132,8 +134,8 @@ function countrySheet() {
   const { index, spain, region } = state, groups = Object.entries(b.GROUPS).map(([g, name]) => [name, index.list.filter((x) => x.group === g && (x.region ?? null) === region).sort((p, q) => (region ? q.area - p.area : p.c[1] - q.c[1]))]).filter(([, l]) => l.length);
   const note = (x) => { const l = b.line(periods(x.key), x.rare); return `<li><a href="${b.hashOf(x.key, "0")}"><strong>${esc(x.name)}</strong><span>${l.value}</span><small>${area(x.area)}${x.pt ? `, ${fmt(x.pt, 0)} em Portugal` : ""}${x.region ? "" : `. ${l.note}`}</small></a></li>`; };
   if (region) {
-    $("sheet").innerHTML = `<h2 id="h-view" tabindex="-1">Bacias da ${esc(index.regions[region].name)}</h2><p class="muted">${groups[0][1].length} bacias com 6 km² ou mais, desenhadas a partir do modelo oficial do terreno, de 10 m, que não é LiDAR.</p>
-      <p class="muted">À direita: chuva prevista na bacia nos próximos 5 dias. Ainda não há comparação com a chuva rara.</p><ul class="choice">${groups[0][1].map(note).join("")}</ul>`;
+    $("sheet").innerHTML = `<h2 id="h-view" tabindex="-1">Bacias ${esc(index.regions[region].of)}</h2><p class="muted">${index.regions[region].set ? "Ribeiras com 3 km² ou mais, desenhadas a partir do LiDAR. Só aparecem as que têm nome e coincidem com a carta oficial das bacias dos Açores." : `${groups[0][1].length} bacias com 6 km² ou mais, desenhadas a partir do modelo oficial do terreno, de 10 m, que não é LiDAR.`}</p>
+      <p class="muted">À direita: chuva prevista na bacia nos próximos 5 dias. Ainda não há comparação com a chuva rara.${index.regions[region].set ? " Nos Açores, cada quadrado do modelo tem cerca de 11 km: ribeiras vizinhas podem ter o mesmo valor." : ""}</p><ul class="choice">${groups[0][1].map(note).join("")}</ul>`;
     return;
   }
   $("sheet").innerHTML = `<h2 id="h-view" tabindex="-1">Bacias hidrográficas</h2><p class="muted">${index.list.filter((x) => !x.region).length} bacias desenhadas a partir do LiDAR. As outras aparecem só com o contorno geral da APA e vão sendo acrescentadas.</p>
@@ -232,6 +234,7 @@ document.addEventListener("click", (e) => {
 });
 document.addEventListener("change", (e) => {
   if (e.target.id === "paint") { state.paint = e.target.value; drawBasin(); $("paint").focus(); }
+  if (e.target.id === "isle") { state.region = e.target.value; draw(); $("isle").focus(); }
   if (e.target.id === "jump") { pick(state.units.get(e.target.value), true); $("jump").focus(); }
 });
 $("basinmap").addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches("path.u")) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent("click", { bubbles: true })); } });

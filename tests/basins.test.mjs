@@ -44,6 +44,16 @@ test("Madeira: 26 basins inside the outline of the island, without rare rain, co
   assert.deepEqual([null, 0, 10, 120].map(b.mmColor), [b.PARTS.none, b.PARTS.colors[0], b.PARTS.colors[1], b.PARTS.colors[4]]);
 });
 
+test("Azores: every basin has its island, its own name and an address that opens it", () => {
+  const list = index.list.filter((x) => x.group === "azores");
+  assert.equal(list.length, 73);
+  assert.equal(new Set(index.list.filter((x) => x.region).map((x) => x.name)).size, 73 + 26);
+  for (const x of list) assert.ok(index.regions[x.region].set === "Açores" && x.area >= 3 && !x.rare && b.parseHash(b.hashOf(x.key, "0")).key === x.key, x.key);
+  // Official areas, in km2
+  const known = { mib113: 29.0, mib114: 25.9, mib112: 15.4, mab11: 10.8, teb6: 7.4, flb34: 15.8 };
+  for (const [key, area] of Object.entries(known)) assert.ok(Math.abs(list.find((x) => x.key === key).area / area - 1) < 0.08, key);
+});
+
 test("the area upstream of each unit is the sum of its parts, in every basin", () => {
   for (const { key } of index.list) {
     const units = json(`${key}.json`).units;
