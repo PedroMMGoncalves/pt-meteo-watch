@@ -63,7 +63,7 @@ function drawRegion() {
   $("relief").removeAttribute("href");
   $("shapes").innerHTML = `<path class="land" d="${place.land}"/>` + list.map((x) => `<path class="u" tabindex="0" role="link" style="fill:${b.mmColor(day(x.key))}" aria-label="${esc(x.name)}, ${area(x.area)}" data-go="${b.hashOf(x.key, "0")}" d="${x.g}"/>`).join("");
   $("lines").innerHTML = "";
-  for (const x of [...list].sort((p, q) => q.area - p.area)) text.put(x.name.replace(/ \(.*$/, "").replace(/^(Ribeira|Grota) (d[aeo]s? )?/, ""), x.c[0], x.c[1] + text.size * 0.35);
+  for (const x of [...list].sort((p, q) => q.area - p.area)) text.put(x.name.replace(/^Ribeira sem nome \((.+?)(, Graciosa)?\)$/, "$1").replace(/ \(.*$/, "").replace(/^(Ribeira|Grota) (d[aeo]s? )?/, ""), x.c[0], x.c[1] + text.size * 0.35);
   $("marks").innerHTML = `<g id="focus"></g>${text.out.join("")}`;
   $("key").innerHTML = `<b>Chuva prevista em 24 horas</b>, mm<ul>${b.MM.names.map((name, i) => `<li><i style="background:${b.PARTS.colors[i]}"></i>${name}</li>`).join("")}<li><i class="land"></i>${place.set ? "sem bacia nesta página" : "por desenhar"}</li></ul>`;
 }
@@ -148,7 +148,7 @@ function countrySheet() {
   const { index, spain, region } = state, groups = Object.entries(b.GROUPS).map(([g, name]) => [name, index.list.filter((x) => x.group === g && (x.region ?? null) === region).sort((p, q) => (region ? q.area - p.area : p.c[1] - q.c[1]))]).filter(([, l]) => l.length);
   const note = (x) => { const l = b.line(periods(x.key), x.rare); return `<li><a href="${b.hashOf(x.key, "0")}"><strong>${esc(x.name)}</strong><span>${l.value}</span><small>${area(x.area)}${x.pt ? `, ${fmt(x.pt, 0)} em Portugal` : ""}${x.region ? "" : `. ${l.note}`}</small></a></li>`; };
   if (region) {
-    $("sheet").innerHTML = `<h2 id="h-view" tabindex="-1">Bacias ${esc(index.regions[region].of)}</h2><p class="muted">${index.regions[region].set ? "Ribeiras com 3 km² ou mais, desenhadas a partir do LiDAR. Só aparecem as que têm nome e coincidem com a carta oficial das bacias dos Açores." : `${groups[0][1].length} bacias com 6 km² ou mais, desenhadas a partir do modelo oficial do terreno, de 10 m, que não é LiDAR.`}</p>
+    $("sheet").innerHTML = `<h2 id="h-view" tabindex="-1">Bacias ${esc(index.regions[region].of)}</h2><p class="muted">${groups[0][1][0].official ? "Ribeiras com 1 km² ou mais, desenhadas a partir do LiDAR, com critérios mais baixos do que nas outras ilhas dos Açores. Em cada uma está a diferença para a carta oficial." : index.regions[region].set ? "Ribeiras com 3 km² ou mais, desenhadas a partir do LiDAR. Só aparecem as que têm nome e coincidem com a carta oficial das bacias dos Açores." : `${groups[0][1].length} bacias com 6 km² ou mais, desenhadas a partir do modelo oficial do terreno, de 10 m, que não é LiDAR.`}</p>
       <p class="muted">À direita: chuva prevista na bacia nos próximos 5 dias. Ainda não há comparação com a chuva rara.${index.regions[region].set ? " Nos Açores, cada quadrado do modelo tem cerca de 11 km: ribeiras vizinhas podem ter o mesmo valor." : ""}</p><ul class="choice">${groups[0][1].map(note).join("")}</ul>`;
     return;
   }
@@ -164,6 +164,7 @@ function basinSheet() {
   $("sheet").innerHTML = `<h2 id="h-view" tabindex="-1">${esc(sel.name)}</h2>${whole ? "" : `<p class="muted">Sub-bacia ${sel.code}, na bacia ${esc(b.of(x.name))}.</p>`}${part ? `<p class="muted">Este troço tem ${area(sel.own)}. As medidas são de toda a área a montante, a tracejado no mapa.</p>` : ""}
     <dl class="figures"><div><dt>km² de área</dt><dd>${fmt(sel.area, sel.area < 1000 ? 1 : 0)}</dd></div><div><dt>${sel.stem ? "km de rio até aqui" : "km de rio"}</dt><dd>${fmt(sel.stem ?? sel.length, 0)}</dd></div><div><dt>m de altitude máxima</dt><dd>${fmt(sel.zmax, 0)}</dd></div></dl>
     ${abroad === null ? "" : `<p class="muted">Em Portugal: ${area(sel.pt)}. Em Espanha: ${area(abroad)}.</p>`}
+    ${whole && x.official ? `<p class="muted">Na carta oficial dos Açores, esta ribeira tem ${area(x.official[0])}. Os dois contornos coincidem em ${x.official[1]} %.${x.official[1] < 85 ? " O desenho é aproximado." : ""}</p>` : ""}
     ${smaller.length > 1 && state.zoom !== sel ? `<p><button type="button" class="enter" data-zoom="${sel.level}${sel.code}">Ver as ${smaller.length} sub-bacias menores</button></p>` : ""}
     ${whole ? rainBlock(x) : `<p class="muted">A chuva prevista é calculada para toda a bacia: <a href="${b.hashOf(state.key, "0")}">ver ${esc(x.name)}</a>.</p>`}
     <details id="shape"${open || !whole ? " open" : ""}><summary>Relevo, forma e tempo de concentração</summary>

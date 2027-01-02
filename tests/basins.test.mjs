@@ -46,12 +46,23 @@ test("Madeira: 26 basins inside the outline of the island, without rare rain, co
 
 test("Azores: every basin has its island, its own name and an address that opens it", () => {
   const list = index.list.filter((x) => x.group === "azores");
-  assert.equal(list.length, 75);
-  assert.equal(new Set(index.list.filter((x) => x.region).map((x) => x.name)).size, 75 + 26);
-  for (const x of list) assert.ok(index.regions[x.region].set === "Açores" && x.area >= 3 && !x.rare && b.parseHash(b.hashOf(x.key, "0")).key === x.key, x.key);
+  assert.equal(list.length, 75 + 9);
+  assert.equal(new Set(index.list.filter((x) => x.region).map((x) => x.name)).size, 75 + 9 + 26);
+  for (const x of list) assert.ok(index.regions[x.region].set === "Açores" && x.area >= (x.official ? 1 : 3) && !x.rare && b.parseHash(b.hashOf(x.key, "0")).key === x.key, x.key);
   // Official areas, in km2
   const known = { mib113: 29.0, mib114: 25.9, mib112: 15.4, mab11: 10.8, teb6: 7.4, flb34: 15.8 }; // not mib15 and mib98, 10 and 11 % smaller, as the page says
   for (const [key, area] of Object.entries(known)) assert.ok(Math.abs(list.find((x) => x.key === key).area / area - 1) < 0.08, key);
+});
+
+test("Graciosa and Corvo: lower limits, with the official area and the overlap in each stream", () => {
+  const low = index.list.filter((x) => x.official);
+  assert.deepEqual([...new Set(low.map((x) => x.region))].sort(), ["corvo", "graciosa"]);
+  assert.equal(low.length, index.list.filter((x) => ["corvo", "graciosa"].includes(x.region)).length);
+  for (const { key, official: [area, same] } of low) assert.ok(area >= 1 && same >= 60 && same <= 100, key);
+});
+
+test("the search finds the basins of every municipality of Graciosa, Corvo and the other islands", () => {
+  for (const code of ["4101", "4203", "4205", "4301", "4401", "4501", "4601", "4701", "4801", "4901", "3103"]) assert.ok(places.towns[code]?.length, code);
 });
 
 test("map tiles fit the drawing: neighbours share their corners and the view is covered", () => {

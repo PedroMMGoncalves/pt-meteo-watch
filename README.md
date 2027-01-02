@@ -389,8 +389,12 @@ PDF and CAOP files and stops when a parish of one is not in the other.
   than in the official map, with an overlap above 0.85. The valleys are the same. The plain near the sea has no channels, and the divide is
   the one of the LiDAR, the same with the lowest and with the mean height of each cell. A plain of 2.5 km² that only
   reaches the sea behind the beach is in neither. The closed basins of lakes and craters are left out,
-  as in the official map. On recent lava, as in Pico, few streams pass, and none in Graciosa and Corvo. The forecast model
+  as in the official map. On recent lava, as in Pico, few streams pass. The forecast model
   has cells of about 11 km there, so neighbouring streams can get the same value.
+- **Graciosa and Corvo:** no stream meets those limits, so lower ones are used: 1 km² or more, with or without a name, and
+  an overlap of at least 0.60. This gives eight streams in Graciosa (overlap 0.60 to 0.86) and Ribeira da Lapa in Corvo (0.86).
+  Graciosa is low and full of volcanic cones, and the LiDAR gives other divides than the 1:25 000 map. Ten ways to treat the
+  hollows of the terrain gave nearly the same basins there. The page shows the official area and the overlap of each stream.
 - **Parts:** Pfafstetter numbers, from the four largest tributaries at each level. Even numbers are
   tributaries and odd numbers are reaches of the main river.
 - **Check:** a basin is added only when its area agrees with the outline of APA. Differences so far are below 3 %.

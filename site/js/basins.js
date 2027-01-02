@@ -64,7 +64,7 @@ export function search(text, places, towns) {
   return all.map((r) => [rank(r), r]).filter(([k]) => k < 9).sort((a, b) => a[0] - b[0]).slice(0, 8).map(([, r]) => r);
 }
 /** "Rio Lima" → "do rio Lima", "Ribeira X" → "da ribeira X". */
-export const of = (name) => name.replace(/^(Rio|Ribeiro|Regato|Rego|Canal|Arroyo) /, (_, k) => `do ${k.toLowerCase()} `).replace(/^(Ribeira|Vala|Corga) /, (_, k) => `da ${k.toLowerCase()} `);
+export const of = (name) => name.replace(/^(Rio|Ribeiro|Regato|Rego|Canal|Arroyo) /, (_, k) => `do ${k.toLowerCase()} `).replace(/^(Ribeira|Vala|Corga|Grota) /, (_, k) => `da ${k.toLowerCase()} `);
 
 /** Basins of some municipalities, those with the largest share first; all when there are none chosen. */
 export function basinsOf(codes, places) {

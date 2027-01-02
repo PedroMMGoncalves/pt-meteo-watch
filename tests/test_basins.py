@@ -50,7 +50,7 @@ class Basins(unittest.TestCase):
     def test_index(self):
         for b in LIST:
             self.assertIn(b["group"], ("shared", "national", "coast", "madeira", "azores"))
-            south, north, west, east, least = {"madeira": (32.6, 32.9, -17.3, -16.6, 3), "azores": (36.9, 39.6, -31.3, -25, 1)}.get(b["group"], (36.8, 43.6, -9.6, -1, 4))
+            south, north, west, east, least = {"madeira": (32.6, 32.9, -17.3, -16.6, 3), "azores": (36.9, 39.8, -31.3, -25, 1)}.get(b["group"], (36.8, 43.6, -9.6, -1, 4))
             self.assertTrue(least <= len(b["at"]) <= 25)
             for lat, lon in b["at"]:
                 self.assertTrue(south < lat < north and west < lon < east)
