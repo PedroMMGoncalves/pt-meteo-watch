@@ -275,3 +275,13 @@ fetched_at,dataset,status,source_last_modified,n_records,n_kept,changed,message
 2027-01-02T09:38:42Z,metar,ok,,96,33,1,
 2027-01-02T09:38:49Z,occurrences,ok,,7,5,1,
 2027-01-02T09:38:49Z,content,ok,,5,,,
+2027-01-02T10:35:55Z,warnings,ok,"Sat, 02 Jan 2027 09:15:02 GMT",214,14,0,
+2027-01-02T10:35:58Z,ground,ok,,278,278,1,
+2027-01-02T10:36:00Z,basins,ok,,112,112,1,
+2027-01-02T10:36:01Z,notices,error,,,,,URLError: <urlopen error timed out>
+2027-01-02T10:36:01Z,notices_azores,ok,,2,0,1,
+2027-01-02T10:36:01Z,notices_santacruz,ok,,10,0,1,
+2027-01-02T10:36:01Z,notices_funchal,ok,,0,0,1,
+2027-01-02T10:36:29Z,metar,ok,,98,33,1,
+2027-01-02T10:36:37Z,occurrences,ok,,9,6,1,
+2027-01-02T10:36:38Z,content,ok,,4,,,
