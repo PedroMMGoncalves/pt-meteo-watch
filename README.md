@@ -376,7 +376,7 @@ PDF and CAOP files and stops when a parish of one is not in the other.
 
 - **Terrain:** the 2 m LiDAR terrain model of DGT, reduced to 10 m with the lowest height of each cell, so that
   water passes under bridges and embankments. In Spain, the 5 m LiDAR model of IGN. Shared rivers use one
-  grid of 20 m, or 40 m in the Douro because of its size. The terrain is downloaded for one basin at a time and deleted afterwards. It is not in this repository.
+  grid of 20 m, or 40 m in the Douro and the Guadiana because of their size. The terrain is downloaded for one basin at a time and deleted afterwards. It is not in this repository.
 - **Madeira:** the 10 m terrain model of the Regional Government, which is not LiDAR. Its file declares EPSG:5016, but
   the heights only agree with the summits and with an independent model (GEM-15 of Google) when it is read as EPSG:3061,
   the older system: about 510 m apart. The 26 basins differ by less than 6 % from the areas of Caetano (2014, IST), except
@@ -395,8 +395,9 @@ PDF and CAOP files and stops when a parish of one is not in the other.
   tributaries and odd numbers are reaches of the main river.
 - **Check:** a basin is added only when its area agrees with the outline of APA. Differences so far are below 3 %.
 - **Douro:** 97 689 km², of which 18 643 km² in Portugal (APA: 18 640 km²). The overlap with the official outlines is 0.999.
-  There is no rare rain yet, because the Spanish gauges are still missing. Some reaches have no name in the official lists of
+  Some reaches have no name in the official lists of
   rivers, or a different one on each side of the border. They use the name of the maps (Tâmega, Sabor, Tuela, Maçãs, Arlanza).
+- **Guadiana:** 67 214 km², of which 11 594 km² in Portugal (APA: 11 597 km²).
 - **Forecast rain** (`scripts/basins.py`): mean of ICON at points inside the basin, every 3 h.
 - **Rare rain:** rain reached once in 10 and once in 50 years on average. Daily means of the basin come from the
   SNIRH and IPMA gauges, weighted by distance. The largest value of each year in 1, 2 and 3 days is fitted to a
@@ -406,6 +407,11 @@ PDF and CAOP files and stops when a parish of one is not in the other.
   other gauges had 10 mm or less on average. In 22 wet spells of 2022 to 2026 the mean was compared with the dense network of
   MeteoGalicia: in the Minho it was too high, and it is multiplied by 0.88 (scatter of 23 % between spells). In the Lima
   the difference was not significant, and there is no correction.
+- **Rare rain of the Douro, Tejo and Guadiana:** the Spanish part is the mean of the daily grid of AEMET (ROCIO_IBEB version 2, 5 km,
+  3236 gauges, 1951 to 2022). The Portuguese part comes from the SNIRH and IPMA gauges. Each part counts by its area in each day. A day of the
+  grid starts at 7 h, so it goes with the SNIRH day that ends on the next morning. Against 14 long gauges of AEMET the daily correlation
+  is 0.88 to 0.95 in most of them since 1980. For the mean of the gauges, the highest day of each year is 7 to 11 % lower in the grid, and 3 days
+  differ by 2 % at most. No correction is made. The grid is not used in the Minho and Lima, because in Galicia its days are one day off in the older years.
 - **Time of concentration:** six formulas, not shown above 2000 km². They do not include reservoirs.
 
 Limits: there are no flood flows, because they were not yet compared with measured flows. The upper Sil has few

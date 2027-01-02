@@ -73,7 +73,7 @@
   .basins main{grid-template-columns:minmax(0,1fr)}
   #mapcard{position:static}
   #basinmap{height:46svh;min-height:17rem}
-  #tools label{flex:1 1 100%}#tools select{flex:1;max-width:none}
+  #tools label{flex:1 1 100%;min-width:0}#tools select{flex:1;min-width:0;max-width:none}
 }
 @media (max-height:32em){#basinmap{height:80svh}}
 @media print{.basins #lookup,.basins #tools,.basins .back,.skip{display:none!important}.basins main{display:block}#mapcard{position:static}}
