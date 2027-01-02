@@ -54,3 +54,5 @@ time,check,value,reference,detail
 2027-01-02T01:00,radar_por,15,15,
 2027-01-02T02:00,radar_por,23,24,1210666
 2027-01-02T03:33,images,0,19,
+2027-01-01T22:00,radar_por,10,10,
+2027-01-02T04:31,images,0,19,
