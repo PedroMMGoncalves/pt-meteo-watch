@@ -72,3 +72,4 @@ time,check,value,reference,detail
 2027-01-02T10:36,images,0,19,
 2027-01-02T11:34,images,0,19,
 2027-01-02T12:33,images,4,19,mtg_fd:rgb_fog=163 radar_por=none radar_azo=none radar_pst=none
+2027-01-02T13:29,images,1,19,mtg_fd:rgb_fog=219

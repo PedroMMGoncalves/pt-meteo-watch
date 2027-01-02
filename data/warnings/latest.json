@@ -1,12 +1,12 @@
 {
- "fetched_at": "2027-01-02T08:41:53Z",
- "source_last_modified": "Sat, 02 Jan 2027 08:15:02 GMT",
+ "fetched_at": "2027-01-02T13:28:49Z",
+ "source_last_modified": "Sat, 02 Jan 2027 12:15:02 GMT",
  "warnings": [
   {
    "idAreaAviso": "AVR",
    "awarenessTypeName": "Agitação Marítima",
    "awarenessLevelID": "yellow",
-   "startTime": "2027-01-02T07:42:00",
+   "startTime": "2027-01-02T11:01:00",
    "endTime": "2027-01-02T18:00:00",
    "text": "Ondas de noroeste com 4 a 5 metros de altura significativa e período de pico entre 14 e 16 segundos. Impactos: Probabilidade de ocorrência de correntes de retorno; perigo de arrastamento para o mar em atividades desportivas e/ou de lazer junto da orla costeira; perigo para navegação costeira."
   },
@@ -14,17 +14,9 @@
    "idAreaAviso": "BRG",
    "awarenessTypeName": "Agitação Marítima",
    "awarenessLevelID": "yellow",
-   "startTime": "2027-01-02T07:42:00",
+   "startTime": "2027-01-02T11:01:00",
    "endTime": "2027-01-02T18:00:00",
    "text": "Ondas de noroeste com 4 a 5 metros de altura significativa e período de pico entre 14 e 16 segundos. Impactos: Probabilidade de ocorrência de correntes de retorno; perigo de arrastamento para o mar em atividades desportivas e/ou de lazer junto da orla costeira; perigo para navegação costeira."
-  },
-  {
-   "idAreaAviso": "BRG",
-   "awarenessTypeName": "Precipitação",
-   "awarenessLevelID": "yellow",
-   "startTime": "2027-01-02T07:42:00",
-   "endTime": "2027-01-02T12:00:00",
-   "text": "Períodos de chuva persistente e por vezes forte, em especial nas terras altas."
   },
   {
    "idAreaAviso": "BRG",
@@ -38,7 +30,7 @@
    "idAreaAviso": "CBR",
    "awarenessTypeName": "Agitação Marítima",
    "awarenessLevelID": "yellow",
-   "startTime": "2027-01-02T07:42:00",
+   "startTime": "2027-01-02T11:01:00",
    "endTime": "2027-01-02T18:00:00",
    "text": "Ondas de noroeste com 4 a 5 metros de altura significativa e período de pico entre 14 e 16 segundos. Impactos: Probabilidade de ocorrência de correntes de retorno; perigo de arrastamento para o mar em atividades desportivas e/ou de lazer junto da orla costeira; perigo para navegação costeira."
   },
@@ -46,7 +38,7 @@
    "idAreaAviso": "LRA",
    "awarenessTypeName": "Agitação Marítima",
    "awarenessLevelID": "yellow",
-   "startTime": "2027-01-02T07:42:00",
+   "startTime": "2027-01-02T11:01:00",
    "endTime": "2027-01-02T18:00:00",
    "text": "Ondas de noroeste com 4 a 5 metros de altura significativa e período de pico entre 14 e 16 segundos. Impactos: Probabilidade de ocorrência de correntes de retorno; perigo de arrastamento para o mar em atividades desportivas e/ou de lazer junto da orla costeira; perigo para navegação costeira."
   },
@@ -54,7 +46,7 @@
    "idAreaAviso": "LSB",
    "awarenessTypeName": "Agitação Marítima",
    "awarenessLevelID": "yellow",
-   "startTime": "2027-01-02T07:42:00",
+   "startTime": "2027-01-02T11:01:00",
    "endTime": "2027-01-02T18:00:00",
    "text": "Ondas de noroeste com 4 a 5 metros de altura significativa e período de pico entre 14 e 16 segundos. Impactos: Probabilidade de ocorrência de correntes de retorno; perigo de arrastamento para o mar em atividades desportivas e/ou de lazer junto da orla costeira; perigo para navegação costeira."
   },
@@ -62,7 +54,7 @@
    "idAreaAviso": "PTO",
    "awarenessTypeName": "Agitação Marítima",
    "awarenessLevelID": "yellow",
-   "startTime": "2027-01-02T07:42:00",
+   "startTime": "2027-01-02T11:01:00",
    "endTime": "2027-01-02T18:00:00",
    "text": "Ondas de noroeste com 4 a 5 metros de altura significativa e período de pico entre 14 e 16 segundos. Impactos: Probabilidade de ocorrência de correntes de retorno; perigo de arrastamento para o mar em atividades desportivas e/ou de lazer junto da orla costeira; perigo para navegação costeira."
   },
@@ -78,17 +70,9 @@
    "idAreaAviso": "VCT",
    "awarenessTypeName": "Agitação Marítima",
    "awarenessLevelID": "yellow",
-   "startTime": "2027-01-02T07:42:00",
+   "startTime": "2027-01-02T11:01:00",
    "endTime": "2027-01-02T18:00:00",
    "text": "Ondas de noroeste com 4 a 5 metros de altura significativa e período de pico entre 14 e 16 segundos. Impactos: Probabilidade de ocorrência de correntes de retorno; perigo de arrastamento para o mar em atividades desportivas e/ou de lazer junto da orla costeira; perigo para navegação costeira."
-  },
-  {
-   "idAreaAviso": "VCT",
-   "awarenessTypeName": "Precipitação",
-   "awarenessLevelID": "yellow",
-   "startTime": "2027-01-02T07:42:00",
-   "endTime": "2027-01-02T12:00:00",
-   "text": "Períodos de chuva persistente e por vezes forte, em especial nas terras altas."
   },
   {
    "idAreaAviso": "VCT",
@@ -97,14 +81,6 @@
    "startTime": "2027-01-03T12:00:00",
    "endTime": "2027-01-03T21:00:00",
    "text": "Chuva, por vezes forte."
-  },
-  {
-   "idAreaAviso": "VRL",
-   "awarenessTypeName": "Precipitação",
-   "awarenessLevelID": "yellow",
-   "startTime": "2027-01-02T07:42:00",
-   "endTime": "2027-01-02T12:00:00",
-   "text": "Períodos de chuva persistente e por vezes forte, em especial nas terras altas."
   },
   {
    "idAreaAviso": "VRL",
